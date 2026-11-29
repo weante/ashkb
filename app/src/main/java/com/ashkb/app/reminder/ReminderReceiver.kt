@@ -6,6 +6,7 @@ import android.content.Intent
 import com.ashkb.app.AshkbApplication
 import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.toScheduleSpec
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 // 计划仍在**槽位所属日**复查：顺延 / 停用 / 改时刻后残留的旧闹钟静默取消
                 // （v1.0.73：改用 slotDate；用触发日会在跨零点时误判「今天没这个槽位」而取消链条）
                 if (slotKey != null && com.ashkb.app.domain.ScheduleCalc
-                        .slotsFor(med, slotDate).none { it.key == slotKey }
+                        .slotsFor(med.toScheduleSpec(), slotDate).none { it.key == slotKey }
                 ) {
                     NotificationHelper.cancel(context, medId, slotKey)
                     return@launch
