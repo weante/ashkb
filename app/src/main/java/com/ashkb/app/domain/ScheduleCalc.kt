@@ -1,7 +1,6 @@
 package com.ashkb.app.domain
 
 import com.ashkb.app.data.entity.MedFrequency
-import com.ashkb.app.data.entity.Medication
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -54,7 +53,7 @@ object ScheduleCalc {
     }
 
     /** 解析 take_times JSON → List<"HH:mm">，空安全；过滤非法时刻（如 25:99——防 LocalTime.parse 崩溃） */
-    fun takeTimesOf(med: Medication): List<String> = parseTimes(med.takeTimes)
+    fun takeTimesOf(spec: ScheduleSpec): List<String> = parseTimes(spec.takeTimesRaw)
 
     /** 合法时刻：00:00–23:59（P5 修订：原 \d{2}:\d{2} 会放行 25:99 → 提醒重排崩溃） */
     val TIME_PATTERN = Regex("([01]\\d|2[0-3]):[0-5]\\d")
@@ -91,10 +90,10 @@ object ScheduleCalc {
      * 锚点 = start_date；周期 = inj_cycle_days（q2w=14）。
      * 当日与锚点差值 mod 周期 == 0 → 注射日。锚点当日也算。
      */
-    fun isInjectionDay(med: Medication, date: LocalDate): Boolean {
-        val cycle = med.injCycleDays ?: return false
+    fun isInjectionDay(spec: ScheduleSpec, date: LocalDate): Boolean {
+        val cycle = spec.cycleDays ?: return false
         if (cycle <= 0) return false
-        val anchor = runCatching { LocalDate.parse(med.startDate) }.getOrNull() ?: return false
+        val anchor = runCatching { LocalDate.parse(spec.startDate) }.getOrNull() ?: return false
         val days = java.time.temporal.ChronoUnit.DAYS.between(anchor, date)
         return days >= 0 && days % cycle == 0L
     }
@@ -106,11 +105,11 @@ object ScheduleCalc {
      * 用 30 天取模会逐月漂移（1 月 31 日 → 3 月 2 日 …），所以按月另立一条：
      * 与锚点同「日」即到日子；锚点是 29/30/31 时，短月取该月最后一天（2 月不会跳过）。
      */
-    fun isCycleDay(med: Medication, date: LocalDate, freq: MedFrequency): Boolean =
-        if (freq == MedFrequency.MONTHLY) isMonthlyDay(med, date) else isInjectionDay(med, date)
+    fun isCycleDay(spec: ScheduleSpec, date: LocalDate, freq: MedFrequency): Boolean =
+        if (freq == MedFrequency.MONTHLY) isMonthlyDay(spec, date) else isInjectionDay(spec, date)
 
-    private fun isMonthlyDay(med: Medication, date: LocalDate): Boolean {
-        val anchor = runCatching { LocalDate.parse(med.startDate) }.getOrNull() ?: return false
+    private fun isMonthlyDay(spec: ScheduleSpec, date: LocalDate): Boolean {
+        val anchor = runCatching { LocalDate.parse(spec.startDate) }.getOrNull() ?: return false
         if (date.isBefore(anchor)) return false
         return date.dayOfMonth == anchor.dayOfMonth.coerceAtMost(date.lengthOfMonth())
     }
@@ -123,12 +122,12 @@ object ScheduleCalc {
      * 于是计划时刻在全应用无处可见（`key="inj"` 已经表达了「这是注射槽位」，
      * 「注射」二字由卡片上的给药途径 chip 承担，不必重复）。
      */
-    fun slotsFor(med: Medication, date: LocalDate): List<PlanSlot> {
-        val freq = MedFrequency.fromKey(med.frequency)
+    fun slotsFor(spec: ScheduleSpec, date: LocalDate): List<PlanSlot> {
+        val freq = MedFrequency.fromKey(spec.frequency)
         if (freq == MedFrequency.PRN) return emptyList()
 
         // 固定星期给药（WEEKLY 一天 / BIW 两天）：口服按时刻出多槽；注射按默认/首选时刻出一针
-        if (freq == MedFrequency.WEEKLY || freq == MedFrequency.BIW) return weekdaySlots(med, date, freq)
+        if (freq == MedFrequency.WEEKLY || freq == MedFrequency.BIW) return weekdaySlots(spec, date, freq)
 
         // 周期类频次先过「今天到日子了吗」这一关。
         //
@@ -136,13 +135,14 @@ object ScheduleCalc {
         // 会天天出卡（维护者报「自定义周期没法自定义日期」）。判定提到路由分支之前，
         // 口服与注射走同一套周期口径。
         // 每两周（Q2W）保持旧口径：只有注射按周期出卡，口服 Q2W 仍按每日。
-        val cycleGated = isCycleGatedBy(freq, med.route)
-        if (cycleGated && !isCycleDay(med, date, freq)) return emptyList()
+        val route = if (spec.isInjectable) "injection" else "oral"
+        val cycleGated = isCycleGatedBy(freq, route)
+        if (cycleGated && !isCycleDay(spec, date, freq)) return emptyList()
 
         // 注射只对周期类频次出卡（每日/每日两次等在注射下不出卡，沿用旧口径）
-        if (med.route == "injection") return if (cycleGated) listOf(injectionSlot(med)) else emptyList()
+        if (spec.isInjectable) return if (cycleGated) listOf(injectionSlot(spec)) else emptyList()
 
-        return takeTimesOf(med).map { PlanSlot(it, it, it) }
+        return takeTimesOf(spec).map { PlanSlot(it, it, it) }
     }
 
     /**
@@ -158,17 +158,17 @@ object ScheduleCalc {
             (freq == MedFrequency.Q2W && route == "injection")
 
     /** 固定星期给药（WEEKLY 一天 / BIW 两天）：口服按时刻出多槽；注射按默认/首选时刻出一针。 */
-    private fun weekdaySlots(med: Medication, date: LocalDate, freq: MedFrequency): List<PlanSlot> {
-        val wds = if (freq == MedFrequency.BIW) listOfNotNull(med.weeklyWeekday, med.weeklyWeekday2)
-        else listOfNotNull(med.weeklyWeekday)
+    private fun weekdaySlots(spec: ScheduleSpec, date: LocalDate, freq: MedFrequency): List<PlanSlot> {
+        val wds = if (freq == MedFrequency.BIW) listOfNotNull(spec.weeklyWeekday, spec.weeklyWeekday2)
+        else listOfNotNull(spec.weeklyWeekday)
         if (wds.isEmpty() || date.dayOfWeek.value !in wds) return emptyList()
-        if (med.route == "injection") return listOf(injectionSlot(med))
-        return takeTimesOf(med).map { PlanSlot(it, it, it) }
+        if (spec.isInjectable) return listOf(injectionSlot(spec))
+        return takeTimesOf(spec).map { PlanSlot(it, it, it) }
     }
 
     /** 注射槽位：key 固定 "inj"，时刻取首选计划时刻（缺省 [DEFAULT_PLAN_TIME]）。 */
-    private fun injectionSlot(med: Medication): PlanSlot {
-        val t = takeTimesOf(med).firstOrNull() ?: DEFAULT_PLAN_TIME
+    private fun injectionSlot(spec: ScheduleSpec): PlanSlot {
+        val t = takeTimesOf(spec).firstOrNull() ?: DEFAULT_PLAN_TIME
         return PlanSlot("inj", t, t)
     }
 
