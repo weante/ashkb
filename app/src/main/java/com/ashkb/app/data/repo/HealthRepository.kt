@@ -41,6 +41,7 @@ import com.ashkb.app.domain.KbUserEntry
 import com.ashkb.app.domain.LabImport
 import com.ashkb.app.domain.MinimalMode
 import com.ashkb.app.domain.ScreeningSeeds
+import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.SupplementHistory
 import com.ashkb.app.domain.VaccineSafety
 import java.util.Locale
@@ -658,6 +659,19 @@ class HealthRepository(private val context: Context) {
         supplementLogDao.observeHistoryFor(
             supId, name, AdherenceCalc.SETTLED_STATUSES, SupplementHistory.fromDate(LocalDate.now()),
         )
+
+    /**
+     * 补记历史服用第一步：该补剂在 [from]..[to] 里缺失记录的日期。
+     * 规则在 [SupplementBackfill.candidatesFor]，这里只负责把该补剂在区间内的既有记录取出来喂给它。
+     */
+    suspend fun candidatesForSupplementBackfill(
+        supId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<SupplementBackfill.Candidate> {
+        val existing = supplementLogDao.betweenForSup(supId, from.toString(), to.toString())
+        return SupplementBackfill.candidatesFor(from, to, existing)
+    }
 
     suspend fun saveSupplement(supp: Supplement) {
         val now = nowIso()
