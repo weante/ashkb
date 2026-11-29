@@ -787,7 +787,6 @@ private fun statusTone(status: String): StatusTone = when (status) {
  * 产品决定：补记要求用户逐条自己确认，不默认"整段标已服"）。选中「部分 / 跳过」时追加一行
  * 原因选择（复用 [SkipReason]，与手动修正记录的 [MedLogEdit.needsReason] 同一套规则）。
  */
-@Suppress("UnusedPrivateMember")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackfillCandidateRow(
@@ -825,7 +824,6 @@ private fun BackfillCandidateRow(
 }
 
 /** 补记第一步：选日期区间。[rangeValid] 为 false 时显示错误提示（判据见 [MedicationBackfill.rangeOk]）。 */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun BackfillRangeFields(
     from: String,
@@ -853,7 +851,6 @@ private fun BackfillRangeFields(
 }
 
 /** 补记第二步：逐条确认。[candidates] 为空时说明这段时间按排期没有缺失的剂量。 */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun BackfillReviewList(
     candidates: List<MedicationBackfill.Candidate>,
@@ -874,4 +871,73 @@ private fun BackfillReviewList(
             BackfillCandidateRow(candidate = c, picked = picked[c], onPick = { s, r -> onPick(c, s, r) })
         }
     }
+}
+
+/**
+ * 补记历史用药：针对单支药，挑一段过去的日期区间，按它自己的排期把缺失的剂量找出来，
+ * 逐条确认状态后一次性写入（并补齐该区间的计划快照，见 [MeViewModel.backfillLogs]）。
+ *
+ * 两步（选区间 / 逐条确认）的正文各自抽成 [BackfillRangeFields] / [BackfillReviewList]，
+ * 本函数只负责持有共享状态与装配 AlertDialog 的三个槛位。
+ *
+ * **不**默认把候选槛位标成「已服」——用户要逐条自己点一下才算数，没点过的槛位不会被写入，
+ * 这是刻意的产品决定（防止批量误标）。
+ */
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun BackfillHistoryDialog(vm: MeViewModel, med: Medication, onDismiss: () -> Unit) {
+    val today = remember { LocalDate.now() }
+    var from by rememberSaveable { mutableStateOf(today.minusDays(6).toString()) }
+    var to by rememberSaveable { mutableStateOf(today.toString()) }
+    // null = 还在填区间；非 null = 已进入逐条确认步骤
+    var candidates by remember(med.id) { mutableStateOf<List<MedicationBackfill.Candidate>?>(null) }
+    // 每个候选槛位的勾选结果：(状态, 原因)；没出现在这个 map 里的槛位 = 还没点过
+    var picked by remember(med.id) {
+        mutableStateOf<Map<MedicationBackfill.Candidate, Pair<String, String?>>>(emptyMap())
+    }
+    val scope = rememberCoroutineScope()
+    val fromDate = DateInput.normalizeOrNull(from)?.let { LocalDate.parse(it) }
+    val toDate = DateInput.normalizeOrNull(to)?.let { LocalDate.parse(it) }
+    val rangeValid = fromDate != null && toDate != null && MedicationBackfill.rangeOk(fromDate, toDate, today)
+    val loaded = candidates
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.med_backfill_title, med.name)) },
+        text = {
+            if (loaded == null) {
+                BackfillRangeFields(
+                    from = from, to = to, rangeValid = rangeValid,
+                    onFromChange = { from = it }, onToChange = { to = it },
+                )
+            } else {
+                BackfillReviewList(
+                    candidates = loaded, picked = picked,
+                    onPick = { c, s, r -> picked = picked + (c to (s to r)) },
+                )
+            }
+        },
+        confirmButton = {
+            if (loaded == null) {
+                TextButton(
+                    enabled = rangeValid,
+                    onClick = { scope.launch { candidates = vm.backfillCandidates(med, fromDate!!, toDate!!) } },
+                ) { Text(stringResource(R.string.med_backfill_next)) }
+            } else {
+                val entries = loaded.mapNotNull { c -> picked[c]?.let { (s, r) -> MedicationBackfill.Entry(c, s, r) } }
+                TextButton(
+                    enabled = entries.isNotEmpty(),
+                    onClick = { vm.backfillLogs(med, fromDate!!, toDate!!, entries); onDismiss() },
+                ) { Text(stringResource(R.string.med_backfill_submit, entries.size)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (loaded != null) candidates = null else onDismiss() }) {
+                Text(
+                    if (loaded != null) stringResource(R.string.med_backfill_back_to_range)
+                    else stringResource(R.string.common_cancel),
+                )
+            }
+        },
+    )
 }
