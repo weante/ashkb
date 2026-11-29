@@ -53,6 +53,7 @@ import org.json.JSONArray
  * P2 健康仓库：M5 症状 / BASDAI / 发作，M4 运动打卡，系统 alerts。
  * 阈值依据：edu-th-001（发热 38.5℃）、edu-th-002（BASDAI ≥4.0×2/14 天）、edu-002（发作第 7 天）。
  */
+@Suppress("LargeClass")
 class HealthRepository(private val context: Context) {
     private val db = AppDatabase.get(context)
     /**
@@ -671,6 +672,27 @@ class HealthRepository(private val context: Context) {
     ): List<SupplementBackfill.Candidate> {
         val existing = supplementLogDao.betweenForSup(supId, from.toString(), to.toString())
         return SupplementBackfill.candidatesFor(from, to, existing)
+    }
+
+    /**
+     * 补记历史服用第二步：写入 [entries] 对应的记录。补剂没有计划快照概念——完成度是
+     * 记录内口径（见 [SupplementBackfill] 的 KDoc），所以这里不需要像药品的
+     * [MedicationRepository.backfillLogs] 那样额外物化任何计划表，只要把记录写进去就够了。
+     * 仍包一层事务：多条 upsert 要么全部成功、要么全部不生效。
+     */
+    suspend fun backfillSupplementLogs(sup: Supplement, entries: List<SupplementBackfill.Entry>) = db.withTransaction {
+        val now = nowIso()
+        for (e in entries) {
+            val c = e.candidate
+            supplementLogDao.upsert(
+                SupplementLog(
+                    id = Ids.new("slog"), date = c.date.toString(), recordedAt = now, backfill = true,
+                    supId = sup.id, supKey = sup.id, supName = sup.name, doseSnapshot = sup.dose,
+                    status = e.status, reason = e.reason,
+                    takenAt = if (e.status == AdherenceCalc.DONE) now else null,
+                ),
+            )
+        }
     }
 
     suspend fun saveSupplement(supp: Supplement) {
