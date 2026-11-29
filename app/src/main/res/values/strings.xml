@@ -462,6 +462,17 @@
     <string name="nutrition_supplement_history_entry">服用于 %1$s</string>
     <string name="nutrition_supplement_history_truncated">仅列出最近 %1$d 条，更早的记录未显示</string>
     <string name="nutrition_supplement_history_skipped_entry">跳过记录于 %1$s</string>
+    <string name="supp_backfill_entry">补记历史用药</string>
+    <string name="supp_backfill_title">补记「%1$s」的历史用药</string>
+    <string name="supp_backfill_range_hint">最多一次补 30 天，且不能晚于今天</string>
+    <string name="supp_backfill_from">开始日期</string>
+    <string name="supp_backfill_to">结束日期</string>
+    <string name="supp_backfill_range_invalid">日期区间不合法：结束不早于开始、都不晚于今天，且不超过 30 天</string>
+    <string name="supp_backfill_next">下一步</string>
+    <string name="supp_backfill_back_to_range">返回修改区间</string>
+    <string name="supp_backfill_review_empty">这段时间没有缺失的记录</string>
+    <string name="supp_backfill_review_hint">点一下某一天，选择它的状态；没点的日子不会被记录</string>
+    <string name="supp_backfill_submit">补记 %1$d 条</string>
     <string name="nutrition_tolerance_tag">耐受</string>
     <string name="nutrition_delete_profile_confirm">清除饮食画像？</string>
     <string name="nutrition_delete_profile_note">清除后回到「未设置」状态，可随时重新填写；可在备份中恢复。</string>

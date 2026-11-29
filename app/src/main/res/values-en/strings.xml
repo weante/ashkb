@@ -467,6 +467,17 @@
     <string name="nutrition_supplement_history_entry">Taken on %1$s</string>
     <string name="nutrition_supplement_history_truncated">Only the most recent %1$d are listed; earlier records are not shown</string>
     <string name="nutrition_supplement_history_skipped_entry">Skipped on %1$s</string>
+    <string name="supp_backfill_entry">Back-fill past doses</string>
+    <string name="supp_backfill_title">Back-fill past doses for “%1$s”</string>
+    <string name="supp_backfill_range_hint">One backfill covers at most 30 days, and cannot go past today</string>
+    <string name="supp_backfill_from">Start date</string>
+    <string name="supp_backfill_to">End date</string>
+    <string name="supp_backfill_range_invalid">Invalid date range: end must not be before start, neither may be after today, and the span must not exceed 30 days</string>
+    <string name="supp_backfill_next">Next</string>
+    <string name="supp_backfill_back_to_range">Back to date range</string>
+    <string name="supp_backfill_review_empty">No records are missing in this period</string>
+    <string name="supp_backfill_review_hint">Tap a day to set its status; days you don\'t tap won\'t be recorded</string>
+    <string name="supp_backfill_submit">Back-fill %1$d doses</string>
     <string name="nutrition_tolerance_tag">Tolerated</string>
     <string name="nutrition_delete_profile_confirm">Clear diet profile?</string>
     <string name="nutrition_delete_profile_note">After clearing, it returns to \"Not set\" and you can fill it in again at any time; you can restore it from a backup.</string>
