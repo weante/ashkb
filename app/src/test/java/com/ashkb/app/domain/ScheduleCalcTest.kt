@@ -38,35 +38,35 @@ class ScheduleCalcTest {
     @Test
     fun `注射日 锚点当日即注射日`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14)
-        assertTrue(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-03")))
+        assertTrue(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-03")))
     }
 
     @Test
     fun `注射日 锚点加整周期为注射日`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14)
-        assertTrue(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-17")))
-        assertTrue(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-31")))
+        assertTrue(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-17")))
+        assertTrue(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-31")))
     }
 
     @Test
     fun `非注射日 锚点加非整周期`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14)
-        assertFalse(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-04")))
-        assertFalse(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-16")))
+        assertFalse(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-04")))
+        assertFalse(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-16")))
     }
 
     @Test
     fun `锚点之前不算注射日（负差值保护）`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14)
-        assertFalse(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2026-08-02")))
-        assertFalse(ScheduleCalc.isInjectionDay(m, LocalDate.parse("2025-08-03")))
+        assertFalse(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2026-08-02")))
+        assertFalse(ScheduleCalc.isInjectionDay(m.toScheduleSpec(), LocalDate.parse("2025-08-03")))
     }
 
     @Test
     fun `无周期或周期非法 不算注射日`() {
-        assertFalse(ScheduleCalc.isInjectionDay(med(), LocalDate.parse("2026-08-03")))
+        assertFalse(ScheduleCalc.isInjectionDay(med().toScheduleSpec(), LocalDate.parse("2026-08-03")))
         assertFalse(ScheduleCalc.isInjectionDay(
-            med(route = "injection", frequency = "Q2W", injCycleDays = 0),
+            med(route = "injection", frequency = "Q2W", injCycleDays = 0).toScheduleSpec(),
             LocalDate.parse("2026-08-03")))
     }
 
@@ -74,7 +74,7 @@ class ScheduleCalcTest {
 
     @Test
     fun `口服每日两次生成两槽位`() {
-        val slots = ScheduleCalc.slotsFor(med(), LocalDate.parse("2026-08-30"))
+        val slots = ScheduleCalc.slotsFor(med().toScheduleSpec(), LocalDate.parse("2026-08-30"))
         assertEquals(2, slots.size)
         assertEquals("08:00", slots[0].key)
         assertEquals("20:00", slots[1].key)
@@ -82,7 +82,7 @@ class ScheduleCalcTest {
 
     @Test
     fun `PRN 无计划槽位（使用不受计划约束）`() {
-        val slots = ScheduleCalc.slotsFor(med(frequency = "PRN", takeTimes = null), LocalDate.parse("2026-08-30"))
+        val slots = ScheduleCalc.slotsFor(med(frequency = "PRN", takeTimes = null).toScheduleSpec(), LocalDate.parse("2026-08-30"))
         assertTrue(slots.isEmpty())
     }
 
@@ -90,14 +90,14 @@ class ScheduleCalcTest {
     fun `WEEKLY 仅指定星期出槽位`() {
         val m = med(frequency = "WEEKLY", weeklyWeekday = 1) // 周一
         // 2026-08-31 是周一，2026-08-30 是周日
-        assertEquals(2, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).size)
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-30")).isEmpty())
+        assertEquals(2, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).size)
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-30")).isEmpty())
     }
 
     @Test
     fun `WEEKLY 无星期配置不出槽位（防呆）`() {
         val m = med(frequency = "WEEKLY", weeklyWeekday = null)
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).isEmpty())
     }
 
     // ======================= BIW 每周两针（P5 R7） =======================
@@ -107,62 +107,62 @@ class ScheduleCalcTest {
         val m = med(route = "injection", frequency = "BIW", weeklyWeekday = 1, weeklyWeekday2 = 4,
             takeTimes = null, injCycleDays = null)
         // 2026-08-31 周一、2026-09-03 周四
-        assertEquals(1, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).size)
-        assertEquals("inj", ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31"))[0].key)
-        assertEquals("09:00", ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31"))[0].time)
-        assertEquals(1, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-09-03")).size)
+        assertEquals(1, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).size)
+        assertEquals("inj", ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31"))[0].key)
+        assertEquals("09:00", ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31"))[0].time)
+        assertEquals(1, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-09-03")).size)
         // 其他日无槽位
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-30")).isEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-09-01")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-30")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-09-01")).isEmpty())
     }
 
     @Test
     fun `BIW 注射 自定义时刻优先生效`() {
         val m = med(route = "injection", frequency = "BIW", weeklyWeekday = 2, weeklyWeekday2 = 5,
             takeTimes = """["20:00"]""")
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-09-01")) // 周二
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-09-01")) // 周二
         assertEquals("20:00", slots[0].time)
     }
 
     @Test
     fun `BIW 口服 命中星期按时刻出槽`() {
         val m = med(frequency = "BIW", weeklyWeekday = 1, weeklyWeekday2 = 4)
-        val mon = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31"))
+        val mon = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31"))
         assertEquals(2, mon.size)
         assertEquals(listOf("08:00", "20:00"), mon.map { it.key })
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-09-01")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-09-01")).isEmpty())
     }
 
     @Test
     fun `BIW 缺第二星期时仅按第一星期出槽（降级不静默失效）`() {
         val m = med(frequency = "BIW", weeklyWeekday = 1, weeklyWeekday2 = null)
-        assertEquals(2, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).size)
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-09-02")).isEmpty())
+        assertEquals(2, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).size)
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-09-02")).isEmpty())
     }
 
     @Test
     fun `BIW 无任何星期配置不出槽位（防呆）`() {
         val m = med(frequency = "BIW", weeklyWeekday = null, weeklyWeekday2 = null)
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).isEmpty())
     }
 
     @Test
     fun `WEEKLY 注射 现按固定星期出针（原为静默无卡）`() {
         val m = med(route = "injection", frequency = "WEEKLY", weeklyWeekday = 1, takeTimes = null)
-        assertEquals(1, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).size)
+        assertEquals(1, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).size)
     }
 
     @Test
     fun `BIW 忽略残留周期字段（周期字段不干扰星期判定）`() {
         val m = med(route = "injection", frequency = "BIW", weeklyWeekday = 1, weeklyWeekday2 = 4,
             injCycleDays = 14, startDate = "2026-08-03")
-        assertEquals(1, ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")).size)
+        assertEquals(1, ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")).size)
     }
 
     @Test
     fun `注射日无时刻配置时默认 0900`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14, takeTimes = null)
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-03"))
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-03"))
         assertEquals(1, slots.size)
         assertEquals("inj", slots[0].key)
         assertEquals("09:00", slots[0].time)
@@ -171,7 +171,7 @@ class ScheduleCalcTest {
     @Test
     fun `非注射日注射药无槽位`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14)
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-04")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-04")).isEmpty())
     }
 
     // ======================= 槽位标签 = 计划时刻（v1.0.51） =======================
@@ -184,7 +184,7 @@ class ScheduleCalcTest {
     @Test
     fun `注射槽位标签即计划时刻（今日卡要能看见时刻）`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14, takeTimes = """["20:00"]""")
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-03"))
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-03"))
         assertEquals("20:00", slots[0].time)
         assertEquals("20:00", slots[0].label)
     }
@@ -192,7 +192,7 @@ class ScheduleCalcTest {
     @Test
     fun `注射无时刻配置时标签与回退时刻一致`() {
         val m = med(route = "injection", frequency = "Q2W", injCycleDays = 14, takeTimes = null)
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-03"))
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-03"))
         assertEquals(ScheduleCalc.DEFAULT_PLAN_TIME, slots[0].time)
         assertEquals(ScheduleCalc.DEFAULT_PLAN_TIME, slots[0].label)
     }
@@ -240,28 +240,28 @@ class ScheduleCalcTest {
     @Test
     fun `BIW 注射槽位标签即计划时刻`() {
         val m = med(route = "injection", frequency = "BIW", weeklyWeekday = 1, weeklyWeekday2 = 4, takeTimes = """["20:00"]""")
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-31")) // 周一
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-31")) // 周一
         assertEquals("20:00", slots[0].time)
         assertEquals("20:00", slots[0].label)
     }
 
     @Test
     fun `口服槽位标签同样是计划时刻`() {
-        val slots = ScheduleCalc.slotsFor(med(), LocalDate.parse("2026-08-30"))
+        val slots = ScheduleCalc.slotsFor(med().toScheduleSpec(), LocalDate.parse("2026-08-30"))
         assertEquals(listOf("08:00", "20:00"), slots.map { it.label })
     }
 
     @Test
     fun `空腹药槽位标签同样只有计划时刻（晨起空腹提示由 UI 层拼接）`() {
         val m = med(takeWithFood = "empty_stomach")
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-30"))
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-30"))
         assertEquals("08:00", slots[0].label)
     }
 
     @Test
     fun `takeTimes 非法格式被过滤`() {
         val m = med(takeTimes = """["25:99","08:00","abc"]""")
-        val slots = ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-30"))
+        val slots = ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-30"))
         assertEquals(1, slots.size)
         assertEquals("08:00", slots[0].key)
     }
@@ -269,7 +269,7 @@ class ScheduleCalcTest {
     @Test
     fun `takeTimes 非法 JSON 安全降级为空`() {
         val m = med(takeTimes = "not-json")
-        assertTrue(ScheduleCalc.slotsFor(m, LocalDate.parse("2026-08-30")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), LocalDate.parse("2026-08-30")).isEmpty())
     }
 
     // ======================= late 判定 =======================

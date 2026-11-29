@@ -53,11 +53,11 @@ class ScheduleCalcCycleTest {
     fun `口服 自定义周期 只在周期日出发卡`() {
         val m = med(route = "oral", frequency = "CUSTOM", injCycleDays = 7, startDate = "2026-08-03")
 
-        assertTrue("锚点当日应出卡", ScheduleCalc.slotsFor(m, d("2026-08-03")).isNotEmpty())
-        assertTrue("锚点 + 7 天应出卡", ScheduleCalc.slotsFor(m, d("2026-08-10")).isNotEmpty())
+        assertTrue("锚点当日应出卡", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-03")).isNotEmpty())
+        assertTrue("锚点 + 7 天应出卡", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-10")).isNotEmpty())
         assertTrue(
             "锚点 + 1 天不该出卡（改前这里会出卡，就是维护者说的「没法自定义日期」）",
-            ScheduleCalc.slotsFor(m, d("2026-08-04")).isEmpty(),
+            ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-04")).isEmpty(),
         )
     }
 
@@ -65,8 +65,8 @@ class ScheduleCalcCycleTest {
     fun `口服 自定义周期 未填周期天数时不出卡`() {
         // injCycleDays 为 null 时 isInjectionDay 直接 false——宁可不出卡也不要天天出卡
         val m = med(route = "oral", frequency = "CUSTOM", injCycleDays = null, startDate = "2026-08-03")
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-03")).isEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-04")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-03")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-04")).isEmpty())
     }
 
     // ======================= 每月一次 =======================
@@ -75,18 +75,18 @@ class ScheduleCalcCycleTest {
     fun `每月一次 按日历日号数出卡`() {
         val m = med(route = "oral", frequency = "MONTHLY", startDate = "2026-01-31")
 
-        assertTrue("锚点当月", ScheduleCalc.slotsFor(m, d("2026-01-31")).isNotEmpty())
-        assertTrue("三月 31 日", ScheduleCalc.slotsFor(m, d("2026-03-31")).isNotEmpty())
-        assertTrue("二月没有 31 日，取该月最后一天（28 日）", ScheduleCalc.slotsFor(m, d("2026-02-28")).isNotEmpty())
-        assertTrue("二月 27 日不是", ScheduleCalc.slotsFor(m, d("2026-02-27")).isEmpty())
-        assertTrue("三月 30 日不是", ScheduleCalc.slotsFor(m, d("2026-03-30")).isEmpty())
+        assertTrue("锚点当月", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-01-31")).isNotEmpty())
+        assertTrue("三月 31 日", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-03-31")).isNotEmpty())
+        assertTrue("二月没有 31 日，取该月最后一天（28 日）", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-28")).isNotEmpty())
+        assertTrue("二月 27 日不是", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-27")).isEmpty())
+        assertTrue("三月 30 日不是", ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-03-30")).isEmpty())
     }
 
     @Test
     fun `每月一次 锚点之前不出卡`() {
         val m = med(route = "oral", frequency = "MONTHLY", startDate = "2026-03-15")
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-02-15")).isEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-03-15")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-15")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-03-15")).isNotEmpty())
     }
 
     @Test
@@ -95,10 +95,10 @@ class ScheduleCalcCycleTest {
         val a = med(route = "oral", frequency = "MONTHLY", startDate = "2026-05-10", injCycleDays = null)
         val b = med(route = "oral", frequency = "MONTHLY", startDate = "2026-05-10", injCycleDays = 14)
         assertEquals(
-            ScheduleCalc.slotsFor(a, d("2026-06-10")).isNotEmpty(),
-            ScheduleCalc.slotsFor(b, d("2026-06-10")).isNotEmpty(),
+            ScheduleCalc.slotsFor(a.toScheduleSpec(), d("2026-06-10")).isNotEmpty(),
+            ScheduleCalc.slotsFor(b.toScheduleSpec(), d("2026-06-10")).isNotEmpty(),
         )
-        assertTrue(ScheduleCalc.slotsFor(b, d("2026-06-10")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(b.toScheduleSpec(), d("2026-06-10")).isNotEmpty())
     }
 
     // ======================= 不许改坏的旧口径 =======================
@@ -106,8 +106,8 @@ class ScheduleCalcCycleTest {
     @Test
     fun `注射 每日 仍不出卡`() {
         val m = med(route = "injection", frequency = "DAILY")
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-03")).isEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-04")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-03")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-04")).isEmpty())
     }
 
     @Test
@@ -119,20 +119,20 @@ class ScheduleCalcCycleTest {
         // 的提交拦截）」，**不是**改这里的语义——存量数据里已经存在的「口服 + Q2W」仍按本用例
         // 的口径排程，不得因为 UI 禁止了就把它变成不出卡。若有人把这条改红，说明动错了层。
         val m = med(route = "oral", frequency = "Q2W", injCycleDays = 14, startDate = "2026-08-03")
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-03")).isNotEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-08-04")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-03")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-08-04")).isNotEmpty())
     }
 
     @Test
     fun `注射 每月一次 只在到日子那天出卡`() {
         val m = med(route = "injection", frequency = "MONTHLY", startDate = "2026-01-05")
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-01-05")).isNotEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-02-05")).isNotEmpty())
-        assertTrue(ScheduleCalc.slotsFor(m, d("2026-02-06")).isEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-01-05")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-05")).isNotEmpty())
+        assertTrue(ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-06")).isEmpty())
         assertEquals(
             "注射槽位 key 固定为 inj",
             "inj",
-            ScheduleCalc.slotsFor(m, d("2026-02-05")).first().key,
+            ScheduleCalc.slotsFor(m.toScheduleSpec(), d("2026-02-05")).first().key,
         )
     }
 

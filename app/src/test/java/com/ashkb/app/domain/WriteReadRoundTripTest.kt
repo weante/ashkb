@@ -36,19 +36,19 @@ class WriteReadRoundTripTest {
     @Test
     fun `take_times 写侧产物能被读侧解析回来`() {
         val written = JSONArray(listOf("08:00", "20:00")).toString()
-        assertEquals(listOf("08:00", "20:00"), ScheduleCalc.takeTimesOf(med(written)))
+        assertEquals(listOf("08:00", "20:00"), ScheduleCalc.takeTimesOf(med(written).toScheduleSpec()))
     }
 
     @Test
     fun `take_times 单槽位往返`() {
-        assertEquals(listOf("08:00"), ScheduleCalc.takeTimesOf(med(JSONArray(listOf("08:00")).toString())))
+        assertEquals(listOf("08:00"), ScheduleCalc.takeTimesOf(med(JSONArray(listOf("08:00")).toString()).toScheduleSpec()))
     }
 
     @Test
     fun `take_times 空列表写侧产出空数组而不是 csv`() {
         val written = JSONArray(emptyList<String>()).toString()
         assertEquals("[]", written)
-        assertTrue(ScheduleCalc.takeTimesOf(med(written)).isEmpty())
+        assertTrue(ScheduleCalc.takeTimesOf(med(written).toScheduleSpec()).isEmpty())
     }
 
     // ------------------------------------------------------------------

@@ -38,6 +38,7 @@ import com.ashkb.app.data.entity.Medication
 import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.DrugInteractionKeys
 import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.ui.components.DateFieldRules
 import com.ashkb.app.ui.components.ScreenTopBar
 import com.ashkb.app.ui.theme.Size
@@ -180,7 +181,7 @@ fun MedEditScreen(
         route.value = med.route
         dose.value = med.dose
         frequency.value = MedFrequency.fromKey(med.frequency)
-        times.value = ScheduleCalc.takeTimesOf(med).ifEmpty { listOf(ScheduleCalc.DEFAULT_PLAN_TIME) }
+        times.value = ScheduleCalc.takeTimesOf(med.toScheduleSpec()).ifEmpty { listOf(ScheduleCalc.DEFAULT_PLAN_TIME) }
         weekday.intValue = med.weeklyWeekday ?: 1
         weekday2.intValue = med.weeklyWeekday2 ?: 4
         cycleDays.value = med.injCycleDays?.toString() ?: "14"
