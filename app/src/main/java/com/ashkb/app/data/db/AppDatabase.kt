@@ -27,6 +27,7 @@ import com.ashkb.app.data.entity.MedicationChange
 import com.ashkb.app.data.entity.MedicationLog
 import com.ashkb.app.data.entity.ExercisePlan
 import com.ashkb.app.data.entity.PlannedSlot
+import com.ashkb.app.data.entity.PlannedSupplementSlot
 import com.ashkb.app.data.entity.Profile
 import com.ashkb.app.data.entity.Recipe
 import com.ashkb.app.data.entity.ReportImportBatch
@@ -49,8 +50,11 @@ import com.ashkb.app.data.entity.WeightLog
  *   `ref_high_inclusive`（参考边界是否包含，区分 `<5` 与 `≤5`），并新增
  *   `report_import_batches`（AI 报告导入批次指纹，挡重复导入）。
  * v1.2.13：20 → 21，`supplements` 新增 `daily_max_unit`（可空 TEXT，与 schemas/21.json 一致）。
+ * v1.3.1（补剂排程对齐药品）：21 → 22，`supplements` 新增 `weekly_weekday` / `weekly_weekday2` /
+ *   `cycle_days` / `start_date` 四列（与药品排期字段同口径），并新增 `planned_supplement_slots`
+ *   （补剂版计划槛位快照，结构对应 `planned_slots`）。
  */
-internal const val ASHKB_DB_VERSION = 21
+internal const val ASHKB_DB_VERSION = 22
 
 @Database(
     entities = [
@@ -60,7 +64,7 @@ internal const val ASHKB_DB_VERSION = 21
         DietProfile::class, FoodAvoidItem::class, CheckupItem::class, CheckupRecord::class, LabResult::class,
         ImagingRecord::class, VaccineRecord::class, EmergencyEvent::class, EmergencyContact::class, BackupLedger::class,
         CheckupAttachment::class, Recipe::class, ExercisePlan::class, PlannedSlot::class,
-        ReportImportBatch::class,
+        ReportImportBatch::class, PlannedSupplementSlot::class,
     ],
     version = ASHKB_DB_VERSION,
     exportSchema = true,
@@ -100,6 +104,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** v1.2.11（缺陷工单 B01）：AI 报告导入批次指纹——挡重复导入 */
     abstract fun reportImportBatchDao(): ReportImportBatchDao
+
+    /** v1.3.1（补剂排程对齐药品）：补剂版计划槛位快照——结构与职责对应 [plannedSlotDao] */
+    abstract fun plannedSupplementSlotDao(): PlannedSupplementSlotDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -572,6 +579,51 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * v1.3.1（补剂排程对齐药品）：21 → 22。
+         *
+         * `supplements` 四列全部可空追加（`ALTER TABLE ADD COLUMN` 的硬限制：新列不能是
+         * `NOT NULL` 且无默认值，除非给默认值）。`start_date` 用 `NOT NULL DEFAULT ''`
+         * 满足 Room 对非空列的要求，随后第二步把存量行的空字符串规整成 `created_at` 的
+         * 日期部分——没有更好锚点时用创建日兜底，不会让存量补剂"回溯"出从未存在的计划历史。
+         *
+         * `frequency` 列同一批顺手规整：此前只会是裸字符串 `"daily"`（UI 从未给出过别的值），
+         * 迁移后统一改成与 `MedFrequency.name` 同口径的大写枚举名，供 `ScheduleSpec` 解析。
+         * 不规整的风险：`MedFrequency.fromKey("daily")`——`fromKey` 是大小写不敏感匹配
+         * （见 `MedFrequency.fromKey` 的 KDoc），`"daily"` 本来就能被正确识别为 `DAILY`，
+         * 这一步严格说不是必需的，但统一存库口径能避免未来有人直接读 SQL 时产生"怎么是小写"的疑惑。
+         */
+        private val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `supplements` ADD COLUMN `weekly_weekday` INTEGER")
+                db.execSQL("ALTER TABLE `supplements` ADD COLUMN `weekly_weekday2` INTEGER")
+                db.execSQL("ALTER TABLE `supplements` ADD COLUMN `cycle_days` INTEGER")
+                db.execSQL("ALTER TABLE `supplements` ADD COLUMN `start_date` TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "UPDATE supplements SET start_date = substr(created_at, 1, 10) WHERE start_date = ''"
+                )
+                db.execSQL(
+                    "UPDATE supplements SET frequency = 'DAILY' WHERE frequency = 'daily' OR frequency IS NULL"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `planned_supplement_slots` (" +
+                        "`id` TEXT NOT NULL, `date` TEXT NOT NULL, `sup_id` TEXT NOT NULL, " +
+                        "`sup_key` TEXT NOT NULL, `sup_name` TEXT NOT NULL, `slot_key` TEXT, " +
+                        "`slot_time` TEXT NOT NULL, `dose_snapshot` TEXT, `created_at` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_planned_supplement_slots_date` " +
+                        "ON `planned_supplement_slots` (`date`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "`index_planned_supplement_slots_date_sup_id_slot_key` " +
+                        "ON `planned_supplement_slots` (`date`, `sup_id`, `slot_key`)"
+                )
+            }
+        }
+
+        /**
          * 批次 2（测试安全网）：**迁移清单的唯一来源**。
          *
          * 由 [get] 与迁移测试共用。此前清单直接内联在 `addMigrations(...)` 里，测试看不到，
@@ -582,7 +634,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
             MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
             MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-            MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
+            MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22,
         )
 
         fun get(context: Context): AppDatabase =
