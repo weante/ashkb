@@ -509,6 +509,8 @@ private fun MedicationHistorySheet(vm: MeViewModel, med: Medication, onDismiss: 
     val dose = remember(logs, plannedSlots) { AdherenceCalc.doseCompletion(plannedSlots, logs) }
     // v1.0.49：正在修正的记录（null = 未打开修正弹层）
     var editTarget by remember(med.id) { mutableStateOf<MedicationLog?>(null) }
+    // 补记历史用药：null = 未打开补记弹层
+    var showBackfill by remember(med.id) { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetColumn {
@@ -534,6 +536,10 @@ private fun MedicationHistorySheet(vm: MeViewModel, med: Medication, onDismiss: 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // 补记历史用药：针对这支药，补一段过去缺记的日子（见 BackfillHistoryDialog）
+            TextButton(onClick = { showBackfill = true }) {
+                Text(stringResource(R.string.med_backfill_entry))
+            }
             Spacer(Modifier.height(Spacing.sm))
             // v1.2.10（审查第二批 M8）：这里**只把截断后的行交给 DividerList**。
             // 上面的 completion / prnCount / dose 仍然吃全量 logs——被截断的样本喂给依从率，
@@ -562,6 +568,11 @@ private fun MedicationHistorySheet(vm: MeViewModel, med: Medication, onDismiss: 
             },
             onDismiss = { editTarget = null },
         )
+    }
+
+    // 补记弹层同样放在 sheet 之外，道理与修正弹层相同
+    if (showBackfill) {
+        BackfillHistoryDialog(vm = vm, med = med, onDismiss = { showBackfill = false })
     }
 }
 
@@ -883,7 +894,6 @@ private fun BackfillReviewList(
  * **不**默认把候选槛位标成「已服」——用户要逐条自己点一下才算数，没点过的槛位不会被写入，
  * 这是刻意的产品决定（防止批量误标）。
  */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun BackfillHistoryDialog(vm: MeViewModel, med: Medication, onDismiss: () -> Unit) {
     val today = remember { LocalDate.now() }
