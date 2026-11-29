@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -270,4 +271,43 @@ internal fun SupplementDeleteDialog(vm: WellnessViewModel, sup: Supplement, onDi
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
+}
+
+/**
+ * 补记候选日期的一行：日期 + 三选一状态。与药品的 [BackfillCandidateRow]（`ui/me/MedsScreen.kt`）
+ * 同一个形态，这里独立一份——补剂没有计划时刻，一行只有日期，没有"HH:mm"那一段。
+ *
+ * [picked] 为 null 表示这一天还没被点过——提交时会被忽略，不会写入任何记录。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun SupplementBackfillCandidateRow(
+    candidate: SupplementBackfill.Candidate,
+    picked: Pair<String, String?>?,
+    onPick: (status: String, reason: String?) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text(candidate.date.toString(), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            listOf(AdherenceCalc.DONE, AdherenceCalc.PARTIAL, AdherenceCalc.SKIPPED).forEach { s ->
+                FilterChip(
+                    selected = picked?.first == s,
+                    onClick = { onPick(s, if (MedLogEdit.needsReason(s)) SkipReason.OTHER.name else null) },
+                    label = { Text(stringResource(SupplementLogStatus.labelRes(s))) },
+                )
+            }
+        }
+        if (picked != null && MedLogEdit.needsReason(picked.first)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                SkipReason.entries.forEach { r ->
+                    FilterChip(
+                        selected = picked.second == r.name,
+                        onClick = { onPick(picked.first, r.name) },
+                        label = { Text(stringResource(r.labelRes)) },
+                    )
+                }
+            }
+        }
+    }
 }
