@@ -84,6 +84,8 @@ internal fun SupplementDetailSheet(vm: WellnessViewModel, sup: Supplement, onDis
     val visible = remember(history) { SupplementHistory.visible(history) }
     // 待确认删除的那一条：整张弹层只挂一个确认框，不必每行各持一个（与 WeightManageSheet 的同款取舍）
     var pending by remember(sup.id) { mutableStateOf<SupplementLog?>(null) }
+    // 补记历史服用：null = 未打开补记弹层
+    var showBackfill by remember(sup.id) { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetColumn {
@@ -102,6 +104,10 @@ internal fun SupplementDetailSheet(vm: WellnessViewModel, sup: Supplement, onDis
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(stringResource(R.string.nutrition_supplement_history_title), style = MaterialTheme.typography.titleMedium)
+            // 补记历史服用：针对这支补剂，补一段过去缺记的日子（见 SupplementBackfillDialog）
+            TextButton(onClick = { showBackfill = true }) {
+                Text(stringResource(R.string.supp_backfill_entry))
+            }
             if (history.isEmpty()) {
                 EmptyState(
                     icon = Icons.Rounded.Medication,
@@ -137,6 +143,11 @@ internal fun SupplementDetailSheet(vm: WellnessViewModel, sup: Supplement, onDis
             },
             onDismiss = { pending = null },
         )
+    }
+
+    // 补记弹层同样放在 sheet 之外，道理与修正弹层相同
+    if (showBackfill) {
+        SupplementBackfillDialog(vm = vm, sup = sup, onDismiss = { showBackfill = false })
     }
 }
 
@@ -370,7 +381,6 @@ private fun SupplementBackfillReviewList(
  *
  * **不**默认把候选日期标成「已服」——用户要逐条自己点一下才算数，没点过的日期不会被写入。
  */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun SupplementBackfillDialog(vm: WellnessViewModel, sup: Supplement, onDismiss: () -> Unit) {
     val today = remember { LocalDate.now() }
