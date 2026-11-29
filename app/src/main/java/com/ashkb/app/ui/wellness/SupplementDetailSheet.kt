@@ -311,3 +311,31 @@ private fun SupplementBackfillCandidateRow(
         }
     }
 }
+
+/** 补记第一步：选日期区间。[rangeValid] 为 false 时显示错误提示（判据见 [SupplementBackfill.rangeOk]）。 */
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun SupplementBackfillRangeFields(
+    from: String,
+    to: String,
+    rangeValid: Boolean,
+    onFromChange: (String) -> Unit,
+    onToChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(
+            stringResource(R.string.supp_backfill_range_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DateTextField(value = from, onValueChange = onFromChange, label = stringResource(R.string.supp_backfill_from))
+        DateTextField(value = to, onValueChange = onToChange, label = stringResource(R.string.supp_backfill_to))
+        if (!rangeValid) {
+            Text(
+                stringResource(R.string.supp_backfill_range_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
