@@ -226,6 +226,11 @@ class WellnessViewModel(
     suspend fun backfillSupplementCandidates(sup: Supplement, from: LocalDate, to: LocalDate): List<SupplementBackfill.Candidate> =
         repo.candidatesForSupplementBackfill(sup.id, from, to)
 
+    /** 补记历史服用第二步：提交勾选结果，写入记录。 */
+    fun backfillSupplementLogs(sup: Supplement, entries: List<SupplementBackfill.Entry>) {
+        viewModelScope.launch { repo.backfillSupplementLogs(sup, entries) }
+    }
+
     /**
      * v1.1.1（MEDIUM-6）：`takenAt` 的判据由裸字面量 `"done"` 改为 [AdherenceCalc.DONE]。
      *
