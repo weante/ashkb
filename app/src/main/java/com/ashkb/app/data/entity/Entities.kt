@@ -640,6 +640,22 @@ data class Supplement(
     @ColumnInfo(name = "notes") val notes: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: String,
     @ColumnInfo(name = "updated_at") val updatedAt: String,
+    /**
+     * v1.3.1（补剂排程对齐药品）：固定星期给药的星期（1=周一…7=周日），与 [Medication.weeklyWeekday]
+     * 同口径。null = 当前频次不是 WEEKLY/BIW，或尚未设置。
+     */
+    @ColumnInfo(name = "weekly_weekday") val weeklyWeekday: Int? = null,
+    /** v1.3.1：BIW（每周两次）第二天的星期，与 [Medication.weeklyWeekday2] 同口径。 */
+    @ColumnInfo(name = "weekly_weekday2") val weeklyWeekday2: Int? = null,
+    /** v1.3.1：周期天数（自定义周期 / 每月一次场景下的锚点间隔），与 [Medication.injCycleDays] 同口径。 */
+    @ColumnInfo(name = "cycle_days") val cycleDays: Int? = null,
+    /**
+     * v1.3.1：排期锚点日（周期类频次据此推算"今天是不是到日子了"）。
+     *
+     * 迁移时存量补剂没有这个概念，取 `created_at` 的日期部分兜底——不会让存量补剂凭空
+     * "回溯"出一段从未真实存在的计划历史（迁移 SQL 见 `AppDatabase.kt` 的 `MIGRATION_21_22`）。
+     */
+    @ColumnInfo(name = "start_date") val startDate: String = "",
 )
 
 /** M2 补剂打卡（supplement_logs）——打卡五表之一，快照自持。 */
