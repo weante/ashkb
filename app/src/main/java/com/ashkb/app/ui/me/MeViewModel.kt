@@ -121,6 +121,11 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
     suspend fun backfillCandidates(med: Medication, from: LocalDate, to: LocalDate): List<MedicationBackfill.Candidate> =
         repo.candidatesForBackfill(med, from, to)
 
+    /** 补记历史用药第二步：提交勾选结果，写入记录并补齐该区间的计划快照。 */
+    fun backfillLogs(med: Medication, from: LocalDate, to: LocalDate, entries: List<MedicationBackfill.Entry>) {
+        viewModelScope.launch { repo.backfillLogs(med, from, to, entries) }
+    }
+
     /** v1.0.48：已停用药品（含停药原因 / 生效日 / 备注），药单底部「已停用药品」折叠区 */
     val archivedMeds: StateFlow<List<MedicationRepository.ArchivedMedication>> =
         repo.observeArchivedMedications()
