@@ -27,6 +27,7 @@ import com.ashkb.app.data.entity.Medication
 import com.ashkb.app.data.entity.MedicationChange
 import com.ashkb.app.data.entity.MedicationLog
 import com.ashkb.app.data.entity.PlannedSlot
+import com.ashkb.app.data.entity.PlannedSupplementSlot
 import com.ashkb.app.data.entity.Profile
 import com.ashkb.app.data.entity.Recipe
 import com.ashkb.app.data.entity.ReportImportBatch
@@ -1286,6 +1287,32 @@ interface PlannedSlotDao {
      */
     @Query("DELETE FROM planned_slots WHERE med_id = :medId AND date >= :fromDate AND date < :toDate")
     suspend fun deleteOfMedInRange(medId: String, fromDate: String, toDate: String): Int
+}
+
+@Dao
+interface PlannedSupplementSlotDao {
+    /** 幂等批量写入，与 [PlannedSlotDao.insertAll] 同款策略。 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(slots: List<PlannedSupplementSlot>)
+
+    /** 某补剂在区间内的计划槛位（补剂详情"服用记录"弹层的计划口径完成度用）。 */
+    @Query(
+        "SELECT * FROM planned_supplement_slots WHERE sup_id = :supId AND date BETWEEN :from AND :to " +
+            "ORDER BY date, slot_time",
+    )
+    suspend fun betweenForSup(supId: String, from: String, to: String): List<PlannedSupplementSlot>
+
+    /** 日期区间内的全部计划槛位（闭区间，报表用）。 */
+    @Query("SELECT * FROM planned_supplement_slots WHERE date BETWEEN :from AND :to ORDER BY date, slot_time")
+    suspend fun between(from: String, to: String): List<PlannedSupplementSlot>
+
+    /** 删除某补剂的全部计划快照——真删补剂档案时一并清理。 */
+    @Query("DELETE FROM planned_supplement_slots WHERE sup_id = :supId")
+    suspend fun deleteOfSup(supId: String)
+
+    /** 删除某补剂从 [fromDate]（含）起的计划快照——改排期后"今天起"重新物化前先清旧行用。 */
+    @Query("DELETE FROM planned_supplement_slots WHERE sup_id = :supId AND date >= :fromDate")
+    suspend fun deleteOfSupFrom(supId: String, fromDate: String)
 }
 /**
  * v1.2.11（缺陷工单 B01）：AI 报告导入批次（report_import_batches）。
