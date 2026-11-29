@@ -32,8 +32,8 @@ android {
         applicationId = "com.ashkb.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 132
-        versionName = "1.2.20"
+        versionCode = 133
+        versionName = "1.3.0"
         // 批次 2（测试安全网）：instrumented 测试（Room schema 漂移校验）需要 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
