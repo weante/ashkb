@@ -618,6 +618,13 @@ interface SupplementLogDao {
     suspend fun between(from: String, to: String): List<SupplementLog>
 
     /**
+     * 补记历史服用专用：某支补剂在区间内的记录（按 sup_id 收窄）。
+     * 供 [com.ashkb.app.domain.SupplementBackfill.candidatesFor] 判断「这一天是不是已经记过」。
+     */
+    @Query("SELECT * FROM supplement_logs WHERE sup_id = :supId AND date BETWEEN :from AND :to")
+    suspend fun betweenForSup(supId: String, from: String, to: String): List<SupplementLog>
+
+    /**
      * U3 服用历史：按 sup_id 弱引用或名称快照匹配（补剂真删后仍可按快照追历史），日期窗口近 90 天。
      *
      * v1.0.87（批次 12）：状态过滤由**写死的 `status = 'done'`** 改为入参 [statuses]，
