@@ -818,6 +818,17 @@
          同时刻意**不写**「共 N 条」——头部的完成度与按需次数已经报的是窗口内真实条数，
          这里再报一次会让两个数字看起来像在互相矛盾。 -->
     <string name="med_history_truncated">仅列出最近 %1$d 条，更早的记录未显示</string>
+    <string name="med_backfill_entry">补记历史用药</string>
+    <string name="med_backfill_title">补记「%1$s」的历史用药</string>
+    <string name="med_backfill_range_hint">最多一次补 30 天，且不能晚于今天</string>
+    <string name="med_backfill_from">开始日期</string>
+    <string name="med_backfill_to">结束日期</string>
+    <string name="med_backfill_range_invalid">日期区间不合法：结束不早于开始、都不晚于今天，且不超过 30 天</string>
+    <string name="med_backfill_next">下一步</string>
+    <string name="med_backfill_back_to_range">返回修改区间</string>
+    <string name="med_backfill_review_empty">这段时间按当前排期没有缺失的剂量</string>
+    <string name="med_backfill_review_hint">点一下某一剂，选择它的状态；没点的剂量不会被记录</string>
+    <string name="med_backfill_submit">补记 %1$d 条</string>
     <string name="med_log_edit_action">修正这条记录</string>
     <string name="med_log_edit_title">修正 %1$s 的记录</string>
     <string name="med_log_edit_status">服药状态</string>

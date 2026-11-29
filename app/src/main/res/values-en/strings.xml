@@ -816,6 +816,17 @@
     <string name="med_partial_detail">Recorded as partially taken — no more reminders</string>
     <string name="med_history_edit_hint">Recorded it wrong? Tap the pencil on the right to fix that record</string>
     <string name="med_history_truncated">Only the most recent %1$d are listed; earlier records are not shown</string>
+    <string name="med_backfill_entry">Back-fill past doses</string>
+    <string name="med_backfill_title">Back-fill past doses for “%1$s”</string>
+    <string name="med_backfill_range_hint">One backfill covers at most 30 days, and cannot go past today</string>
+    <string name="med_backfill_from">Start date</string>
+    <string name="med_backfill_to">End date</string>
+    <string name="med_backfill_range_invalid">Invalid date range: end must not be before start, neither may be after today, and the span must not exceed 30 days</string>
+    <string name="med_backfill_next">Next</string>
+    <string name="med_backfill_back_to_range">Back to date range</string>
+    <string name="med_backfill_review_empty">No doses are missing in this period under the current schedule</string>
+    <string name="med_backfill_review_hint">Tap a dose to set its status; doses you don\'t tap won\'t be recorded</string>
+    <string name="med_backfill_submit">Back-fill %1$d doses</string>
     <string name="med_log_edit_action">Fix this record</string>
     <string name="med_log_edit_title">Fix the %1$s record</string>
     <string name="med_log_edit_status">Dose status</string>
