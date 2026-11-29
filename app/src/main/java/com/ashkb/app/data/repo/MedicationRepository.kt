@@ -617,6 +617,33 @@ class MedicationRepository(private val context: Context) {
     }
 
     /**
+     * 补记历史用药第二步：写入 [entries] 对应的记录，并一并补齐 [from]..[to] 范围内缺失的
+     * 计划快照——否则报表的计划剂量分母仍是空的，完成度照样显示「暂无计划快照」。
+     * 两件事包进同一个事务：要么全部写入，要么全部不生效，不允许「记录补上了、快照没补上」
+     * 的半成品状态（与 [stopMedication] / [postponeInjection] 同一条纪律）。
+     */
+    suspend fun backfillLogs(
+        med: Medication,
+        from: LocalDate,
+        to: LocalDate,
+        entries: List<MedicationBackfill.Entry>,
+    ) = db.withTransaction {
+        materializePlannedSlots(listOf(med), from, to)
+        val now = nowIso()
+        for (e in entries) {
+            val c = e.candidate
+            logDao.upsert(
+                MedicationLog(
+                    id = Ids.new("mlog"), date = c.date.toString(), recordedAt = now, backfill = true,
+                    medId = med.id, medKey = med.nameKey, medName = med.name, doseSnapshot = med.dose,
+                    scheduledTime = c.slotTime, slotKey = c.slotKey, status = e.status,
+                    reason = e.reason, takenAt = if (e.status == AdherenceCalc.DONE) now else null,
+                ),
+            )
+        }
+    }
+
+    /**
      * 计划槽位快照的**滚动物化窗口**（今天-1 .. 今天+7）。
      *
      * 为什么是这一头一尾：起点取**昨天**（跨零点补记与「昨天漏了几剂」的补发都要看昨天），
