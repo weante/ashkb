@@ -851,3 +851,27 @@ private fun BackfillRangeFields(
         }
     }
 }
+
+/** 补记第二步：逐条确认。[candidates] 为空时说明这段时间按排期没有缺失的剂量。 */
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun BackfillReviewList(
+    candidates: List<MedicationBackfill.Candidate>,
+    picked: Map<MedicationBackfill.Candidate, Pair<String, String?>>,
+    onPick: (candidate: MedicationBackfill.Candidate, status: String, reason: String?) -> Unit,
+) {
+    if (candidates.isEmpty()) {
+        Text(stringResource(R.string.med_backfill_review_empty), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(
+            stringResource(R.string.med_backfill_review_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DividerList(candidates, key = { it.date to it.slotKey }) { c ->
+            BackfillCandidateRow(candidate = c, picked = picked[c], onPick = { s, r -> onPick(c, s, r) })
+        }
+    }
+}
