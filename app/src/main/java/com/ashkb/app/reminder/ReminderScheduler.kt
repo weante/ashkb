@@ -9,6 +9,7 @@ import com.ashkb.app.data.entity.Medication
 import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.PlanSlot
 import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -126,7 +127,7 @@ object ReminderScheduler {
         date: LocalDate,
         now: LocalDateTime,
     ) {
-        ScheduleCalc.slotsFor(med, date).forEach { slot ->
+        ScheduleCalc.slotsFor(med.toScheduleSpec(), date).forEach { slot ->
             val time = slot.time ?: return@forEach
             val fire = LocalDateTime.of(date, LocalTime.parse(time))
             if (fire.isBefore(now.minusMinutes(1))) return@forEach
@@ -149,7 +150,7 @@ object ReminderScheduler {
         settledSlotRefs: Set<String>,
     ) {
         meds.forEach { med ->
-            ScheduleCalc.slotsFor(med, today).forEach { slot ->
+            ScheduleCalc.slotsFor(med.toScheduleSpec(), today).forEach { slot ->
                 scheduleTodayEscalation(context, am, med, slot, today, now, settledSlotRefs)
             }
         }
