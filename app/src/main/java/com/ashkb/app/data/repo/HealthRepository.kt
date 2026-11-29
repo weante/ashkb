@@ -21,6 +21,7 @@ import com.ashkb.app.data.entity.FoodAvoidItem
 import com.ashkb.app.data.entity.ImagingRecord
 import com.ashkb.app.data.entity.KbEntry
 import com.ashkb.app.data.entity.LabResult
+import com.ashkb.app.data.entity.PlannedSupplementSlot
 import com.ashkb.app.data.entity.Profile
 import com.ashkb.app.data.entity.Supplement
 import com.ashkb.app.data.entity.SupplementLog
@@ -40,6 +41,8 @@ import com.ashkb.app.domain.KbSearch
 import com.ashkb.app.domain.KbUserEntry
 import com.ashkb.app.domain.LabImport
 import com.ashkb.app.domain.MinimalMode
+import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.domain.ScreeningSeeds
 import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.SupplementHistory
@@ -72,6 +75,7 @@ class HealthRepository(private val context: Context) {
     // P3 DAO
     private val supplementDao = db.supplementDao()
     private val supplementLogDao = db.supplementLogDao()
+    private val plannedSupplementSlotDao = db.plannedSupplementSlotDao()
     private val vitalsDao = db.vitalsDao()
     private val weightDao = db.weightLogDao()
     private val bodyMeasureDao = db.bodyMeasureDao()
@@ -635,6 +639,62 @@ class HealthRepository(private val context: Context) {
     // ---- M2 补剂 ----
     fun observeSupplements(): Flow<List<Supplement>> = supplementDao.observeActive()
     fun observeSupplementLogs(date: String): Flow<List<SupplementLog>> = supplementLogDao.observeByDate(date)
+
+    /**
+     * v1.3.1（补剂排程对齐药品）：补剂版 [MedicationRepository.materializePlannedSlots]——
+     * 结构与职责逐一对应，理由同样见那边的 KDoc（幂等 / 只物化未开始的补剂 / 不物化档案
+     * 最后一次修改之前的日期 / 时刻为空的槛位不物化）。
+     */
+    suspend fun materializePlannedSupplementSlots(sups: List<Supplement>, from: LocalDate, to: LocalDate) {
+        if (sups.isEmpty()) return
+        val createdAt = nowIso()
+        val rows = mutableListOf<PlannedSupplementSlot>()
+        val usedIds = mutableSetOf<String>()
+        var date = from
+        while (!date.isAfter(to)) {
+            for (sup in sups) {
+                rows.addAll(supplementSlotRowsFor(sup, date, usedIds, createdAt))
+            }
+            date = date.plusDays(1)
+        }
+        if (rows.isNotEmpty()) plannedSupplementSlotDao.insertAll(rows)
+    }
+
+    /** [materializePlannedSupplementSlots] 的单支补剂单日部分，拆法与 [MedicationRepository.slotRowsFor] 同理。 */
+    private fun supplementSlotRowsFor(
+        sup: Supplement,
+        date: LocalDate,
+        usedIds: MutableSet<String>,
+        createdAt: String,
+    ): List<PlannedSupplementSlot> {
+        val started = runCatching { LocalDate.parse(sup.startDate) }.getOrNull()
+        if (started != null && date.isBefore(started)) return emptyList()
+        val editedOn = runCatching { LocalDate.parse(sup.updatedAt.take(10)) }.getOrNull()
+        if (editedOn != null && date.isBefore(editedOn)) return emptyList()
+        return ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).mapNotNull { slot ->
+            val time = slot.time ?: return@mapNotNull null
+            PlannedSupplementSlot(
+                id = freshSupplementSlotId(usedIds),
+                date = date.toString(),
+                supId = sup.id,
+                supKey = sup.id,
+                supName = sup.name,
+                slotKey = slot.key,
+                slotTime = time,
+                doseSnapshot = sup.dose,
+                createdAt = createdAt,
+            )
+        }
+    }
+
+    /**
+     * 同一批内保证主键互不相同，与 [MedicationRepository.freshSlotId] 同理。
+     *
+     * 复用同包的 [uniqueSlotId]（确定性计数后缀），而不是重摇随机尾——理由见那边的 KDoc：
+     * 重摇仍是随机过程，理论上可以一直撞。
+     */
+    private fun freshSupplementSlotId(usedIds: MutableSet<String>): String =
+        uniqueSlotId(Ids.new("psslot"), usedIds)
 
     /**
      * v1.2.4：补剂提醒重排要的是**当下这一刻的库内状态**，不是一条 Flow。
