@@ -339,3 +339,27 @@ private fun SupplementBackfillRangeFields(
         }
     }
 }
+
+/** 补记第二步：逐条确认。[candidates] 为空时说明这段时间没有缺失的记录。 */
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun SupplementBackfillReviewList(
+    candidates: List<SupplementBackfill.Candidate>,
+    picked: Map<SupplementBackfill.Candidate, Pair<String, String?>>,
+    onPick: (candidate: SupplementBackfill.Candidate, status: String, reason: String?) -> Unit,
+) {
+    if (candidates.isEmpty()) {
+        Text(stringResource(R.string.supp_backfill_review_empty), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(
+            stringResource(R.string.supp_backfill_review_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DividerList(candidates, key = { it.date }) { c ->
+            SupplementBackfillCandidateRow(candidate = c, picked = picked[c], onPick = { s, r -> onPick(c, s, r) })
+        }
+    }
+}
