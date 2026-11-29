@@ -18,9 +18,11 @@ import com.ashkb.app.data.repo.HealthRepository
 import com.ashkb.app.data.repo.MedicationRepository
 import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.DateProvider
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -219,6 +221,10 @@ class WellnessViewModel(
      */
     fun observeSupplementHistory(sup: Supplement) =
         repo.observeSupplementHistory(sup.id, sup.name)
+
+    /** 补记历史服用第一步：该补剂在区间内缺失记录的日期（供补记弹层展示勾选项）。 */
+    suspend fun backfillSupplementCandidates(sup: Supplement, from: LocalDate, to: LocalDate): List<SupplementBackfill.Candidate> =
+        repo.candidatesForSupplementBackfill(sup.id, from, to)
 
     /**
      * v1.1.1（MEDIUM-6）：`takenAt` 的判据由裸字面量 `"done"` 改为 [AdherenceCalc.DONE]。
