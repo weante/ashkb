@@ -12,6 +12,7 @@ import com.ashkb.app.data.entity.PlannedSlot
 import com.ashkb.app.data.entity.Profile
 import com.ashkb.app.data.repo.MedicationRepository
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.MedicationBackfill
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
 import java.time.LocalDate
@@ -116,6 +117,9 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
     /** v1.0.49：手动修正某条用药记录（药单「用药记录」弹层里改） */
     fun updateLog(log: MedicationLog, status: String, reason: String?, injSite: String?, notes: String?) =
         viewModelScope.launch { repo.updateLog(log, status, reason, injSite, notes) }
+    /** 补记历史用药第一步：该药在区间内按排期缺失的槛位（供补记弹层展示勾选项）。 */
+    suspend fun backfillCandidates(med: Medication, from: LocalDate, to: LocalDate): List<MedicationBackfill.Candidate> =
+        repo.candidatesForBackfill(med, from, to)
 
     /** v1.0.48：已停用药品（含停药原因 / 生效日 / 备注），药单底部「已停用药品」折叠区 */
     val archivedMeds: StateFlow<List<MedicationRepository.ArchivedMedication>> =
