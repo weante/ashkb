@@ -779,3 +779,47 @@ private fun statusTone(status: String): StatusTone = when (status) {
     AdherenceCalc.PARTIAL -> StatusTone.Warning
     else -> StatusTone.Success
 }
+
+/**
+ * 补记候选槛位的一行：日期 + 计划时刻 + 三选一状态。
+ *
+ * [picked] 为 null 表示这一剂还没被点过——提交时会被忽略，不会写入任何记录（这是刻意的
+ * 产品决定：补记要求用户逐条自己确认，不默认"整段标已服"）。选中「部分 / 跳过」时追加一行
+ * 原因选择（复用 [SkipReason]，与手动修正记录的 [MedLogEdit.needsReason] 同一套规则）。
+ */
+@Suppress("UnusedPrivateMember")
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BackfillCandidateRow(
+    candidate: MedicationBackfill.Candidate,
+    picked: Pair<String, String?>?,
+    onPick: (status: String, reason: String?) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text(
+            "${candidate.date} · " +
+                stringResource(R.string.med_history_slot_line, candidate.slotTime.orEmpty()),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            listOf(AdherenceCalc.DONE, AdherenceCalc.PARTIAL, AdherenceCalc.SKIPPED).forEach { s ->
+                FilterChip(
+                    selected = picked?.first == s,
+                    onClick = { onPick(s, if (MedLogEdit.needsReason(s)) SkipReason.OTHER.name else null) },
+                    label = { Text(statusLabel(s)) },
+                )
+            }
+        }
+        if (picked != null && MedLogEdit.needsReason(picked.first)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                SkipReason.entries.forEach { r ->
+                    FilterChip(
+                        selected = picked.second == r.name,
+                        onClick = { onPick(picked.first, r.name) },
+                        label = { Text(stringResource(r.labelRes)) },
+                    )
+                }
+            }
+        }
+    }
+}
