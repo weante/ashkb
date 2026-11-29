@@ -1092,6 +1092,35 @@ data class PlannedSlot(
 )
 
 // ===========================================================================
+// v1.3.1（补剂排程对齐药品）：补剂计划槛位快照（planned_supplement_slots）
+// ===========================================================================
+
+/**
+ * 补剂版 [PlannedSlot]——结构逐字段对应，理由与药品那张表完全一致：
+ * 补剂完成度要能按"计划了几次、实际做了几次"算分母，必须先有"今天计划吃几次"这份留痕。
+ *
+ * 与 [PlannedSlot] 刻意不合并成一张表（沿用项目一直坚持的"药品/补剂分离实现"惯例，
+ * 同理于 [MedicationLog] / [SupplementLog] 分离）：这张表只服务补剂。
+ *
+ * 幂等：`(date, sup_id, slot_key)` 唯一索引 + `INSERT OR IGNORE`，物化例程可反复调用不重复。
+ */
+@Entity(
+    tableName = "planned_supplement_slots",
+    indices = [Index("date"), Index(value = ["date", "sup_id", "slot_key"], unique = true)]
+)
+data class PlannedSupplementSlot(
+    @PrimaryKey val id: String, // psslot-xxxx
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "sup_id") val supId: String,
+    @ColumnInfo(name = "sup_key") val supKey: String,
+    @ColumnInfo(name = "sup_name") val supName: String,
+    @ColumnInfo(name = "slot_key") val slotKey: String?,
+    @ColumnInfo(name = "slot_time") val slotTime: String,
+    @ColumnInfo(name = "dose_snapshot") val doseSnapshot: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: String,
+)
+
+// ===========================================================================
 // v1.2.11（缺陷工单 B01）：AI 报告导入批次（report_import_batches）
 // ===========================================================================
 
