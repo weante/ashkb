@@ -165,6 +165,13 @@ interface MedicationLogDao {
     suspend fun listBetween(from: String, to: String): List<MedicationLog>
 
     /**
+     * 补记历史用药专用：某条药在区间内的记录（按 med_id 收窄，不搬运全库当天的记录）。
+     * 供 [com.ashkb.app.domain.MedicationBackfill.candidatesFor] 判断「这一剂是不是已经记过」。
+     */
+    @Query("SELECT * FROM medication_logs WHERE med_id = :medId AND date BETWEEN :from AND :to")
+    suspend fun betweenForMed(medId: String, from: String, to: String): List<MedicationLog>
+
+    /**
      * v1.0.71：随药档一并**物理删除**该药的全部打卡记录。
      *
      * 为什么连带删：只删药档而留着记录，报表依从率仍会把它们算进去——用户要清掉
