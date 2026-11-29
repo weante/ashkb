@@ -22,6 +22,7 @@ import com.ashkb.app.domain.MedLogEdit
 import com.ashkb.app.domain.MedicationBackfill
 import com.ashkb.app.domain.PostponeGhostSlots
 import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.ReminderScheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -256,7 +257,7 @@ class MedicationRepository(private val context: Context) {
     fun buildTodayItems(meds: List<Medication>, logs: List<MedicationLog>, date: LocalDate): List<TodayItem> {
         val items = mutableListOf<TodayItem>()
         for (med in meds) {
-            val slots = ScheduleCalc.slotsFor(med, date)
+            val slots = ScheduleCalc.slotsFor(med.toScheduleSpec(), date)
             if (slots.isEmpty()) {
                 if (com.ashkb.app.data.entity.MedFrequency.fromKey(med.frequency) ==
                     com.ashkb.app.data.entity.MedFrequency.PRN
