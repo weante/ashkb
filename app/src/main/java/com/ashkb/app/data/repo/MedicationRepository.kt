@@ -569,7 +569,7 @@ class MedicationRepository(private val context: Context) {
         val editedOn = runCatching { LocalDate.parse(med.updatedAt.take(10)) }.getOrNull()
         if (editedOn != null && date.isBefore(editedOn)) return emptyList()
         // 时刻为空的槽位不物化：没有时刻就算不出「是否已到点」，也无法用于判定漏服
-        return ScheduleCalc.slotsFor(med, date).mapNotNull { slot ->
+        return ScheduleCalc.slotsFor(med.toScheduleSpec(), date).mapNotNull { slot ->
             val time = slot.time ?: return@mapNotNull null
             PlannedSlot(
                 id = freshSlotId(usedIds),
