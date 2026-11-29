@@ -58,7 +58,7 @@ object MedicationBackfill {
         val out = mutableListOf<Candidate>()
         var date = start
         while (!date.isAfter(to)) {
-            for (slot in ScheduleCalc.slotsFor(med, date)) {
+            for (slot in ScheduleCalc.slotsFor(med.toScheduleSpec(), date)) {
                 val time = slot.time ?: continue
                 val key = date.toString() to slot.key
                 if (key !in taken) out.add(Candidate(date, slot.key, time))
