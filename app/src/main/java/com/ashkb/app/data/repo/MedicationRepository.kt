@@ -19,6 +19,7 @@ import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.DrugInteractionKeys
 import com.ashkb.app.domain.MedDeletion
 import com.ashkb.app.domain.MedLogEdit
+import com.ashkb.app.domain.MedicationBackfill
 import com.ashkb.app.domain.PostponeGhostSlots
 import com.ashkb.app.domain.ScheduleCalc
 import com.ashkb.app.reminder.ReminderScheduler
@@ -602,6 +603,18 @@ class MedicationRepository(private val context: Context) {
     /** 区间内全部用药记录（计划口径完成度要按槽位逐条配对，计数不够用） */
     suspend fun logsBetween(from: LocalDate, to: LocalDate): List<MedicationLog> =
         logDao.listBetween(from.toString(), to.toString())
+    /**
+     * 补记历史用药第一步：该药在 [from]..[to] 里按当前排期该补哪些剂（已有记录的不会出现）。
+     * 规则在 [MedicationBackfill.candidatesFor]，这里只负责把该药在区间内的既有记录取出来喂给它。
+     */
+    suspend fun candidatesForBackfill(
+        med: Medication,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<MedicationBackfill.Candidate> {
+        val existing = logDao.betweenForMed(med.id, from.toString(), to.toString())
+        return MedicationBackfill.candidatesFor(med, from, to, existing)
+    }
 
     /**
      * 计划槽位快照的**滚动物化窗口**（今天-1 .. 今天+7）。
