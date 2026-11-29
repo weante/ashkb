@@ -2,6 +2,8 @@ package com.ashkb.app.ui.wellness
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,21 +26,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 import com.ashkb.app.R
 import com.ashkb.app.data.entity.MedFrequency
+import com.ashkb.app.data.entity.SkipReason
 import com.ashkb.app.data.entity.Supplement
 import com.ashkb.app.data.entity.SupplementCategory
 import com.ashkb.app.data.entity.SupplementLog
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.DateInput
+import com.ashkb.app.domain.MedLogEdit
+import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.SupplementDeletion
 import com.ashkb.app.domain.SupplementHistory
 import com.ashkb.app.domain.SupplementLogStatus
 import com.ashkb.app.ui.checkup.SheetColumn
+import com.ashkb.app.ui.components.DateTextField
 import com.ashkb.app.ui.components.DividerList
 import com.ashkb.app.ui.components.EmptyState
 import com.ashkb.app.ui.components.StatusChip
