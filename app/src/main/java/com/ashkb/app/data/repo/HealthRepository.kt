@@ -784,6 +784,13 @@ class HealthRepository(private val context: Context) {
         removed
     }
 
+    /**
+     * v1.3.1（补剂排程对齐药品）：**函数体本身一字未改**——`log.slotKey` 此前恒为 null，
+     * 现在调用方（[WellnessViewModel.checkInSupplement]）开始按真实槛位传值，本函数
+     * 不需要跟着改：`supplementLogDao.find` 早就接受 `slotKey: String?` 参数（`IS` 判等，
+     * 对 null 与非 null 槛位都成立），`SupplementLog.slotKey` 列也早就存在。
+     * 这条注释只是记录"为什么这张卡没有代码改动"，供后续读代码的人确认这不是遗漏。
+     */
     suspend fun checkInSupplement(log: SupplementLog) = db.withTransaction {
         val existing = log.supId?.let { supplementLogDao.find(it, log.date, log.slotKey) }
         val toSave = if (existing != null) log.copy(id = existing.id)
