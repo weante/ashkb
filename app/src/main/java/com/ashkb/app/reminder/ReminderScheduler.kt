@@ -201,7 +201,7 @@ object ReminderScheduler {
     ) {
         val yesterday = today.minusDays(1)
         meds.forEach { med ->
-            ScheduleCalc.slotsFor(med, yesterday).forEach { slot ->
+            ScheduleCalc.slotsFor(med.toScheduleSpec(), yesterday).forEach { slot ->
                 scheduleCrossMidnightEscalation(context, am, med, slot, yesterday, now)
             }
         }
@@ -278,7 +278,7 @@ object ReminderScheduler {
         for (dayOffset in -1..HORIZON_DAYS) {
             val date = today.plusDays(dayOffset)
             for (med in meds) {
-                for (slot in ScheduleCalc.slotsFor(med, date)) {
+                for (slot in ScheduleCalc.slotsFor(med.toScheduleSpec(), date)) {
                     val time = slot.time ?: continue
                     for (esc in 0..MAX_ESCALATION) {
                         val fire = LocalDateTime.of(date, LocalTime.parse(time))
