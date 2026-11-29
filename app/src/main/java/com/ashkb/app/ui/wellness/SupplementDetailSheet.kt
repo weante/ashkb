@@ -280,7 +280,6 @@ internal fun SupplementDeleteDialog(vm: WellnessViewModel, sup: Supplement, onDi
  * [picked] 为 null 表示这一天还没被点过——提交时会被忽略，不会写入任何记录。
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun SupplementBackfillCandidateRow(
     candidate: SupplementBackfill.Candidate,
@@ -313,7 +312,6 @@ private fun SupplementBackfillCandidateRow(
 }
 
 /** 补记第一步：选日期区间。[rangeValid] 为 false 时显示错误提示（判据见 [SupplementBackfill.rangeOk]）。 */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun SupplementBackfillRangeFields(
     from: String,
@@ -341,7 +339,6 @@ private fun SupplementBackfillRangeFields(
 }
 
 /** 补记第二步：逐条确认。[candidates] 为空时说明这段时间没有缺失的记录。 */
-@Suppress("UnusedPrivateMember")
 @Composable
 private fun SupplementBackfillReviewList(
     candidates: List<SupplementBackfill.Candidate>,
@@ -362,4 +359,72 @@ private fun SupplementBackfillReviewList(
             SupplementBackfillCandidateRow(candidate = c, picked = picked[c], onPick = { s, r -> onPick(c, s, r) })
         }
     }
+}
+
+/**
+ * 补记历史服用：针对单支补剂，挑一段过去的日期区间，把缺记的日子找出来，逐条确认状态后
+ * 一次性写入（见 [WellnessViewModel.backfillSupplementLogs]）。
+ *
+ * 结构与药品的 [BackfillHistoryDialog]（`ui/me/MedsScreen.kt`）相同，独立一份实现——
+ * 两者的候选生成规则不同（补剂没有计划时刻，见 [SupplementBackfill] 的 KDoc），刻意不合并。
+ *
+ * **不**默认把候选日期标成「已服」——用户要逐条自己点一下才算数，没点过的日期不会被写入。
+ */
+@Suppress("UnusedPrivateMember")
+@Composable
+private fun SupplementBackfillDialog(vm: WellnessViewModel, sup: Supplement, onDismiss: () -> Unit) {
+    val today = remember { LocalDate.now() }
+    var from by rememberSaveable { mutableStateOf(today.minusDays(6).toString()) }
+    var to by rememberSaveable { mutableStateOf(today.toString()) }
+    // null = 还在填区间；非 null = 已进入逐条确认步骤
+    var candidates by remember(sup.id) { mutableStateOf<List<SupplementBackfill.Candidate>?>(null) }
+    // 每个候选日期的勾选结果：(状态, 原因)；没出现在这个 map 里的日期 = 还没点过
+    var picked by remember(sup.id) {
+        mutableStateOf<Map<SupplementBackfill.Candidate, Pair<String, String?>>>(emptyMap())
+    }
+    val scope = rememberCoroutineScope()
+    val fromDate = DateInput.normalizeOrNull(from)?.let { LocalDate.parse(it) }
+    val toDate = DateInput.normalizeOrNull(to)?.let { LocalDate.parse(it) }
+    val rangeValid = fromDate != null && toDate != null && SupplementBackfill.rangeOk(fromDate, toDate, today)
+    val loaded = candidates
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.supp_backfill_title, sup.name)) },
+        text = {
+            if (loaded == null) {
+                SupplementBackfillRangeFields(
+                    from = from, to = to, rangeValid = rangeValid,
+                    onFromChange = { from = it }, onToChange = { to = it },
+                )
+            } else {
+                SupplementBackfillReviewList(
+                    candidates = loaded, picked = picked,
+                    onPick = { c, s, r -> picked = picked + (c to (s to r)) },
+                )
+            }
+        },
+        confirmButton = {
+            if (loaded == null) {
+                TextButton(
+                    enabled = rangeValid,
+                    onClick = { scope.launch { candidates = vm.backfillSupplementCandidates(sup, fromDate!!, toDate!!) } },
+                ) { Text(stringResource(R.string.supp_backfill_next)) }
+            } else {
+                val entries = loaded.mapNotNull { c -> picked[c]?.let { (s, r) -> SupplementBackfill.Entry(c, s, r) } }
+                TextButton(
+                    enabled = entries.isNotEmpty(),
+                    onClick = { vm.backfillSupplementLogs(sup, entries); onDismiss() },
+                ) { Text(stringResource(R.string.supp_backfill_submit, entries.size)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (loaded != null) candidates = null else onDismiss() }) {
+                Text(
+                    if (loaded != null) stringResource(R.string.supp_backfill_back_to_range)
+                    else stringResource(R.string.common_cancel),
+                )
+            }
+        },
+    )
 }
