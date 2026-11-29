@@ -61,7 +61,7 @@ object PendingDoses {
         val started = runCatching { LocalDate.parse(med.startDate) }.getOrNull()
         if (started != null && date.isBefore(started)) return@flatMap emptyList()
 
-        ScheduleCalc.slotsFor(med, date).mapNotNull { slot ->
+        ScheduleCalc.slotsFor(med.toScheduleSpec(), date).mapNotNull { slot ->
             val time = slot.time ?: return@mapNotNull null
             // 时刻非法（脏数据）直接跳过：宁可少一条提示，也不能让今日页崩
             val planned = runCatching { LocalDateTime.of(date, LocalTime.parse(time)) }.getOrNull()
