@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.ashkb.app.data.entity.Supplement
 import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -60,10 +61,14 @@ object SupplementReminderScheduler {
     data class Slot(val date: LocalDate, val supId: String, val time: String, val fire: LocalDateTime)
 
     /**
-     * 纯函数：某补剂在某日的提醒槽位。
-     *  - 已归档 / 非「每日」频次 / 没填时刻 → 不排
-     *  - [loggedToday]（该补剂今日已打卡）→ 不排
-     *  - 已过点（fire ≤ now-1 分钟）→ 不排
+     * v1.3.1（补剂排程对齐药品）：**"该不该排"这一步改用 [ScheduleCalc.slotsFor]**——
+     * 不再局限于 `frequency == "daily"`，补剂现在能表达药品的全部频次（每周/周期/自定义等）。
+     *
+     * 刻意**不**跟进的部分（设计文档 §2.2 已确认）：
+     *  · 不加 M10 全屏升级链——补剂维生素漏吃一次不该被全屏打断，本调度器继续是"排一次、
+     *    不追问"的简单提醒。
+     *  · [loggedToday] 的"当天已打卡=当天其余提醒全撤"语义**不变**——这是刻意保留的产品决定
+     *    （见本文件类 KDoc），本次改排期来源不改这条规则。
      */
     fun slotsFor(
         sup: Supplement,
@@ -72,8 +77,8 @@ object SupplementReminderScheduler {
         now: LocalDateTime,
     ): List<Slot> {
         if (sup.isArchived || loggedToday) return emptyList()
-        if (!sup.frequency.equals(FREQ_DAILY, ignoreCase = true)) return emptyList()
-        return parseTimes(sup.times).mapNotNull { time ->
+        return ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).mapNotNull { slot ->
+            val time = slot.time ?: return@mapNotNull null
             val fire = LocalDateTime.of(date, LocalTime.parse(time))
             if (fire.isBefore(now.minusMinutes(1))) null else Slot(date, sup.id, time, fire)
         }
