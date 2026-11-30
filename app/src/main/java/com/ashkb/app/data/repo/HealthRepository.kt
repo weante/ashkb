@@ -722,36 +722,49 @@ class HealthRepository(private val context: Context) {
         )
 
     /**
-     * 补记历史服用第一步：该补剂在 [from]..[to] 里缺失记录的日期。
+     * 补记历史服用第一步：该补剂在 [from]..[to] 里按当前排期该补哪些槛位（已有记录的不会出现）。
      * 规则在 [SupplementBackfill.candidatesFor]，这里只负责把该补剂在区间内的既有记录取出来喂给它。
+     *
+     * v1.3.1：参数由 `supId: String` 改为 `sup: Supplement`——[SupplementBackfill.candidatesFor]
+     * 现在需要排期字段（`frequency`/`times`/`startDate` 等）才能算出槛位，只传 id 不够用，
+     * 与 [MedicationRepository.candidatesForBackfill] 的参数形态保持一致。
      */
     suspend fun candidatesForSupplementBackfill(
-        supId: String,
+        sup: Supplement,
         from: LocalDate,
         to: LocalDate,
     ): List<SupplementBackfill.Candidate> {
-        val existing = supplementLogDao.betweenForSup(supId, from.toString(), to.toString())
-        return SupplementBackfill.candidatesFor(from, to, existing)
+        val existing = supplementLogDao.betweenForSup(sup.id, from.toString(), to.toString())
+        return SupplementBackfill.candidatesFor(sup, from, to, existing)
     }
 
     /**
-     * 补记历史服用第二步：写入 [entries] 对应的记录。补剂没有计划快照概念——完成度是
-     * 记录内口径（见 [SupplementBackfill] 的 KDoc），所以这里不需要像药品的
-     * [MedicationRepository.backfillLogs] 那样额外物化任何计划表，只要把记录写进去就够了。
-     * 仍包一层事务：多条 upsert 要么全部成功、要么全部不生效。
+     * 补记历史服用第二步：写入 [entries] 对应的记录，并一并补齐 [from]..[to] 范围内缺失的
+     * 计划快照——与 [MedicationRepository.backfillLogs] 同一条纪律：两件事包进同一个事务，
+     * 不允许「记录补上了、快照没补上」的半成品状态。
+     *
+     * v1.3.1：**新增 `from`/`to` 两个参数**（原来的签名没有，因为旧版 `SupplementBackfill`
+     * 不需要物化任何计划表）。调用方（`WellnessViewModel.backfillSupplementLogs`）需要
+     * 同步传入用户选择的区间——这正是 C4 系列遗留下来、现在必须补上的那一步。
      */
-    suspend fun backfillSupplementLogs(sup: Supplement, entries: List<SupplementBackfill.Entry>) = db.withTransaction {
+    suspend fun backfillSupplementLogs(
+        sup: Supplement,
+        from: LocalDate,
+        to: LocalDate,
+        entries: List<SupplementBackfill.Entry>,
+    ) = db.withTransaction {
+        materializePlannedSupplementSlots(listOf(sup), from, to)
         val now = nowIso()
         for (e in entries) {
             val c = e.candidate
-            supplementLogDao.upsert(
-                SupplementLog(
-                    id = Ids.new("slog"), date = c.date.toString(), recordedAt = now, backfill = true,
-                    supId = sup.id, supKey = sup.id, supName = sup.name, doseSnapshot = sup.dose,
-                    status = e.status, reason = e.reason,
-                    takenAt = if (e.status == AdherenceCalc.DONE) now else null,
-                ),
+            val log = SupplementLog(
+                id = Ids.new("slog"), date = c.date.toString(), recordedAt = now, backfill = true,
+                supId = sup.id, supKey = sup.id, supName = sup.name, doseSnapshot = sup.dose,
+                scheduledTime = c.slotTime, slotKey = c.slotKey,
+                status = e.status, reason = e.reason,
+                takenAt = if (e.status == AdherenceCalc.DONE) now else null,
             )
+            supplementLogDao.upsert(log)
         }
     }
 
