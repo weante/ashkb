@@ -70,7 +70,6 @@ import com.ashkb.app.domain.SupplementLimits
 import com.ashkb.app.domain.SupplementLogStatus
 import com.ashkb.app.domain.SupplementTiming
 import com.ashkb.app.reminder.SupplementReminderScheduler
-import com.ashkb.app.ui.me.PlanTimePicker
 import com.ashkb.app.R
 import com.ashkb.app.ui.components.DestructiveAction
 import com.ashkb.app.ui.components.DividerList
@@ -91,6 +90,7 @@ import com.ashkb.app.data.entity.MedFrequency
 import com.ashkb.app.ui.me.MedCycleSection
 import com.ashkb.app.ui.me.MedScheduleSection
 import com.ashkb.app.ui.me.MedWeekdaySection
+import java.time.LocalDate
 
 /**
  * 「营养与骨骼」主页（route `wellness`）。
@@ -1192,8 +1192,31 @@ private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, 
     var category by remember { mutableStateOf(SupplementCategory.fromKey(current?.category)) }
     var notes by remember { mutableStateOf(current?.notes ?: "") }
     // v1.2.4：提醒时刻——预填既有值（`times` 是 JSON 数组字符串，解析口径与调度器同一份实现）
-    var times by remember {
+    //
+    // v1.3.1（补剂排程对齐药品）：改为**直接持有 MutableState**（不再用 `by` 委托）——
+    // `MedScheduleSection` 的形参是 `times: MutableState<List<String>>`，直接把同一份状态传进去，
+    // 而不是在调用处再包一个 `mutableStateOf(...)`：那样造出来的是另一个 State，section 内部改了
+    // 时刻不会反映回这里，保存时拿到的还是旧值（真实的状态不同步 bug）。
+    val times = remember {
         mutableStateOf(SupplementReminderScheduler.parseTimes(current?.times))
+    }
+    // v1.3.1（补剂排程对齐药品）：频次/周期/星期——复用药品编辑表单的既有 Composable，
+    // 零修改（`MedScheduleSection` 等只依赖 MutableState 原始类型，不依赖 Medication 对象，
+    // 详见设计文档 §5）。补剂没有"给药途径"概念，`route` 在 [SupplementScheduleFields] 内固定 "oral"。
+    //
+    // 这 8 份排期状态装在 [SupplementScheduleState] 里传（而不是 8 个形参）：detekt 的
+    // `LongParameterList` 阈值是 8，8 个形参照样会报「too many parameters」。
+    val schedule = remember {
+        SupplementScheduleState(
+            frequency = mutableStateOf(MedFrequency.fromKeyOrNull(current?.frequency) ?: MedFrequency.DAILY),
+            times = times,
+            prnReason = mutableStateOf(""),
+            cycleDays = mutableStateOf(current?.cycleDays?.toString() ?: ""),
+            startDate = mutableStateOf(current?.startDate?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString()),
+            weekday = mutableStateOf(current?.weeklyWeekday ?: 1),
+            weekday2 = mutableStateOf(current?.weeklyWeekday2 ?: 1),
+            biwError = mutableStateOf(false),
+        )
     }
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。
@@ -1223,10 +1246,9 @@ private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, 
                 onSelect = { key -> category = SupplementCategory.fromKey(key) },
             )
             AshkbTextField(notes, { notes = it }, label = { Text(stringResource(R.string.common_notes_optional)) })
-            // v1.2.4：提醒时刻。复用「添加药品」的 PlanTimePicker（口服可多选）——
-            // 补剂的 `times` 本来就是 JSON 数组，一天多次是它支持过的形状，不必另造一个单值输入。
-            Text(stringResource(R.string.supp_reminder_time_field), style = MaterialTheme.typography.labelMedium)
-            PlanTimePicker(times = times, onTimesChange = { times = it }, single = false)
+            // v1.3.1（补剂排程对齐药品）：频次 chips + 周期锚点 + 计划时刻 + 星期，
+            // 整块收在 [SupplementScheduleFields]（原来是此处内联的 MedScheduleSection + MedWeekdaySection）。
+            SupplementScheduleFields(schedule)
             Text(
                 stringResource(R.string.supp_reminder_hint),
                 style = MaterialTheme.typography.labelSmall,
@@ -1237,33 +1259,11 @@ private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, 
                 enabled = name.isNotBlank() && dose.isNotBlank(),
                 onClick = {
                     if (name.isNotBlank() && dose.isNotBlank()) {
-                        vm.saveSupplement(
-                            Supplement(
-                                id = current?.id ?: "",
-                                name = name.trim(),
-                                brand = brand.ifBlank { null },
-                                category = category.name,
-                                dose = dose.trim(),
-                                // 编辑时保留原排班 / 用药属性，避免被默认值覆盖
-                                frequency = current?.frequency ?: "daily",
-                                // v1.2.4：空列表落地为 null——与药品同一口径（不用 "[]" 表达「没设时刻」，
-                                // 否则 `parseTimes` 会得到一个空数组而不是 null，两种「没时刻」会分叉）
-                                times = times.distinct().sorted()
-                                    .let { if (it.isEmpty()) null else JSONArray(it).toString() },
-                                takeWithFood = current?.takeWithFood,
-                                prescribed = current?.prescribed ?: false,
-                                isArchived = current?.isArchived ?: false,
-                                notes = notes.ifBlank { null },
-                                // 非数字 / 空串一律落地为 null（不抛异常）；单位 trim 后空串同样为 null
-                                doseAmount = doseAmount.trim().toDoubleOrNull(),
-                                doseUnit = doseUnit.trim().ifBlank { null },
-                                dailyMax = dailyMax.trim().toDoubleOrNull(),
-                                // v1.2.13：上限单位与单次剂量单位各存各的。空串落 null =「沿用单次
-                                // 剂量单位」，这样存量补剂（此列必然为 null）行为与修复前一致。
-                                dailyMaxUnit = dailyMaxUnit.trim().ifBlank { null },
-                                createdAt = current?.createdAt ?: nowIso(),
-                                updatedAt = nowIso(),
-                            )
+                        saveSupplement(
+                            vm = vm,
+                            basics = SupplementBasics(name, brand, dose, doseAmount, doseUnit, dailyMax, dailyMaxUnit, category, notes),
+                            schedule = schedule,
+                            current = current,
                         )
                         onDismiss()
                     }
@@ -1271,6 +1271,103 @@ private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, 
             )
         }
     }
+}
+
+// C5-17：补剂排期表单用到的 8 份 MutableState（频次 / 计划时刻 / 调整原因 / 周期天数 /
+// 起始日 / 星期 / 星期2 / 双周错配提示）打包成一个 state holder。
+// 打包的理由：`SupplementScheduleFields` 与 `saveSupplement` 都要用到它们，逐个透传会撞上
+// detekt `LongParameterList`（阈值 8，8 个形参即触发「too many parameters」）。
+private class SupplementScheduleState(
+    val frequency: MutableState<MedFrequency>,
+    val times: MutableState<List<String>>,
+    val prnReason: MutableState<String>,
+    val cycleDays: MutableState<String>,
+    val startDate: MutableState<String>,
+    val weekday: MutableState<Int>,
+    val weekday2: MutableState<Int>,
+    val biwError: MutableState<Boolean>,
+)
+
+// C5-17：补剂排期表单的「频次 chips + 周期锚点 + 计划时刻 + 星期」整块。
+// `MedScheduleSection` / `MedWeekdaySection` 均直接复用 `ui/me` 的既有组件（零修改）——
+// 二者只吃 MutableState 原始类型、不依赖 Medication 对象。补剂没有「给药途径」概念，
+// 这里把 `route` 固定为 "oral"；`MedScheduleSection` 内部自带的
+// `PlanTimePicker(single = route.value != "oral")` 因此仍是「口服可多选」的同一行为，
+// 原先 [SupplementSheet] 里独立的「提醒时刻」标题 + PlanTimePicker 已删除，
+// 避免出现两个时刻选择器都改同一份 state。
+@Composable
+private fun SupplementScheduleFields(state: SupplementScheduleState) {
+    val route = remember { mutableStateOf("oral") }
+    MedScheduleSection(
+        frequency = state.frequency,
+        route = route,
+        times = state.times,
+        prnReason = state.prnReason,
+        cycleDays = state.cycleDays,
+        startDate = state.startDate,
+    )
+    MedWeekdaySection(frequency = state.frequency, weekday = state.weekday, weekday2 = state.weekday2, biwError = state.biwError)
+}
+
+// C5-17：把 [SupplementSheet] 的 9 个纯文本/枚举输入打包传给 [saveSupplement]，
+// 仅为让保存函数保持在 detekt `LongParameterList` 的 8 参上限内（纯数据、无行为）。
+private class SupplementBasics(
+    val name: String,
+    val brand: String,
+    val dose: String,
+    val doseAmount: String,
+    val doseUnit: String,
+    val dailyMax: String,
+    val dailyMaxUnit: String,
+    val category: SupplementCategory,
+    val notes: String,
+)
+
+// C5-17：保存动作从 [SupplementSheet] 抽出——只做「把表单状态拼成 Supplement → 落库」，
+// 语义与抽出前内联在 onClick 里的代码逐字一致（原来是同一个函数体，超出 detekt LongMethod 阈值 80）。
+private fun saveSupplement(
+    vm: WellnessViewModel,
+    basics: SupplementBasics,
+    schedule: SupplementScheduleState,
+    current: Supplement? = null,
+) {
+    vm.saveSupplement(
+        Supplement(
+            id = current?.id ?: "",
+            name = basics.name.trim(),
+            brand = basics.brand.ifBlank { null },
+            category = basics.category.name,
+            dose = basics.dose.trim(),
+            // v1.3.1：频次改由表单写回（不再无条件沿用 current?.frequency）
+            frequency = schedule.frequency.value.name,
+            // v1.2.4：空列表落地为 null——与药品同一口径（不用 "[]" 表达「没设时刻」，
+            // 否则 `parseTimes` 会得到一个空数组而不是 null，两种「没时刻」会分叉）
+            times = schedule.times.value.distinct().sorted()
+                .let { if (it.isEmpty()) null else JSONArray(it).toString() },
+            takeWithFood = current?.takeWithFood,
+            prescribed = current?.prescribed ?: false,
+            isArchived = current?.isArchived ?: false,
+            notes = basics.notes.ifBlank { null },
+            // 非数字 / 空串一律落地为 null（不抛异常）；单位 trim 后空串同样为 null
+            doseAmount = basics.doseAmount.trim().toDoubleOrNull(),
+            doseUnit = basics.doseUnit.trim().ifBlank { null },
+            dailyMax = basics.dailyMax.trim().toDoubleOrNull(),
+            // v1.2.13：上限单位与单次剂量单位各存各的。空串落 null =「沿用单次
+            // 剂量单位」，这样存量补剂（此列必然为 null）行为与修复前一致。
+            dailyMaxUnit = basics.dailyMaxUnit.trim().ifBlank { null },
+            // v1.3.1（补剂排程对齐药品）：排期四字段一并写回。
+            // 星期只在该频次下有意义（其它频次落 null，避免存量脏值干扰排程）；
+            // 周期天数走 `ScheduleCalc.clampCycleDays` 夹到合法区间。
+            weeklyWeekday = schedule.weekday.value.takeIf {
+                schedule.frequency.value == MedFrequency.WEEKLY || schedule.frequency.value == MedFrequency.BIW
+            },
+            weeklyWeekday2 = schedule.weekday2.value.takeIf { schedule.frequency.value == MedFrequency.BIW },
+            cycleDays = ScheduleCalc.clampCycleDays(schedule.cycleDays.value.toIntOrNull()),
+            startDate = schedule.startDate.value,
+            createdAt = current?.createdAt ?: nowIso(),
+            updatedAt = nowIso(),
+        )
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
