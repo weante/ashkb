@@ -230,6 +230,17 @@ fun ScoreInput(
 /**
  * 破坏性操作统一形态：一次点击先弹确认，确认文案必须说清后果
  * （"删除后可在备份中恢复"），按钮用「取消」/「删除」而非「确定」。
+ *
+ * v1.3.1（C6-05）：新增可选 [onCancel]——「取消」/「关闭」时也会回调一次。
+ *
+ * 为什么需要它（本项目的真实事故）：有些动作的**副作用不在确认这一刻发生，而在更早的
+ * 那一次点击**（补剂打卡时就已经把该时刻的闹钟撤下了）。用户随后点「撤销打卡」、又在
+ * 确认框里点「取消」——数据库没变，但闹钟已经在上一次打卡时撤掉了，若不做任何对齐，
+ * 闹钟就停在那里直到下次别的写操作把它排回来。给一个「取消也回调」的钩子，让调用方
+ * 在取消时把外部状态（这里是闹钟）**对齐到数据库当前应有的状态**，成本最低且不改变
+ * 「取消 = 不做破坏性操作」的语义。
+ *
+ * 不传则行为与从前完全一致（回调为空）。
  */
 @Composable
 fun DestructiveAction(
@@ -242,6 +253,8 @@ fun DestructiveAction(
     // （例如复诊项目只有「停用」、历史记录保留）必须传自己的动词——否则标题问「停用该项目？」
     // 而按钮写「删除」，用户会以为整条项目连同历史都被删掉（维护者真机反馈）。
     confirmLabel: String? = null,
+    // v1.3.1（C6-05）：取消/关闭时回调一次（默认不回调＝旧行为）。
+    onCancel: (() -> Unit)? = null,
 ) {
     var confirming by remember { mutableStateOf(false) }
     TextButton(onClick = { confirming = true }, modifier = modifier) {
@@ -249,7 +262,10 @@ fun DestructiveAction(
     }
     if (confirming) {
         AlertDialog(
-            onDismissRequest = { confirming = false },
+            onDismissRequest = {
+                confirming = false
+                onCancel?.invoke()
+            },
             title = { Text(confirmTitle) },
             text = { Text(confirmBody) },
             confirmButton = {
@@ -263,7 +279,12 @@ fun DestructiveAction(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        onCancel?.invoke()
+                    },
+                ) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }

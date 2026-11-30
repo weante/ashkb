@@ -177,6 +177,20 @@ class WellnessViewModel(
         }
     }
 
+    /**
+     * v1.3.1（C6-05）：把补剂提醒**对齐到数据库当前应有的状态**。
+     *
+     * 为什么需要一个对外的入口：补剂打卡的那一刻就被撤掉了该时刻的闹钟（v1.3.1 的 P1 修复
+     * 按槽位撤防）。用户随后点「撤销打卡」、在确认框里又点「取消」——数据库没变，但闹钟
+     * 已经停在「撤掉了」的状态。于是「取消」也得触发一次重排：闹钟回到数据库描述的样子，
+     * 而不是靠下一次无关的写操作顺手带回来。
+     *
+     * 幂等：重排本身是「全撤再按当前状态排」，重复调用不产生副作用。
+     */
+    fun rescheduleSupplementAlarms() {
+        viewModelScope.launch { rescheduleSupplementReminders() }
+    }
+
     fun saveSupplement(supp: Supplement) {
         viewModelScope.launch {
             repo.saveSupplement(supp)

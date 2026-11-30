@@ -511,6 +511,11 @@ private fun SupplementArchiveCard(
                     onPartial = { vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, null, null) },
                     onSkip = { vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, null, null) },
                     onUndo = { vm.undoSupplementCheckIn(sup) },
+                    // v1.3.1（C6-05）：取消「撤销打卡」时也要重排一次闹钟。
+                    // 打卡时按槽位撤了那一剂的闹钟（P1 修复），用户在这里点「取消」时
+                    // 数据库没变、闹钟却还停在「已撤下」——不补一次对齐，这一声提醒就会
+                    // 一直缺失，直到下一次别的写操作顺手把它排回来。
+                    onCancelUndo = { vm.rescheduleSupplementAlarms() },
                 )
             }
             // B11：矿物类补剂与「螯合类」用药服用时间过近（间隔 < 2 小时）→ 错开提醒
@@ -787,6 +792,11 @@ private fun SupplementCardRow(
     onPartial: () -> Unit,
     onSkip: () -> Unit,
     onUndo: () -> Unit,
+    // v1.3.1（C6-05）：「撤销打卡」确认框被「取消」时的回调——用来把补剂提醒闹钟
+    // 对齐回数据库当前应有的状态。默认值 null ＝不需要对齐（旧行为）。
+    // 之所以给默认值而不是必填：detekt 的 LongParameterList 阈值是 8（且不计默认参数），
+    // 补一个必填参数会正好踩到那条线；默认值同时保持了「不传＝旧行为」的兼容性。
+    onCancelUndo: (() -> Unit)? = null,
 ) {
     // v1.0.89（批次 14）：根是纵向 Column——本函数已不再挂在 DividerList 的 RowScope 上，
     // 所以这里可以放心 fillMaxWidth()（此前必须是 weight(1f)，否则名称会把按钮挤没）。
@@ -861,6 +871,11 @@ private fun SupplementCardRow(
                     onConfirm = onUndo,
                     // v1.0.89（批次 14）：与其它动作等高，折行时才不会与胶囊错位
                     modifier = Modifier.heightIn(min = Size.touchMin),
+                    // v1.3.1（C6-05）：「取消」也要把闹钟对齐回数据库当前的状态。
+                    // 打卡的那一刻就把该时刻的闹钟撤下了（P1 修复按槽位撤防），
+                    // 用户在这里点「取消」时数据库没变，但闹钟还停在「已撤下」——
+                    // 不对齐就会一直缺这一声提醒，直到下一次别的写操作顺手排回来。
+                    onCancel = onCancelUndo,
                 )
             }
             // v1.0.89（批次 14）：此前「编辑」没有高度下限（TextButton 默认 40dp，低于触达区
