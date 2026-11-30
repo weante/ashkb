@@ -224,11 +224,11 @@ class WellnessViewModel(
 
     /** 补记历史服用第一步：该补剂在区间内缺失记录的日期（供补记弹层展示勾选项）。 */
     suspend fun backfillSupplementCandidates(sup: Supplement, from: LocalDate, to: LocalDate): List<SupplementBackfill.Candidate> =
-        repo.candidatesForSupplementBackfill(sup.id, from, to)
+        repo.candidatesForSupplementBackfill(sup, from, to)
 
     /** 补记历史服用第二步：提交勾选结果，写入记录。 */
-    fun backfillSupplementLogs(sup: Supplement, entries: List<SupplementBackfill.Entry>) {
-        viewModelScope.launch { repo.backfillSupplementLogs(sup, entries) }
+    fun backfillSupplementLogs(sup: Supplement, from: LocalDate, to: LocalDate, entries: List<SupplementBackfill.Entry>) {
+        viewModelScope.launch { repo.backfillSupplementLogs(sup, from, to, entries) }
     }
 
     /**
