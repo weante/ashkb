@@ -424,7 +424,7 @@ private fun SupplementBackfillDialog(vm: WellnessViewModel, sup: Supplement, onD
                 val entries = loaded.mapNotNull { c -> picked[c]?.let { (s, r) -> SupplementBackfill.Entry(c, s, r) } }
                 TextButton(
                     enabled = entries.isNotEmpty(),
-                    onClick = { vm.backfillSupplementLogs(sup, entries); onDismiss() },
+                    onClick = { vm.backfillSupplementLogs(sup, fromDate!!, toDate!!, entries); onDismiss() },
                 ) { Text(stringResource(R.string.supp_backfill_submit, entries.size)) }
             }
         },
