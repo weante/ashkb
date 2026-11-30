@@ -110,6 +110,15 @@ object Size {
     val doseRailWidth = 52.dp
     val doseSpineWidth = 2.dp
     val doseDot = 8.dp
+
+    // v1.3.1：服药打卡环形进度（复诊报告卡片）的画布直径与描边宽度。
+    // 为什么是 90：移动端复诊报告重排版方案（Web mockup 已视觉验证的版本）里环形图统一用
+    // 90dp 画布，与同卡片里「拆分文案 + 达标徽标」两行内容的视觉重量匹配，直接复用这个
+    // 已验证过的尺寸，不另起一套。
+    // 为什么描边 10：对应 mockup 的 innerSize 72%（环宽 = 画布直径的 14%，90 × 0.14 ≈ 12.6，
+    // 取整数 10dp 留一点余量，避免环比里面的百分比文字还粗、喧宾夺主）。
+    val ringDiameter = 90.dp
+    val ringStroke = 10.dp
 }
 
 object Motion {

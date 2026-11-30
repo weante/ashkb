@@ -247,6 +247,7 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
                 val med = o.adherence
                 DoseCompletionBlock(
                     dose = med.plan, record = med.record, days = med.days, showTitle = false,
+                    useRingIndicator = true,
                 )
                 if (med.medPrnCount > 0) {
                     // 按需（PRN）记录被移出了完成度，必须在卡片上说出它们的去处与条数
