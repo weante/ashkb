@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * P5 用药计划槽位单测：注射周期锚点、口服时刻解析、WEEKLY 星期匹配、PRN 豁免、late 容差。
@@ -343,5 +344,58 @@ class ScheduleCalcTest {
         assertNull(ScheduleCalc.hhmm("garbage"))
         // 纯日期不是时刻
         assertNull(ScheduleCalc.hhmm("2026-09-23"))
+    }
+
+    // ======================= 打卡槽位绑定（v1.3.1 P1 修复） =======================
+
+    private val slotDay = LocalDate.parse("2026-08-30")
+
+    @Test
+    fun `最近槽位 提前吃早上的那一剂绑到早上八点而不是晚上八点`() {
+        val spec = med().toScheduleSpec()
+        // 07:30 提前吃：最接近 08:00；旧实现（整日撤防）会让 20:00 的提醒也消失
+        assertEquals("08:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(7, 30))?.key)
+        // 08:10 补吃：仍是早上那一剂
+        assertEquals("08:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(8, 10))?.key)
+    }
+
+    @Test
+    fun `最近槽位 晚上那一剂绑到晚上八点`() {
+        val spec = med().toScheduleSpec()
+        assertEquals("20:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(19, 0))?.key)
+        assertEquals("20:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(20, 10))?.key)
+    }
+
+    @Test
+    fun `最近槽位 不跳过已结算的槽位（改状态落在同一剂上）`() {
+        // 卡片上「已服 → 跳过」的第二次点按必须更新同一剂；若跳过已结算槽位，
+        // 这里会落到 20:00，凭空多出一条与早上那剂状态冲突的记录。
+        val spec = med().toScheduleSpec()
+        assertEquals("08:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(8, 5))?.key)
+    }
+
+    @Test
+    fun `最近槽位 单剂补剂全天都绑到那一剂`() {
+        val spec = med(takeTimes = """["12:00"]""").toScheduleSpec()
+        for (h in listOf(7, 12, 21)) {
+            assertEquals("12:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(h, 0))?.key)
+        }
+    }
+
+    @Test
+    fun `最近槽位 无时刻语义的频次返回 null（保持整日口径）`() {
+        for (freq in listOf("prn", "weekly", "biw")) {
+            assertNull(
+                "频次 $freq 没有可绑定的槽位",
+                ScheduleCalc.nearestSlot(med(frequency = freq).toScheduleSpec(), slotDay, LocalTime.of(8, 0)),
+            )
+        }
+    }
+
+    @Test
+    fun `最近槽位 相隔等距时取靠前一剂`() {
+        // 08:00 与 20:00 的中点 14:00 等距；minByOrNull 取第一个（times 顺序），即 08:00
+        val spec = med().toScheduleSpec()
+        assertEquals("08:00", ScheduleCalc.nearestSlot(spec, slotDay, LocalTime.of(14, 0))?.key)
     }
 }

@@ -244,9 +244,10 @@ class AshkbApplication : Application() {
         // （开关的语义在「有没有时刻」里，不需要第二个状态）。
         runCatching {
             val sups = db.supplementDao().listActive()
-            val loggedSups = db.supplementLogDao().byDate(today.toString())
-                .mapNotNull { it.supId }.toSet()
-            SupplementReminderScheduler.rescheduleAll(this, sups, loggedSups, today, now)
+            val settled = SupplementReminderScheduler.settledOf(
+                db.supplementLogDao().byDate(today.toString()),
+            )
+            SupplementReminderScheduler.rescheduleAll(this, sups, settled, today, now)
         }
         // v1.0.66 B6a：锁屏紧急信息——同步一次（兜住"改完数据后没进紧急卡页"的情况）；
         // 开关关闭时该调用内部会撤下通知，故无需外层判断

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.ashkb.app.data.entity.Supplement
+import com.ashkb.app.data.entity.SupplementLog
 import com.ashkb.app.domain.ScheduleCalc
 import com.ashkb.app.domain.toScheduleSpec
 import java.time.LocalDate
@@ -22,11 +23,15 @@ import java.time.ZoneId
  * **窗口与 [ReminderScheduler] 一致（未来 7 天）**：用药链就是这个窗口，补剂跟它对齐——
  * 一周不开应用也不会漏提醒，更长的缺口靠启动 / 开机重排续上。
  *
- * ⚠️ **补剂打卡是「按天」记的**：`SupplementLog.slotKey` 恒为 NULL（一天一行，见
- * `WellnessViewModel.checkInSupplement`）。所以「今日已打卡」是**整支补剂**的状态，
- * 而不是某个时刻的状态——一天里第一个时刻打过卡，当天其余时刻的提醒会被静默撤下。
- * 这不是缺陷，而是与界面一致的语义：卡片上那支补剂此刻就显示「已服用」，
- * 再为它发第二次提醒只会自相矛盾。
+ * ⚠️ **撤防按「槽位」算，不再按天算**（v1.3.1 P1 修复，见 [Settled]）：补剂一旦有了多个
+ * 时刻（每日两次 / 每周 / 周期），「今天打过卡」就不该等于「今天其余的剂都不用提醒」——
+ * 07:30 提前打了 08:00 那一剂，20:00 的那剂仍然要吃、仍然该提醒。旧口径把整支补剂按天撤防，
+ * 于是「提前打卡吞掉后续槽位提醒」（真实用户踩过）。
+ *
+ * 现在：打卡写入时会绑定「离此刻最近」的那一剂（`ScheduleCalc.nearestSlot`，
+ * 见 `HealthRepository.checkInSupplement`），撤防只撤这一剂；只有 `slotKey` 为 NULL 的
+ * **历史记录**才退回整日口径——那是旧版本 / 备份恢复留下的形状，按天撤防才是它们唯一的正确读法
+ * （否则会退回 v1.2.4 修掉的「打卡了还响」）。
  *
  * requestCode = `sup|supId|date|time` 稳定哈希——重排幂等，覆盖旧闹钟。
  */
@@ -53,24 +58,68 @@ object SupplementReminderScheduler {
     data class Slot(val date: LocalDate, val supId: String, val time: String, val fire: LocalDateTime)
 
     /**
+     * v1.3.1（P1 修复）：某一天**已经结算**的补剂状态——撤防与排闹钟共用这一份判据。
+     *
+     * 分两层是因为库里同时存在两种记录形状：
+     *  · [slotRefs]：新版打卡按槽位落库（身份 `supId|date|槽位键`），只撤那一剂；
+     *  · [wholeDay]：`slotKey` 为 NULL 的历史记录（旧版本打卡 / 备份恢复），只能整支撤防——
+     *    若也按槽位严格匹配，它们会落进「查不到 → 继续响」，退回 v1.2.4 修掉的「打卡了还响」。
+     *
+     * 判据放在这里而不是各自的调用方：`rescheduleAll`（排）与 `SupplementReminderReceiver`
+     * （响之前再验一遍）必须是**同一份定义**，否则又会出现「排了却永远不响」这类分叉。
+     */
+    data class Settled(
+        val wholeDay: Set<String> = emptySet(),
+        val slotRefs: Set<String> = emptySet(),
+    ) {
+        fun isSettled(supId: String, date: LocalDate, slotKey: String): Boolean =
+            supId in wholeDay || slotRef(supId, date, slotKey) in slotRefs
+
+        companion object {
+            val NONE = Settled()
+        }
+    }
+
+    /** 槽位结算身份：`supId|date|槽位键`。与 [Slot] 的身份一致，只是把 `time` 换成键。 */
+    internal fun slotRef(supId: String, date: LocalDate, slotKey: String): String =
+        "$supId$KEY_SEP$date$KEY_SEP$slotKey"
+
+    /**
+     * 某日记录 → [Settled]。脏日期（备份恢复可能带进来）静默跳过，不让一条坏行把整轮重排搞崩。
+     */
+    fun settledOf(logs: List<SupplementLog>): Settled = Settled(
+        wholeDay = logs.filter { it.slotKey == null }.mapNotNull { it.supId }.toSet(),
+        slotRefs = logs.filter { it.slotKey != null }
+            .mapNotNull { log ->
+                val supId = log.supId ?: return@mapNotNull null
+                val slotKey = log.slotKey ?: return@mapNotNull null
+                val date = runCatching { LocalDate.parse(log.date) }.getOrNull() ?: return@mapNotNull null
+                slotRef(supId, date, slotKey)
+            }
+            .toSet(),
+    )
+
+    /**
      * v1.3.1（补剂排程对齐药品）：**"该不该排"这一步改用 [ScheduleCalc.slotsFor]**——
      * 不再局限于 `frequency == "daily"`，补剂现在能表达药品的全部频次（每周/周期/自定义等）。
      *
      * 刻意**不**跟进的部分（设计文档 §2.2 已确认）：
      *  · 不加 M10 全屏升级链——补剂维生素漏吃一次不该被全屏打断，本调度器继续是"排一次、
      *    不追问"的简单提醒。
-     *  · [loggedToday] 的"当天已打卡=当天其余提醒全撤"语义**不变**——这是刻意保留的产品决定
-     *    （见本文件类 KDoc），本次改排期来源不改这条规则。
+     *
+     * 撤防口径 **v1.3.1 已改**（P1 修复）：本来「当天已打卡 = 当天其余提醒全撤」，现在按
+     * [Settled] 逐槽位判断——详见本文件类 KDoc 与 [Settled] 的说明。
      */
     fun slotsFor(
         sup: Supplement,
         date: LocalDate,
-        loggedToday: Boolean,
+        settled: Settled,
         now: LocalDateTime,
     ): List<Slot> {
-        if (sup.isArchived || loggedToday) return emptyList()
+        if (sup.isArchived) return emptyList()
         return ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).mapNotNull { slot ->
             val time = slot.time ?: return@mapNotNull null
+            if (settled.isSettled(sup.id, date, slot.key)) return@mapNotNull null
             val fire = LocalDateTime.of(date, LocalTime.parse(time))
             if (fire.isBefore(now.minusMinutes(1))) null else Slot(date, sup.id, time, fire)
         }
@@ -88,7 +137,7 @@ object SupplementReminderScheduler {
     fun rescheduleAll(
         context: Context,
         supplements: List<Supplement>,
-        loggedToday: Set<String>,
+        settled: Settled,
         today: LocalDate = LocalDate.now(),
         now: LocalDateTime = LocalDateTime.now(),
     ): ReminderHealth.RunReport {
@@ -100,9 +149,9 @@ object SupplementReminderScheduler {
             for (sup in supplements) {
                 for (dayOffset in 0..HORIZON_DAYS) {
                     val date = today.plusDays(dayOffset)
-                    // 「今日已打卡」只对今天成立：未来 7 天当然还没有打卡记录
-                    val logged = date == today && sup.id in loggedToday
-                    for (slot in slotsFor(sup, date, logged, now)) {
+                    // 结算记录只对今天成立：未来 7 天当然还没有打卡记录
+                    val settledOn = if (date == today) settled else Settled.NONE
+                    for (slot in slotsFor(sup, date, settledOn, now)) {
                         schedule(context, am, slot)
                         registered += slotKey(slot.supId, slot.date, slot.time)
                     }
@@ -191,6 +240,30 @@ object SupplementReminderScheduler {
     fun isCurrentSlot(sup: Supplement, time: String, date: LocalDate = LocalDate.now()): Boolean {
         if (sup.isArchived) return false
         return ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).any { it.time == time }
+    }
+
+    /**
+     * 接收器侧的第五道校验（v1.3.1 P1 修复）：这一剂**是否已经结算**。
+     *
+     * 与排闹钟用的是同一份判据（[Settled]），区别只是记录直接来自库：
+     * · 该补剂当天有 `slotKey` 为 NULL 的记录 → 旧口径，整天算结算；
+     * · 否则只看 `slotKey` 命中**本槽位**的记录——早上打了 08:00，20:00 的闹钟照响。
+     *
+     * [date] 显式传入而不是取 `LocalDate.now()`：接收器已经先校验过日期，这里复用同一个值，
+     * 避免跨零点时两次 `now()` 拿到不同日期（那会让一条本该撤下的提醒漏网）。
+     */
+    fun isSettledBy(
+        logs: List<SupplementLog>,
+        sup: Supplement,
+        time: String,
+        date: LocalDate,
+    ): Boolean {
+        val mine = logs.filter { it.supId == sup.id }
+        if (mine.any { it.slotKey == null }) return true
+        // 槽位键由同一个引擎给出（口服 = "HH:mm"，注射 = "inj"），不在这里另写一套映射
+        val key = ScheduleCalc.slotsFor(sup.toScheduleSpec(), date)
+            .firstOrNull { it.time == time }?.key ?: time
+        return mine.any { it.slotKey == key }
     }
 
     /**

@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -1213,8 +1214,8 @@ private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, 
             prnReason = mutableStateOf(""),
             cycleDays = mutableStateOf(current?.cycleDays?.toString() ?: ""),
             startDate = mutableStateOf(current?.startDate?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString()),
-            weekday = mutableStateOf(current?.weeklyWeekday ?: 1),
-            weekday2 = mutableStateOf(current?.weeklyWeekday2 ?: 1),
+            weekday = mutableIntStateOf(current?.weeklyWeekday ?: 1),
+            weekday2 = mutableIntStateOf(current?.weeklyWeekday2 ?: 1),
             biwError = mutableStateOf(false),
         )
     }

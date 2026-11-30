@@ -1190,8 +1190,7 @@
     <string name="supp_daily_max_unit_label">Limit unit (optional)</string>
     <string name="supp_limit_unit_assumed">The limit has no unit, so it is compared in the same unit as the dose (%1$s)</string>
     <string name="supp_over_limit_unit_mismatch">Dose is entered in %1$s but the limit in %2$s; the app cannot tell whether the limit is exceeded</string>
-    <string name="supp_reminder_time_field">Reminder time (notify at the time)</string>
-    <string name="supp_reminder_hint">Leave blank for no reminder. Supplement check-ins are tracked by day; once recorded for the day, no further reminders that day</string>
+    <string name="supp_reminder_hint">Leave blank for no reminder. Each planned time is reminded and checked in separately, so taking one early does not cancel the later ones</string>
     <string name="supp_over_limit">Today\'s total %1$s %2$s exceeds the limit you set, %3$s %4$s</string>
     <string name="supp_timing_conflict">Taken too close to \"%1$s\" (about %2$d minutes apart) — minerals such as calcium chelate with it and reduce absorption; leave at least 2 hours between them</string>
     <string name="supp_merged_title">Today\'s medication / supplement schedule</string>

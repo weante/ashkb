@@ -94,9 +94,10 @@ class BootReceiver : BroadcastReceiver() {
                 // v1.2.4：补剂提醒（第五源）——与启动路径对称，各自 runCatching 兜底
                 runCatching {
                     val sups = db.supplementDao().listActive()
-                    val loggedSups = db.supplementLogDao().byDate(today.toString())
-                        .mapNotNull { it.supId }.toSet()
-                    SupplementReminderScheduler.rescheduleAll(context, sups, loggedSups, today, now)
+                    val settled = SupplementReminderScheduler.settledOf(
+                        db.supplementLogDao().byDate(today.toString()),
+                    )
+                    SupplementReminderScheduler.rescheduleAll(context, sups, settled, today, now)
                 }
 
                 // 权限回授场景顺手把 sys 通道告知一声（通道存在才发，免打扰用户）

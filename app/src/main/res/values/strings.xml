@@ -1236,8 +1236,7 @@
     <string name="supp_daily_max_unit_label">上限单位（可留空）</string>
     <string name="supp_limit_unit_assumed">上限没填单位，按与单次剂量相同的 %1$s 比较</string>
     <string name="supp_over_limit_unit_mismatch">单次剂量用 %1$s、上限用 %2$s，单位不同，无法判断是否超限</string>
-    <string name="supp_reminder_time_field">提醒时刻（到点提醒）</string>
-    <string name="supp_reminder_hint">留空则不提醒。补剂打卡按天记，当天记过一次后其余时刻不再打扰</string>
+    <string name="supp_reminder_hint">留空则不提醒。每个计划时刻单独提醒、单独打卡，提前吃了某一剂不会连带撤掉后面几剂</string>
     <string name="supp_over_limit">当日累计 %1$s %2$s，已超过你设置的上限 %3$s %4$s</string>
     <string name="supp_timing_conflict">与「%1$s」服用时间过近（间隔约 %2$d 分钟）——钙等矿物会与其螯合、影响吸收，建议间隔 2 小时以上</string>
     <string name="supp_merged_title">今日服药 / 补剂时间表</string>

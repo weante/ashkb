@@ -169,7 +169,7 @@ class WellnessViewModel(
             val report = SupplementReminderScheduler.rescheduleAll(
                 app,
                 repo.listActiveSupplements(),
-                repo.loggedSupplementIdsOn(today.toString()),
+                SupplementReminderScheduler.settledOf(repo.supplementLogsOn(today.toString())),
                 today,
                 LocalDateTime.now(),
             )
@@ -250,7 +250,9 @@ class WellnessViewModel(
                     notes = notes,
                 )
             )
-            // v1.2.4：打卡后当天剩余时刻的补剂提醒要撤下（否则同一支补剂一天里被提醒第二次）
+            // v1.2.4：打卡后要把提醒重排一次。
+            // v1.3.1（P1 修复）：重排只撤**被结算的那一剂**——打卡在 `HealthRepository.checkInSupplement`
+            // 里绑定到最近的未结算槽位，其余时刻的闹钟照旧保留（以前是整天一起撤）。
             rescheduleSupplementReminders()
         }
     }

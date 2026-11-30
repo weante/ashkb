@@ -3,7 +3,9 @@ package com.ashkb.app.domain
 import com.ashkb.app.data.entity.MedFrequency
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 import org.json.JSONArray
 
 /** 槽位键：口服 = "HH:mm"；注射日 = "inj"；PRN 无 */
@@ -143,6 +145,36 @@ object ScheduleCalc {
         if (spec.isInjectable) return if (cycleGated) listOf(injectionSlot(spec)) else emptyList()
 
         return takeTimesOf(spec).map { PlanSlot(it, it, it) }
+    }
+
+    /**
+     * v1.3.1（P1 修复）：一次打卡该结算**哪个**槽位——离 [now] 最近的那个。
+     *
+     * 为什么需要它：补剂打卡过去一律写 `slotKey = null`（一天一条），调度侧于是只能做
+     * 「整支补剂」级的撤防——早上 07:30 打了 08:00 那一剂，晚上 20:00 的提醒就被一起撤掉
+     * （「提前打卡吞掉后续槽位提醒」）。把打卡落到具体槽位之后，撤防才能按槽位算：
+     * 结算哪一剂，就只撤哪一剂。
+     *
+     * 为什么取「最近」而不是「下一个」：补剂没有药品那种「漏服」概念，用户在 07:30 提前吃、
+     * 或在 08:10 补吃，语义都是「我刚吃的是离现在最近的那剂」；取「下一个」会让 07:30 的打卡
+     * 去结算 20:00，等于又回到吞掉整天。
+     *
+     * **刻意不跳过已结算的槽位**：卡片上三种状态（已服 / 部分 / 跳过）都走同一条写入路径，
+     * 第二次点按通常是「改状态」而不是「又吃了一剂」。若跳过已结算的槽位，08:05 把「已服」
+     * 改成「跳过」就会凭空在 20:00 多写一条记录，两剂状态各自为政。所以判据只认「离此刻最近」，
+     * 落库由 `HealthRepository.checkInSupplement` 按 (date, supId, slotKey) 覆盖同一行。
+     *
+     * 距离相同时取靠前的（[slotsFor] 已按 `times` 顺序输出）；没有槽位的频次（按需）返回 null，
+     * 调用方据此保持 `slotKey = null` 的整日口径。
+     */
+    fun nearestSlot(spec: ScheduleSpec, date: LocalDate, now: LocalTime): PlanSlot? {
+        val slots = slotsFor(spec, date)
+        if (slots.isEmpty()) return null
+        val nowSecond = now.toSecondOfDay()
+        return slots.minByOrNull { slot ->
+            val time = runCatching { LocalTime.parse(slot.time.orEmpty()) }.getOrNull()
+            if (time == null) Int.MAX_VALUE else abs(time.toSecondOfDay() - nowSecond)
+        }
     }
 
     /**

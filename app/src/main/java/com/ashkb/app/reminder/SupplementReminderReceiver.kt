@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
  * 验真（照 [ExerciseReminderReceiver] 的范式）——三条都要查，缺一条就会发出「已经不需要」的提醒：
  *  1. `extra date` ≠ 今日 → 跨日残留，撤下通知；
  *  2. 该补剂已不在 `listActive()`（被归档 / 被删除）→ 撤下；
- *  3. 该补剂今日已打卡 → 撤下（补剂打卡按天记，理由见 [SupplementReminderScheduler] 的说明）。
+ *  3. 该补剂**这一剂**今日已结算 → 撤下（v1.3.1 P1 修复：此前是「今日是否打过卡」的整天口径，
+ *     于是提前打了早上的那一剂，晚上那一剂的闹钟也被一起撤下；判据见
+ *     [SupplementReminderScheduler.isSettledBy]）。
  *
  * **不在 Receiver 内排下一次**：未来 7 天在 [SupplementReminderScheduler.rescheduleAll] 时
  * 已全部排好（[SupplementReminderScheduler.slotsFor] 的窗口就是 0..[SupplementReminderScheduler.HORIZON_DAYS]），
@@ -58,8 +60,10 @@ class SupplementReminderReceiver : BroadcastReceiver() {
                     NotificationHelper.cancelSupplement(context, supId, dateStr, time)
                     return@launch
                 }
-                val logged = db.supplementLogDao().byDate(dateStr).any { it.supId == supId }
-                if (logged) {
+                // v1.3.1（P1 修复）：第五道校验——**这一剂**是否已结算，而不是「今天有没有打过卡」。
+                // 按槽位判断后，07:30 提前吃掉的只是 08:00 那一剂，20:00 的提醒照旧要响。
+                val logs = db.supplementLogDao().byDate(dateStr)
+                if (SupplementReminderScheduler.isSettledBy(logs, sup, time, today)) {
                     NotificationHelper.cancelSupplement(context, supId, dateStr, time)
                     return@launch
                 }

@@ -1,6 +1,8 @@
 package com.ashkb.app.reminder
 
 import com.ashkb.app.data.entity.Supplement
+import com.ashkb.app.data.entity.SupplementLog
+import com.ashkb.app.reminder.SupplementReminderScheduler.Settled
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -40,9 +42,28 @@ class SupplementReminderSchedulerTest {
 
     private fun at(hour: Int, minute: Int = 0) = LocalDateTime.of(today, LocalTime.of(hour, minute))
 
+    /** 一条补剂打卡记录：默认是「今天 08:00 那一剂已服」。 */
+    private fun log(
+        supId: String = "sup-1",
+        slotKey: String? = "08:00",
+        scheduledTime: String? = "08:00",
+        date: String = today.toString(),
+    ) = SupplementLog(
+        id = "slog-test-$supId-${slotKey ?: "whole"}",
+        date = date,
+        recordedAt = "${date}T07:30:00",
+        supId = supId,
+        supKey = supId,
+        supName = "维生素 D3",
+        doseSnapshot = "4000IU",
+        scheduledTime = scheduledTime,
+        slotKey = slotKey,
+        status = "done",
+    )
+
     @Test
     fun `每日补剂 按填写的时刻逐个出槽位`() {
-        val slots = SupplementReminderScheduler.slotsFor(sup(), today, loggedToday = false, now = at(7))
+        val slots = SupplementReminderScheduler.slotsFor(sup(), today, settled = Settled.NONE, now = at(7))
         assertEquals(listOf("08:00", "20:00"), slots.map { it.time })
         assertEquals(listOf(today, today), slots.map { it.date })
         assertEquals(listOf("sup-1", "sup-1"), slots.map { it.supId })
@@ -51,27 +72,94 @@ class SupplementReminderSchedulerTest {
     @Test
     fun `已过点的时刻不再出槽位`() {
         // 09:00 时：08:00 已过（且超过 1 分钟容差），只剩 20:00
-        val slots = SupplementReminderScheduler.slotsFor(sup(), today, loggedToday = false, now = at(9))
+        val slots = SupplementReminderScheduler.slotsFor(sup(), today, settled = Settled.NONE, now = at(9))
         assertEquals(listOf("20:00"), slots.map { it.time })
     }
 
     @Test
     fun `刚过 1 分钟内的时刻仍出槽位`() {
         // 08:00 那一刻前后 1 分钟是容差窗口：闹钟可能刚好在边界触发，不该被当成已过点丢掉
-        val slots = SupplementReminderScheduler.slotsFor(sup(), today, loggedToday = false, now = at(8, 0))
+        val slots = SupplementReminderScheduler.slotsFor(sup(), today, settled = Settled.NONE, now = at(8, 0))
         assertTrue(slots.any { it.time == "08:00" })
     }
 
     @Test
-    fun `今日已打卡 该补剂整天不再出槽位`() {
-        val slots = SupplementReminderScheduler.slotsFor(sup(), today, loggedToday = true, now = at(7))
+    fun `整日记录（slotKey 为 NULL）仍按整支补剂撤防`() {
+        // 旧版本打卡 / 备份恢复留下的形状：没有槽位信息，只能按天理解。
+        // 若这类记录也按槽位严格匹配，会落进「查不到 → 继续响」，退回 v1.2.4 修掉的「打卡了还响」。
+        val slots = SupplementReminderScheduler.slotsFor(
+            sup(), today, Settled(wholeDay = setOf("sup-1")), now = at(7),
+        )
         assertEquals(emptyList<String>(), slots.map { it.time })
+    }
+
+    /**
+     * v1.3.1（P1 修复）回归锁：提前打了 08:00 那一剂，20:00 的提醒必须还在。
+     *
+     * 缺陷原状：撤防按「整支补剂」算——07:30 提前吃过早上的剂量，当天后面所有时刻的提醒
+     * 都被静默撤下，用户晚上该吃那一剂时什么都不会响。
+     */
+    @Test
+    fun `只结算早上那一剂时晚上那一剂仍要排`() {
+        val settled = Settled(
+            slotRefs = setOf(SupplementReminderScheduler.slotRef("sup-1", today, "08:00")),
+        )
+        val slots = SupplementReminderScheduler.slotsFor(sup(), today, settled, now = at(7, 30))
+        assertEquals(listOf("20:00"), slots.map { it.time })
+    }
+
+    @Test
+    fun `槽位结算只影响该补剂该时刻`() {
+        val settled = Settled(
+            slotRefs = setOf(SupplementReminderScheduler.slotRef("sup-1", today, "20:00")),
+        )
+        assertEquals(
+            "20:00 已结算 → 只剩早上的",
+            listOf("08:00"),
+            SupplementReminderScheduler.slotsFor(sup(), today, settled, now = at(7)).map { it.time },
+        )
+        assertEquals(
+            "另一支补剂同一时刻不受影响",
+            listOf("20:00"),
+            SupplementReminderScheduler.slotsFor(sup(id = "sup-2"), today, settled, now = at(19))
+                .map { it.time },
+        )
+    }
+
+    @Test
+    fun `接收器判据 按槽位撤防而不是按天`() {
+        val logs = listOf(log())
+        assertTrue(
+            "08:00 那一剂已结算，拦截",
+            SupplementReminderScheduler.isSettledBy(logs, sup(), "08:00", today),
+        )
+        assertTrue(
+            "20:00 还没吃，必须放行",
+            !SupplementReminderScheduler.isSettledBy(logs, sup(), "20:00", today),
+        )
+    }
+
+    @Test
+    fun `接收器判据 旧版整日记录仍撤整天`() {
+        val legacy = listOf(log(slotKey = null, scheduledTime = null))
+        assertTrue(
+            SupplementReminderScheduler.isSettledBy(legacy, sup(), "20:00", today),
+        )
+    }
+
+    @Test
+    fun `记录折算 整日与按槽位两层并存`() {
+        val logs = listOf(log(), log(supId = "sup-2", slotKey = null, scheduledTime = null))
+        val settled = SupplementReminderScheduler.settledOf(logs)
+        assertEquals(setOf("sup-2"), settled.wholeDay)
+        assertTrue(settled.isSettled("sup-1", today, "08:00"))
+        assertTrue(!settled.isSettled("sup-1", today, "20:00"))
     }
 
     @Test
     fun `已归档的补剂不出槽位`() {
         val slots = SupplementReminderScheduler.slotsFor(
-            sup(isArchived = true), today, loggedToday = false, now = at(7),
+            sup(isArchived = true), today, settled = Settled.NONE, now = at(7),
         )
         assertEquals(emptyList<String>(), slots.map { it.time })
     }
@@ -83,7 +171,7 @@ class SupplementReminderSchedulerTest {
         // 这里钉的是它对这三类输入的输出）
         for (freq in listOf("prn", "weekly", "biw")) {
             val slots = SupplementReminderScheduler.slotsFor(
-                sup(frequency = freq), today, loggedToday = false, now = at(7),
+                sup(frequency = freq), today, settled = Settled.NONE, now = at(7),
             )
             assertEquals("频次 $freq 不该排出槽位", emptyList<String>(), slots.map { it.time })
         }
@@ -96,7 +184,7 @@ class SupplementReminderSchedulerTest {
         // 旧实现是「不等于 daily 一律不排」，脏频次会让补剂悄悄失去全部提醒；
         // 这条测试把新口径固定下来：未知频次 == 每日。
         val slots = SupplementReminderScheduler.slotsFor(
-            sup(frequency = "asneeded"), today, loggedToday = false, now = at(7),
+            sup(frequency = "asneeded"), today, settled = Settled.NONE, now = at(7),
         )
         assertEquals(listOf("08:00", "20:00"), slots.map { it.time })
     }
@@ -105,7 +193,7 @@ class SupplementReminderSchedulerTest {
     fun `没填时刻不出槽位`() {
         for (raw in listOf(null, "", "[]", "[  ]")) {
             val slots = SupplementReminderScheduler.slotsFor(
-                sup(times = raw), today, loggedToday = false, now = at(7),
+                sup(times = raw), today, settled = Settled.NONE, now = at(7),
             )
             assertEquals("times=$raw 不该排出槽位", emptyList<String>(), slots.map { it.time })
         }

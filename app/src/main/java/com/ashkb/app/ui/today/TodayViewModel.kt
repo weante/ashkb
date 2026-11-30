@@ -343,9 +343,12 @@ class TodayViewModel(
     /**
      * 今日补剂打卡 / 跳过。
      *
-     * 写库是同一条路径（`HealthRepository.checkInSupplement`，按「天 × 补剂」幂等），
-     * **必须跟着重排补剂提醒**——补剂打卡按天记，记过当天其余时刻的提醒要立刻撤下，
-     * 否则用户刚打完卡还会被后面几个时刻连着提醒（这正是「打卡了还响」的老坑）。
+     * 写库是同一条路径（`HealthRepository.checkInSupplement`，按「天 × 槽位」幂等），
+     * **必须跟着重排补剂提醒**——打完卡要把那次结算的槽位从提醒里去掉。
+     *
+     * v1.3.1（P1 修复）：撤防粒度从「整支补剂」改成「这一剂」。打卡本身仍然不带槽位，
+     * 绑定发生在仓库层（`HealthRepository.checkInSupplement` → `ScheduleCalc.nearestSlot`），
+     * 于是 07:30 提前打掉 08:00 那一剂后，20:00 的提醒照旧会响——这正是本次修掉的 P1。
      * 重排入口与营养页共用 [SupplementReminderScheduler.rescheduleAll]，参数一致。
      */
     fun checkInSupplement(sup: Supplement, status: String) {
@@ -362,7 +365,8 @@ class TodayViewModel(
                     supKey = sup.id,
                     supName = sup.name,
                     doseSnapshot = sup.dose,
-                    // 打卡不绑定具体时刻（slotKey 恒 NULL，见 SupplementLog 的按天口径）
+                    // 这一层不带槽位：绑定由仓库层按「离此刻最近」完成（v1.3.1 P1 修复，
+                    // 见 `HealthRepository.checkInSupplement` / `ScheduleCalc.nearestSlot`）
                     scheduledTime = null,
                     slotKey = null,
                     status = status,
@@ -406,7 +410,7 @@ class TodayViewModel(
         val report = SupplementReminderScheduler.rescheduleAll(
             app,
             db.supplementDao().listActive(),
-            db.supplementLogDao().byDate(today.toString()).mapNotNull { it.supId }.toSet(),
+            SupplementReminderScheduler.settledOf(db.supplementLogDao().byDate(today.toString())),
             today,
             LocalDateTime.now(),
         )

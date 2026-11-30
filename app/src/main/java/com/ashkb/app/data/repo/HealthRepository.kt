@@ -49,6 +49,7 @@ import com.ashkb.app.domain.SupplementHistory
 import com.ashkb.app.domain.VaccineSafety
 import java.util.Locale
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
@@ -705,9 +706,13 @@ class HealthRepository(private val context: Context) {
      */
     suspend fun listActiveSupplements(): List<Supplement> = supplementDao.listActive()
 
-    /** v1.2.4：某日已打卡的补剂 id 集合（`slotKey` 恒 NULL，故粒度就是「整支补剂」）。 */
-    suspend fun loggedSupplementIdsOn(date: String): Set<String> =
-        supplementLogDao.byDate(date).mapNotNull { it.supId }.toSet()
+    /**
+     * v1.3.1（P1 修复）：某日的**补剂记录原样**——调度侧用它算「哪些槽位已结算」。
+     *
+     * 旧的 `loggedSupplementIdsOn` 只回一个 id 集合，等于把「哪天打卡了」压成「整支补剂已服」；
+     * 提前打了 08:00 就再也排不出 20:00 的提醒。这里改回原始行，让调用方按 `slotKey` 判断。
+     */
+    suspend fun supplementLogsOn(date: String): List<SupplementLog> = supplementLogDao.byDate(date)
 
     /**
      * U3 单个补剂的服用历史（近 90 天，**已结算**状态：done / partial / skipped）。
@@ -798,17 +803,42 @@ class HealthRepository(private val context: Context) {
     }
 
     /**
-     * v1.3.1（补剂排程对齐药品）：**函数体本身一字未改**——`log.slotKey` 此前恒为 null，
-     * 现在调用方（[WellnessViewModel.checkInSupplement]）开始按真实槛位传值，本函数
-     * 不需要跟着改：`supplementLogDao.find` 早就接受 `slotKey: String?` 参数（`IS` 判等，
-     * 对 null 与非 null 槛位都成立），`SupplementLog.slotKey` 列也早就存在。
-     * 这条注释只是记录"为什么这张卡没有代码改动"，供后续读代码的人确认这不是遗漏。
+     * 补剂打卡写入（按「天 × 槽位」幂等）。
+     *
+     * v1.3.1（P1 修复）：**写入前先把这次打卡绑定到一个具体槽位**。
+     *
+     * 缺陷原状：调用方一律传 `slotKey = null`，于是「打了卡」在库里只是一条与时刻无关的行；
+     * 调度侧只能按「整支补剂」撤防——07:30 提前吃了 08:00 那一剂，20:00 的提醒被一起撤下
+     * （真实用户踩过的 P1）。绑定之后，撤防只撤被结算的那一剂，其余时刻照旧提醒。
+     *
+     * 绑定口径见 [ScheduleCalc.nearestSlot]（离此刻最近的那一剂）。没有槽位的频次（按需）
+     * 保持 `slotKey = null`：它本来就按「整日一次」记，没有可绑的对象。
      */
-    suspend fun checkInSupplement(log: SupplementLog) = db.withTransaction {
-        val existing = log.supId?.let { supplementLogDao.find(it, log.date, log.slotKey) }
-        val toSave = if (existing != null) log.copy(id = existing.id)
-        else log.copy(id = Ids.new("slog"))
+    suspend fun checkInSupplement(
+        log: SupplementLog,
+        now: LocalTime = LocalTime.now(),
+    ) = db.withTransaction {
+        val resolved = bindSupplementSlot(log, now)
+        val existing = resolved.supId?.let { supplementLogDao.find(it, resolved.date, resolved.slotKey) }
+        val toSave = if (existing != null) resolved.copy(id = existing.id)
+        else resolved.copy(id = Ids.new("slog"))
         supplementLogDao.upsert(toSave)
+    }
+
+    /**
+     * 把一条 `slotKey == null` 的打卡落到具体槽位上（[checkInSupplement] 的一部分）。
+     *
+     * 判据见 [ScheduleCalc.nearestSlot]：取「离此刻最近」的那一剂。第二次点按（改状态）
+     * 会落到同一行上——`find(supId, date, slotKey)` 按 (date, supId, slotKey) 覆盖，
+     * 不会凭空多出一剂。
+     */
+    private suspend fun bindSupplementSlot(log: SupplementLog, now: LocalTime): SupplementLog {
+        if (log.slotKey != null) return log
+        val supId = log.supId ?: return log
+        val sup = supplementDao.byId(supId) ?: return log
+        val date = runCatching { LocalDate.parse(log.date) }.getOrNull() ?: return log
+        val target = ScheduleCalc.nearestSlot(sup.toScheduleSpec(), date, now) ?: return log
+        return log.copy(slotKey = target.key, scheduledTime = target.time)
     }
 
     /**
