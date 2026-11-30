@@ -87,6 +87,10 @@ import com.ashkb.app.ui.theme.Spacing
 import com.ashkb.app.ui.theme.StatusTone
 import com.ashkb.app.ui.components.GlassSheet
 import org.json.JSONArray
+import com.ashkb.app.data.entity.MedFrequency
+import com.ashkb.app.ui.me.MedCycleSection
+import com.ashkb.app.ui.me.MedScheduleSection
+import com.ashkb.app.ui.me.MedWeekdaySection
 
 /**
  * 「营养与骨骼」主页（route `wellness`）。
