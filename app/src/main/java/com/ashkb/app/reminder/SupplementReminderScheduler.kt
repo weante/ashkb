@@ -35,14 +35,6 @@ object SupplementReminderScheduler {
     const val HORIZON_DAYS = 7L
 
     /**
-     * 只有「每日」才有定时提醒的语义。
-     *
-     * 其余取值（`weekly` / `prn` / 将来的新值）**一律不排**而不是「猜一个」——
-     * 猜错会变成误提醒（比没有提醒更糟）。将来谁给这些值定义了语义，再来这里放开。
-     */
-    const val FREQ_DAILY = "daily"
-
-    /**
      * v1.2.11（缺陷工单 A01）：**已注册槽位的本地记录**。
      *
      * 为什么需要它：[cancelAllFuture] 只能遍历「当前」`sup.times` 去取消，而用户把 08:00 改成
@@ -179,16 +171,26 @@ object SupplementReminderScheduler {
         return Triple(parts[0], date, parts[2])
     }
     /**
-     * 接收器侧的第二道校验：`time` 是否仍是该补剂**当前**的合法槽位。
+     * 接收器侧的第二道校验：`time` 是否仍是该补剂**当天**的合法槽位。
      *
      * 纯函数（不碰 Context / AlarmManager），供 [SupplementReminderReceiver] 与单测共用。
      * 为什么接收器也要查一遍：闹钟取消可能因为进程被杀、`SharedPreferences` 写入失败、
      * 或用户清数据而漏掉；**宁可静默不响，也不要发出「已经不需要」的提醒**。
+     *
+     * v1.3.1（补剂排程对齐药品）：判据从「`frequency == daily` 且时刻在 `times` 里」
+     * 换成 [ScheduleCalc.slotsFor]——与 [slotsFor] 排闹钟时**同一个引擎**。
+     *
+     * 这条一致性是必须的，不是顺手统一：C5-15 之后 `slotsFor` 会为每周 / 周期补剂排闹钟，
+     * 而旧判据只认 `daily`，于是闹钟响了却在接收器被静默撤下——「排了但永远不响」，
+     * 而且比改动前更隐蔽（以前压根不排，现在排了再丢）。改由同一引擎判定后，
+     * 「排得出来的槽位」与「允许响的槽位」是**同一份定义**，不可能再分叉。
+     *
+     * [date] 默认取今天（接收器触发的就是当天那个槽位）；显式传入是为了让单测能钉死
+     * 「星期几」这类与运行日相关的分支，不去依赖跑测试那天恰好是周几。
      */
-    fun isCurrentSlot(sup: Supplement, time: String): Boolean {
+    fun isCurrentSlot(sup: Supplement, time: String, date: LocalDate = LocalDate.now()): Boolean {
         if (sup.isArchived) return false
-        if (!sup.frequency.equals(FREQ_DAILY, ignoreCase = true)) return false
-        return time in parseTimes(sup.times)
+        return ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).any { it.time == time }
     }
 
     /**

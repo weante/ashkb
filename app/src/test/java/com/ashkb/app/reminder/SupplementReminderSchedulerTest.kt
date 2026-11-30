@@ -23,6 +23,7 @@ class SupplementReminderSchedulerTest {
         id: String = "sup-1",
         times: String? = """["08:00","20:00"]""",
         frequency: String = "daily",
+        weeklyWeekday: Int? = null,
         isArchived: Boolean = false,
     ) = Supplement(
         id = id,
@@ -31,6 +32,7 @@ class SupplementReminderSchedulerTest {
         dose = "4000IU",
         frequency = frequency,
         times = times,
+        weeklyWeekday = weeklyWeekday,
         isArchived = isArchived,
         createdAt = "2026-01-01T00:00:00",
         updatedAt = "2026-01-01T00:00:00",
@@ -75,14 +77,28 @@ class SupplementReminderSchedulerTest {
     }
 
     @Test
-    fun `非每日频次不出槽位`() {
-        // 按需 / 每周都没有「每天几点」的语义——猜一个时刻比不提醒更糟
-        for (freq in listOf("prn", "weekly", "asneeded")) {
+    fun `没有「每天几点」语义的频次不出槽位`() {
+        // 按需 / 每周但没选星期几 / 每两周且没选星期几都没有「今天几点」的确定答案——
+        // 猜一个时刻比不提醒更糟（v1.3.1：判据已交给 ScheduleCalc.slotsFor，
+        // 这里钉的是它对这三类输入的输出）
+        for (freq in listOf("prn", "weekly", "biw")) {
             val slots = SupplementReminderScheduler.slotsFor(
                 sup(frequency = freq), today, loggedToday = false, now = at(7),
             )
             assertEquals("频次 $freq 不该排出槽位", emptyList<String>(), slots.map { it.time })
         }
+    }
+
+    @Test
+    fun `未知频次沿 fail-open 口径按每日排`() {
+        // v1.3.1：频次解析交给 MedFrequency.fromKey，它读不出时**刻意**退回 DAILY
+        // （见 `MedFrequency.fromKey` 的 KDoc：宁可多提醒，也不静默把用户的补剂变没）。
+        // 旧实现是「不等于 daily 一律不排」，脏频次会让补剂悄悄失去全部提醒；
+        // 这条测试把新口径固定下来：未知频次 == 每日。
+        val slots = SupplementReminderScheduler.slotsFor(
+            sup(frequency = "asneeded"), today, loggedToday = false, now = at(7),
+        )
+        assertEquals(listOf("08:00", "20:00"), slots.map { it.time })
     }
 
     @Test
@@ -122,14 +138,40 @@ class SupplementReminderSchedulerTest {
     }
 
     @Test
-    fun `归档或非每日的补剂 任何时刻都不合法`() {
+    fun `归档或没选星期几的每周补剂 任何时刻都不合法`() {
         assertTrue(
             "归档后残留闹钟不能响",
             !SupplementReminderScheduler.isCurrentSlot(sup(isArchived = true), "08:00"),
         )
         assertTrue(
-            "每日改每周后残留闹钟不能响",
+            "每日改每周但还没选星期几时，残留闹钟不能响",
             !SupplementReminderScheduler.isCurrentSlot(sup(frequency = "weekly"), "08:00"),
+        )
+    }
+
+    /**
+     * v1.3.1（C5-15b）：`isCurrentSlot` 与排闹钟的 [SupplementReminderScheduler.slotsFor]
+     * 共用同一个引擎之后，**排得出来的槽位就一定允许响**。
+     *
+     * 绿→红→绿的历史：C5-15 把 `slotsFor` 换成 `ScheduleCalc.slotsFor`，但 `isCurrentSlot`
+     * 当时仍只认 `daily`，于是每周补剂「排上了闹钟、响铃时被静默撤下」——本轮把这处修掉，
+     * 这条测试就是那个漏网分支的回归锁。`date` 显式传入，避免依赖跑测试那天是周几。
+     */
+    @Test
+    fun `每周补剂在选定的星期几 该时刻才允许提醒`() {
+        val selected = today.dayOfWeek.value
+        val weekly = sup(frequency = "weekly", weeklyWeekday = selected)
+        assertTrue(
+            "选定日（周$selected）08:00 应允许提醒",
+            SupplementReminderScheduler.isCurrentSlot(weekly, "08:00", today),
+        )
+        assertTrue(
+            "前一天不是选定日，同刻不该响",
+            !SupplementReminderScheduler.isCurrentSlot(weekly, "08:00", today.minusDays(1)),
+        )
+        assertTrue(
+            "选定日但时刻不在 times 里，不该响",
+            !SupplementReminderScheduler.isCurrentSlot(weekly, "09:00", today),
         )
     }
 
