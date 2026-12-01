@@ -999,6 +999,7 @@
     <string name="pdf_label_avg_stiffness">Average morning stiffness</string>
     <string name="pdf_value_minutes">%1$s minutes</string>
     <string name="pdf_label_night_pain_days">Days with night pain</string>
+    <string name="pdf_label_abnormal_labs_kpi">Abnormal labs</string>
     <string name="pdf_label_avg_fatigue">Average fatigue</string>
     <string name="pdf_label_eye_days">Days with eye symptoms</string>
     <string name="pdf_value_eye_days">%1$d (&gt;0 requires ophthalmology review)</string>

@@ -1027,6 +1027,7 @@
     <string name="pdf_label_avg_stiffness">平均晨僵</string>
     <string name="pdf_value_minutes">%1$s 分钟</string>
     <string name="pdf_label_night_pain_days">夜间痛天数</string>
+    <string name="pdf_label_abnormal_labs_kpi">化验异常项</string>
     <string name="pdf_label_avg_fatigue">疲乏均值</string>
     <string name="pdf_label_eye_days">眼部症状天数</string>
     <string name="pdf_value_eye_days">%1$d（&gt;0 需眼科评估）</string>
