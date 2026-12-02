@@ -50,13 +50,28 @@ class BackupRepository(
      */
     private val encryptCredential: (String) -> String = KeystoreCipher::encryptToB64,
     private val decryptCredential: (String) -> String = KeystoreCipher::decryptFromB64,
+    /**
+     * 稳定 vault key 的存储，**只为可测性注入**（行为与默认值完全不变）。
+     *
+     * 为什么也需要这个口子：v1.3.2 独立审查 §4.1 发现「恢复失败时回滚采纳的密钥」只在
+     * [restore] 的 `catch` 分支里做了，而双校验失败走的是**正常返回**（`rowsOk=false`，
+     * 不抛异常）。要证明修复真的生效，必须让单测能把一个可控的 vault key 塞进存储并
+     * 断言它最终被退回；默认实现仍走 AndroidKeyStore，生产路径不传参数。
+     */
+    private val vaultKeyStore: VaultKeyStore? = null,
+    /**
+     * 可注入数据库，仅为单测（与 [AttachmentRepository] 的先例同因、同口径）：
+     * `AppDatabase.get(context)` 是进程级单例，而 Robolectric 的 legacy SQLite 影子把连接
+     * 绑定到线程，Room 默认的多线程 Executor 下会报 `Illegal connection pointer`。
+     * 测试注入一个单线程 Executor 的库即可复现真机的串行语义。生产调用点不传参。
+     */
+    private val db: AppDatabase = AppDatabase.get(context),
 ) {
-    private val db = AppDatabase.get(context)
     private val ledgerDao = db.backupLedgerDao()
 
     /** v1.0.35：稳定 vault key（备份 payload 与附件共用）与附件同步所需的本地读写。 */
-    private val vaultKeys = VaultKeyStore(context)
-    private val attachments = AttachmentRepository(context)
+    private val vaultKeys: VaultKeyStore = vaultKeyStore ?: VaultKeyStore(context)
+    private val attachments = AttachmentRepository(context, db)
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("webdav_config", Context.MODE_PRIVATE)
@@ -407,6 +422,11 @@ class BackupRepository(
                 }
                 // 2. 覆盖写入 + 3. 双校验（事务内：失败即整体回滚，库保持恢复前状态）
                 val verify = BackupEngine.restore(supportDb(), decrypted.payload, mode)
+                // v1.3.2 独立审查 §4.1：双校验失败是**正常返回**（rowsOk=false，不抛异常），
+                // 不会进入下面的 catch。库虽然被 BackupEngine 整体回滚了，这里采纳的密钥却会
+                // 留在本地——「与恢复同生共死」的承诺在最常见的失败路径上恰好失效。
+                // 必须在返回前显式退回本次采纳的 key；没有采纳（adoptedVaultKey==null）时不碰。
+                if (!verify.rowsOk) rollbackAdoptedKey(adoptedVaultKey)
                 log(LedgerType.RESTORE, verify.rowsOk, "restore", snapFile.name, verify.totalRows,
                     verify.rowsOk, context.getString(
                         R.string.backup_detail_prerestore, modeNote,
@@ -415,9 +435,7 @@ class BackupRepository(
                 verify
             } catch (e: Exception) {
                 // 库已回滚，密钥也要跟着回滚——两者必须同生共死（F4）
-                if (adoptedVaultKey != null) {
-                    runCatching { vaultKeys.rollbackAdoptionIfCurrent(adoptedVaultKey) }
-                }
+                rollbackAdoptedKey(adoptedVaultKey)
                 log(LedgerType.RESTORE, false, "restore", null, null, false, e.message)
                 // v1.2.11（R5 残留）：用户文案里已不再出现原始异常文本（见 `BackupEngine` 的
                 // `backup_err_engine_write_failed`），排查信息必须另找地方落地，否则真出问题时
@@ -427,6 +445,17 @@ class BackupRepository(
                 throw e
             }
         }
+    }
+
+    /**
+     * 退回本次恢复**真的采纳过**的备份密钥（§4.1 / F4）。
+     *
+     * 只在 `rollbackAdoptionIfCurrent` 校验当前 key 与之逐字节相等时才移除：恢复期间若被
+     * 别的流程换了钥匙，这里不会误删新 key。失败必须被吞掉——恢复路径上不能因为"回滚
+     * 退路本身出问题"再抛出一个新异常，把真正的失败原因盖掉。
+     */
+    private fun rollbackAdoptedKey(key: ByteArray?) {
+        if (key != null) runCatching { vaultKeys.rollbackAdoptionIfCurrent(key) }
     }
 
     // ======================= 恢复演练（协议 §7 首次恢复演练） =======================

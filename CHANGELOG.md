@@ -1,3 +1,14 @@
+## [未发布] — 2026-12-02 · 独立审查（v1.3.2 基线）§4.1：恢复失败时回滚本次采纳的 vault key
+
+代码改动，不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。来源：`ashkb-code-review.md`（基线 `main@2af579a`、v1.3.2）§4.1，报告评级「高（静默失败）」。
+
+- **§4.1（高·静默失败）双校验失败时不回滚新采纳的 vault key**：`BackupRepository.restore()` 在写库前采纳备份携带的 vault key（换机恢复能解开附件的唯一入口），但旧实现只有 `catch` 分支回滚它；`BackupEngine.restore()` 双校验失败时是**正常返回**（`rowsOk=false`，事务整体回滚，不抛异常），于是最需要回滚的那条路径恰好不回滚——本机 key 停在备份那把上，之后本机备份/附件都落到新密钥域，原设备的备份再进来一律 MISMATCH（`VaultKeyDomain`），`generate()` 又拒绝覆盖，App 内没有清除出口，只能清应用数据。现在在 `verify` 之后显式判 `!verify.rowsOk` 并退回本次采纳的 key，与 `catch` 分支共用 `rollbackAdoptedKey()`：内部只用 `rollbackAdoptionIfCurrent`（当前 key 逐字节相等才移除，不误删恢复期间被别的流程换上的 key），回滚本身失败被吞掉，不覆盖真正的失败原因。采纳时机、异常类型与用户可见文案全部不变，`BackupViewModel` 仍按 `rowsOk` 走既有的「校验未通过」分支。
+- **可测性注入（仅测试，生产不传）**：`BackupRepository` 构造器新增两个带默认值的参数——`vaultKeyStore: VaultKeyStore? = null`（默认仍 `VaultKeyStore(context)` → AndroidKeyStore，理由同既有的凭据加解密注入：Keystore 在 JVM 上必然抛 `AndroidKeyStore not found`）与 `db: AppDatabase = AppDatabase.get(context)`（默认即生产单例；注入 `db` 是因为 Robolectric 的 legacy SQLite 影子把连接绑到线程，Room 默认多线程 Executor 下恢复会撞 `Illegal connection pointer`，与 `AttachmentRepository` 已有的注入口同因同口径）。`attachments` 改为 `AttachmentRepository(context, db)`，对象图与生产完全一致。
+- 测试：新增 `app/src/test/java/com/ashkb/app/data/repo/RestoreVaultKeyRollbackTest.kt` 3 条——双校验失败退回本次采纳的 key（`KeyState.ABSENT`）、恢复成功保留采纳的 key（`PRESENT` 且与备份 key 逐字节相同）、本次未采纳（`VaultKeyDomain.PROCEED`）时失败不得删除本机已有 key。**变异验证**：临时把 `if (!verify.rowsOk) rollbackAdoptedKey(...)` 换成 `Unit` 后该用例实测 `AssertionError` FAILED，恢复实现后转绿——证明它咬住的是这条路径，不是空断言。
+- 门禁 `testDebugUnitTest detekt verifySpecSync --no-daemon --rerun-tasks` → BUILD SUCCESSFUL，**171 类 / 1401 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、verifySpecSync 通过。
+- 边界：未上真机。结论来自 Robolectric 单测与静态门禁；「换机恢复 → 校验失败 → 再用原设备备份恢复成功」的端到端仍待手机返修后验证（与 §7-B 的既有真机欠账同批）。
+
+
 ## [v1.2.20] — 2026-11-22 · 工程健康合集：独立审查八项修复 + 四阶段依赖升级 + Lint 清零 + CI 提速
 
 > 本版不含新功能，全部是工程质量与安全加固。**未真机验证**：手机自 2026-11-21 起送修，本版只有 JVM 单测、lint、detekt 与静态门禁（168 类 / 1373 条 / 0 失败 / 0 错误 / 1 跳过）。真机回归（targetSdk 36 / Compose 1.11 / Kotlin 2.2 的行为变化、锁屏强提醒观感、WebDAV 跳转服务器端到端）留到手机返修后。版本号 131 → 132，库结构不变（`ASHKB_DB_VERSION` 仍 21）。
