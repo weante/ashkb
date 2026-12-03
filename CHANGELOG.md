@@ -1,3 +1,12 @@
+## [未发布] — 2026-12-03 · 底部 dock 与页面切换的「连续性」动效（U-01 / U-02）
+
+不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。来源：`docs/ASHKB UI 连续性动效 · Android落地任务卡.md`（Kubai《999 个小技巧》015 期「连续性」+ 011 期节奏表）。只改 `ui/AppShell.kt` 一个文件。
+
+- **U-01 dock 选中胶囊不再瞬切**：选中底色与图标色由「`if (selected)` 直接换值」改为 `animateColorAsState(tween(Motion.FastMs, EaseOut))`，150ms 落位——015 期的判据是「用户点到的元素不消失重来，而是过渡成下一个状态」，标签栏是最便宜的一处。**未选中目标取 `primaryContainer.copy(alpha = 0f)` 而不是 `Color.Transparent`**：Compose 的 Color 插值走 Oklab，插到透明黑会在中段先脏成灰再淡出，dock 底下是玻璃会看得见；保持同一 RGB 只动 alpha 才是干净淡出。
+- **U-02 进/出不再共用一条曲线**：`enterTransition` 由 `fadeIn(tween(250))` 改 `fadeIn(tween(250, EaseOut))`，`exitTransition` 由 `fadeOut(tween(250))` 改 `fadeOut(tween(150, EaseIn))`——出比进短 100ms，按 011 期节奏表 ease-out 入场 / ease-in 退场。三处无障碍语义（`selectable(role = Role.Tab)`、`contentColor`、`containerColor`）与守卫测试字符串一字未动。
+- **不做的事**：不上 spring/overshoot（胶囊是大面板底色，回弹会读成抖）；不动 `Dimens.kt` 的 `Motion` 定义；不做整块滑动指示器（那要重写 dock 结构，另批）；`SharedTransitionLayout` 一类的共享元素**本批不做**——知识库详情是独立 window 的 `Dialog`、报表展开是 `ModalBottomSheet`，`sharedBounds` 跨不过 window 边界，要先改「详情路由化」才有意义。
+- 门禁：`testDebugUnitTest detekt lintDebug verifySpecSync` → BUILD SUCCESSFUL，**175 类 / 1414 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0，verifySpecSync 通过。**未上真机**：颜色过渡观感、系统「移除动画」下的瞬切、滚动掉帧仍需真机目视（本机无设备在线）。
+
 ## [未发布] — 2026-12-03 · 走查三处小瑕疵（报表换行 / 化验单位占位 / 备份注释）
 
 - **报表概览的完成度拆分不再把数字撕成孤行**：`DoseCompletionBlock.DoseRateSummaryRow` 原先把「完成 20 · 部分 1 · 跳过 7 · 未记录 0（共 5 剂计划）」塞进 `WeightedTrailingRow` 的正文列（整行宽 − 90dp 环 − 徽标），窄屏只剩一百多 dp，真机折成「跳过」/「7」两行。现在环形/百分比与「达标」徽标独占一行，拆分文案改走整行宽度，并在「未记录」前显式换行（`dose_completion_plan_breakdown` 中英两侧同改）。
