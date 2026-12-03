@@ -3,9 +3,12 @@ package com.ashkb.app.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -153,27 +156,27 @@ private fun DoseRateSummaryRow(
     tone: StatusTone,
     useRingIndicator: Boolean,
 ) {
-    WeightedTrailingRow(
-        leading = {
-            if (useRingIndicator) {
-                DoseRatioRing(rate = rate, tone = tone)
-            } else {
-                Text("$rate%", style = DataLarge, color = tone.accent())
-            }
-        },
-        content = {
-            Text(
-                stringResource(
-                    R.string.dose_completion_plan_breakdown,
-                    dose.done, dose.partial, dose.skipped, dose.missed, dose.planned,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        trailing = {
-            // 有计划快照才有判定：completionLabel 对 null 恒为 null（无快照上面已拦掉）
-            ClinicalThresholds.completionLabel(rate)?.let { StatusChip(stringResource(it), tone) }
-        },
+    // 2026-12-03（§7-B 真机走查）：百分比/环形与「达标」徽标单独一行，四段拆分**移到整行宽度**。
+    // 旧写法把拆分文案塞进 WeightedTrailingRow 的正文列（整行宽 − 90dp 环 − 徽标 − 间距），
+    // 窄屏上只剩一百多 dp，于是「完成 20 · 部分 1 · 跳过 7」折成「跳过」/「7」两行，
+    // 数字被从词组里撕出来（真机截图 v132-05-report-top.png）。
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (useRingIndicator) {
+            DoseRatioRing(rate = rate, tone = tone)
+        } else {
+            Text("$rate%", style = DataLarge, color = tone.accent())
+        }
+        Spacer(Modifier.width(Spacing.sm))
+        ClinicalThresholds.completionLabel(rate)?.let { StatusChip(stringResource(it), tone) }
+    }
+    Text(
+        stringResource(
+            R.string.dose_completion_plan_breakdown,
+            dose.done, dose.partial, dose.skipped, dose.missed, dose.planned,
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
     )
     if (!useRingIndicator) {
         // 数字与进度条必须同色（同 tone）——曾出现过「数字红、进度条绿」的矛盾观感

@@ -857,7 +857,7 @@
     <string name="dose_completion_plan_title">Medication completion (planned-dose basis · past %1$s days)</string>
     <string name="dose_completion_no_plan">— (no plan snapshot)</string>
     <string name="dose_completion_no_plan_note">Plan snapshots only exist from v1.0.77 (batch 3b); there are no comparable planned doses before that, so no percentage and no on-target verdict is given</string>
-    <string name="dose_completion_plan_breakdown">Done %1$d · Partial %2$d · Skipped %3$d · Not recorded %4$d (%5$d planned doses total)</string>
+    <string name="dose_completion_plan_breakdown">Done %1$d · Partial %2$d · Skipped %3$d\nNot recorded %4$d (%5$d planned doses total)</string>
     <string name="dose_completion_scope_note">Planned basis denominator = planned doses that came due (missed ones count as not recorded); record basis denominator = number of records</string>
     <string name="report_exercise_minutes">%1$s min</string>
     <string name="report_eye_days">%1$s days</string>

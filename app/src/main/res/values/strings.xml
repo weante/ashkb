@@ -861,7 +861,7 @@
     <string name="dose_completion_plan_title">用药完成度（计划剂量口径 · 近 %1$s 天）</string>
     <string name="dose_completion_no_plan">—（暂无计划快照）</string>
     <string name="dose_completion_no_plan_note">计划快照自 v1.0.77（批次 3b）起才有；此前没有可比的计划剂量，故不给百分比、也不给达标判定</string>
-    <string name="dose_completion_plan_breakdown">完成 %1$d · 部分 %2$d · 跳过 %3$d · 未记录 %4$d（共 %5$d 剂计划）</string>
+    <string name="dose_completion_plan_breakdown">完成 %1$d · 部分 %2$d · 跳过 %3$d\n未记录 %4$d（共 %5$d 剂计划）</string>
     <string name="dose_completion_scope_note">计划口径分母 = 已到点的计划剂量（漏记算未记录）；记录口径分母 = 已记录条数</string>
 
     <string name="report_exercise_minutes">%1$s 分</string>

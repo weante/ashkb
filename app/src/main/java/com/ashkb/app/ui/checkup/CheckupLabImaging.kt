@@ -79,6 +79,16 @@ import com.ashkb.app.ui.theme.StatusTone
 
 // ===== 化验值展示：异常不再只用红色——偏高/偏低分方向三重编码 =====
 
+/**
+ * 单位占位符清洗（2026-12-03 §7-B 走查）。
+ *
+ * 导入化验时，没有单位的项目被写成 `-` 这类占位符，于是列表渲染出「0.7 - 偏低」——
+ * 把「无单位」显示成了一个像模像样的单位。空串同理。判据只清「纯占位」，
+ * 真正的单位（mg/L、×10⁹/L、%…）一个字符都不动。
+ */
+internal fun displayUnit(unit: String?): String? =
+    unit?.trim()?.takeIf { it.isNotEmpty() && it != "-" && it != "—" }
+
 @Composable
 private fun LabValue(
     valueText: String,
@@ -87,7 +97,7 @@ private fun LabValue(
     near: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val text = listOfNotNull(valueText, unit).joinToString(" ")
+    val text = listOfNotNull(valueText, displayUnit(unit)).joinToString(" ")
     when {
         abnormal == "high" -> StatusChip(
             text = stringResource(R.string.lab_value_high, text),
@@ -173,7 +183,7 @@ private fun labMarkConflictNote(lab: LabResult): String? {
 /** X1：该指标的参考范围文案（refLow/refHigh 缺一侧时按 ≥/≤ 表述；都缺则如实说明）。 */
 @Composable
 private fun refRangeText(lab: LabResult): String {
-    val unit = lab.unit?.let { " $it" } ?: ""
+    val unit = displayUnit(lab.unit)?.let { " $it" } ?: ""
     return when {
         lab.refLow != null && lab.refHigh != null ->
             stringResource(R.string.lab_ref_range_both, fmtDouble(lab.refLow!!), fmtDouble(lab.refHigh!!)) + unit

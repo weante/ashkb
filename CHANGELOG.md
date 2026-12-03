@@ -1,3 +1,9 @@
+## [未发布] — 2026-12-03 · 走查三处小瑕疵（报表换行 / 化验单位占位 / 备份注释）
+
+- **报表概览的完成度拆分不再把数字撕成孤行**：`DoseCompletionBlock.DoseRateSummaryRow` 原先把「完成 20 · 部分 1 · 跳过 7 · 未记录 0（共 5 剂计划）」塞进 `WeightedTrailingRow` 的正文列（整行宽 − 90dp 环 − 徽标），窄屏只剩一百多 dp，真机折成「跳过」/「7」两行。现在环形/百分比与「达标」徽标独占一行，拆分文案改走整行宽度，并在「未记录」前显式换行（`dose_completion_plan_breakdown` 中英两侧同改）。
+- **无单位化验项不再显示成「0.7 - 偏低」**：导入侧用 `-` 占位「没有单位」，`LabValue` 却把它当单位拼上。新增 `CheckupLabImaging.displayUnit()` 只清空串与 `-`/`—` 纯占位（`mg-` 这种怪单位原样保留），数值行与参考区间行共用；新增 `LabUnitDisplayTest` 2 条。
+- **备份注释纠偏**：`BackupRepository.exportProfileJson()` 的 KDoc 仍写「20 个字段只导 15 个 / `ui_mode`、`minimal_since` 不导出」，实际 v1.2.11（A04）起两者已导出 → 更正为「导出 17 个，不导 `id`/`created_at`/`updated_at`」。
+- 门禁：`testDebugUnitTest detekt assembleRelease` → BUILD SUCCESSFUL，**174 类 / 1409 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0。真机目视待设备上线（与上一批知识库重设计一起看）。
 ## [未发布] — 2026-12-03 · 今日时间表按当日排程过滤（§7-B 真机发现）
 
 - **真 bug：营养页「今日服药 / 补剂时间表」把非给药日的药也列进「今日」**。真机首页写「按当前用药方案，今天不是用药日」，同机营养页却列 `20:00 依那西普`（BIW，周三无槽位）+ `07:00 维生素 D3`。根因：`ui/wellness/WellnessScreen.kt` 的 `mergedTimeline()` 只按 `ScheduleCalc.parseTimes(raw)` 展平 `takeTimes`，不看今天是不是给药日。现在改为对药与补剂统一走 `ScheduleCalc.slotsFor(spec, today)`——也就是首页「今日卡」判有无槽位的同一个函数，两张卡同一口径；PRN 返回空、注射取首选计划时刻、非法时刻继续丢弃不抛异常。
