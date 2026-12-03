@@ -6,7 +6,7 @@
     "summary": "Combining NSAIDs with alcohol markedly increases the risk of stomach bleeding; avoid use within 8–10 hours before and after drinking.",
     "severity_level": "high",
     "applicable_scene": "Adding an NSAID medication; food-avoidance list initialization (seed supply); prompt when a meal containing alcohol is selected in diet logging",
-    "source_name": "American College of Gastroenterology (ACG) patient education material ⚠️ (gi.org returned 403 this time, so it could not be verified directly; marked as unverified)",
+    "source_name": "American College of Gastroenterology (ACG) patient education material (gi.org returned 403 this time, so it could not be verified directly; marked as unverified)",
     "source_url": "https://wsjkw.sh.gov.cn/jtyx/20210429/5bcfe9992bb6481fa073eaf33cec6e24.html",
     "source_tier": "S1",
     "adapted_at": "2026-09-04",
@@ -67,7 +67,7 @@
     "summary": "Both methotrexate and alcohol are hepatotoxic, and combining them compounds the risk; patient education advises people taking MTX to stop drinking, and to discuss any intake with their doctor.",
     "severity_level": "high",
     "applicable_scene": "Food-avoidance list seed supply when methotrexate is added; prompt when alcohol is marked in diet logging",
-    "source_name": "EMA methotrexate oral solution product information ⚠️ (the EMA site connection was reset this time, the referrals path returned 404 in testing, and no accessible link could be verified; marked as unverified)",
+    "source_name": "EMA methotrexate oral solution product information (the EMA site connection was reset this time, the referrals path returned 404 in testing, and no accessible link could be verified; marked as unverified)",
     "source_url": "https://www.clinexprheumatol.org/article.asp?a=4149",
     "source_tier": "S2",
     "adapted_at": "2026-09-09",
@@ -86,7 +86,7 @@
       "action": [
         "The food-avoidance list includes \"alcohol (strict)\" by default (displayed merged with fdg-001)",
         "If complete abstinence is not possible, discuss an acceptable amount with your doctor (UK rheumatologists' recommendations vary — individualize)",
-        "Liver function monitoring (linked to checkup_items lab)"
+        "Liver function monitoring (linked to the lab items on the follow-up checklist)"
       ],
       "app_link": "food_avoid_items(seed: alcohol×strict); cross-linked within the itx-001 once-weekly item group"
     }
@@ -98,7 +98,7 @@
     "summary": "The Chinese leflunomide label states clearly \"stop drinking alcohol during treatment\"; check ALT every 2 weeks for the first 6 months, then every 8 weeks.",
     "severity_level": "high",
     "applicable_scene": "Prompt when leflunomide is added; reminder when liver enzyme retesting is due",
-    "source_name": "Chinese-language leflunomide tablet label (indexed by **Yaozhi Data (药智数据), a commercial drug database**; the link for this entry is that index page — a commercial platform); parallel citations: EMA Leflunomide Mylan product information ⚠️ (that EMA EPAR path returned 404 in testing) and Health Canada Product Monograph ⚠️ (not checked); the latter two are both marked as unverified",
+    "source_name": "Chinese-language leflunomide tablet label (indexed by “Yaozhi Data (药智数据)”, a commercial drug database; the link for this entry is that index page — a commercial platform); parallel citations: EMA Leflunomide Mylan product information (that EMA EPAR path returned 404 in testing) and Health Canada Product Monograph (not checked); the latter two are both marked as unverified",
     "source_url": "https://db.yaozh.com/instruct/7716935030000034.html",
     "source_tier": "S4",
     "adapted_at": "2026-09-09",
@@ -115,7 +115,7 @@
         "Health Canada: contraindicated in patients with hepatic impairment; not recommended for patients who are HBV/HCV positive or have pre-existing liver disease."
       ],
       "action": [
-        "Adding leflunomide → checkup_items automatically suggests ALT monitoring items (q2w × 6 months → q8w)",
+        "Adding leflunomide → the follow-up checklist automatically suggests ALT monitoring (every 2 weeks × 6 months → every 8 weeks)",
         "The food-avoidance list includes alcohol (strict) by default",
         "When a history of liver disease / positive hepatitis B or C is entered, this entry raises a red_flag for the doctor"
       ],
@@ -173,7 +173,7 @@
       "timing": "Long-term treatment (>3 months)",
       "evidence": [
         "MedlinePlus prednisone patient medication information (https://medlineplus.gov/druginfo/meds/a601102.html, an NLM government agency page; same source as fdg-002): Your doctor may also prescribe or recommend a calcium or potassium supplement. (linked to fdg-002)",
-        "⚠️ unverified: an existing excerpt in this entry states \"nutrition review summary: for people on long-term glucocorticoids, optimizing calcium intake to 1000–1200 mg/day and vitamin D to 600–800 IU/day is recommended\"; the specific article and source of that review could not be verified this time, so it is not treated as a traceable citation. 1000–1200 mg/day, vitamin D 600–800 IU/day, and maintain adequate protein intake."
+        "Unverified: an existing excerpt in this entry states \"nutrition review summary: for people on long-term glucocorticoids, optimizing calcium intake to 1000–1200 mg/day and vitamin D to 600–800 IU/day is recommended\"; the specific article and source of that review could not be verified this time, so it is not treated as a traceable citation. 1000–1200 mg/day, vitamin D 600–800 IU/day, and maintain adequate protein intake."
       ],
       "action": [
         "Recipe tags: prioritize high_calcium / high_protein recommendations (for long-term steroid users)",

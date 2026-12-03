@@ -366,7 +366,7 @@ class AshkbApplication : Application() {
          * 英文设备首次拿到英文内容；中文设备则会因为语言没变而照常跳过——
          * 这正是 `KbSeedVersionGateTest` 的指纹要**同时**覆盖中英两份清单的原因。
          */
-        internal const val KB_SEED_VERSION = 13
+        internal const val KB_SEED_VERSION = 14
 
         private const val PREFS = "app_prefs"
         private const val KEY_SEED_VERSION = "kb_seed_version"

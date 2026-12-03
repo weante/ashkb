@@ -122,10 +122,13 @@ class MedicalRulingSeedTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `J-3 exc-001 与 exc-003 都补了诚实口径说明`() {
+    fun `J-3 exc-001 与 exc-003 都补了不编依据的说明`() {
+        // 文案去内部术语后不再出现「诚实口径」这个词（§7-B 走查：种子文案卫生），
+        // 但裁决要守的事实不变：必须承认资料没解释差异，且没有动分期表。
         for (id in listOf("exc-001", "exc-003")) {
             val text = payload("kb_seed_exc.json", id).flattenText()
-            assertTrue("$id 应有「诚实口径」说明", text.contains("诚实口径"))
+            assertTrue("$id 应承认资料没有解释这个差异", text.contains("资料来源没有解释这个差异"))
+            assertTrue("$id 应说明没有改分期表", text.contains("没有改分期表"))
         }
     }
 

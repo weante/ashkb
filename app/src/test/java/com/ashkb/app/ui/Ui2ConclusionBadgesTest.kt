@@ -177,7 +177,7 @@ class Ui2ConclusionBadgesTest {
 
     @Test
     fun `类别徽章走设计稿 tier 形态与统一色调解析`() {
-        val badge = slice(knowledgeSource, "private fun CategoryBadge(", "private fun KbListCard(")
+        val badge = slice(knowledgeSource, "fun CategoryBadge(", "fun KbListCard(")
         assertTrue("CategoryBadge 必须能定位到", badge.isNotEmpty())
         assertTrue(
             "圆角取 shapes.extraSmall（6dp，设计稿 `.tier` 的 border-radius:6px）",

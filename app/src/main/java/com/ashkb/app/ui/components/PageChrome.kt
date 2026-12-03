@@ -184,6 +184,7 @@ fun FilterChips(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    dense: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.extraSmall
@@ -216,14 +217,20 @@ fun FilterChips(
                         },
                     )
                     .clickable { onSelect(i) }
-                    .heightIn(min = Size.touchMin)
-                    .padding(horizontal = Spacing.lg),
+                    // v1.3.2：`dense` 把胶囊压到 36dp——48dp 是「可点按钮」的高度，
+                    // 筛选项只是「换一个视角看同一份列表」，不该和主按钮一样高。
+                    .heightIn(min = if (dense) 36.dp else Size.touchMin)
+                    .padding(horizontal = if (dense) Spacing.md else Spacing.lg),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = if (dense) {
+                        MaterialTheme.typography.labelMedium
+                    } else {
+                        MaterialTheme.typography.labelLarge
+                    },
+                    fontWeight = if (dense) FontWeight.Medium else FontWeight.SemiBold,
                     color = if (on) cs.onPrimary else cs.onSurface,
                 )
             }

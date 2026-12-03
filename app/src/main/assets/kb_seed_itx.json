@@ -25,7 +25,7 @@
       "action": [
         "服药日固定每周同一天（建议选好记的一天并设置周提醒）",
         "每次领药 / 换规格时核对说明书用法用量",
-        "本 APP 设置甲氨蝶呤时频次只能选 weekly，选其他值弹出本条目强提示"
+        "本应用把甲氨蝶呤的用药频次限定为「每周一次」，选了别的频次会弹出本条强提示"
       ],
       "app_link": "medications.frequency='weekly' 强制引导；medication_logs 周打卡"
     }
@@ -56,10 +56,10 @@
         "FDA Boxed Warning：HUMIRA should be discontinued if a patient develops a serious infection or sepsis during treatment."
       ],
       "action": [
-        "开始 / 续用 TNF 抑制剂前完成结核筛查（T-SPOT 或 PPD）——对应 checkup_items 的 tb_screen 周期项",
+        "开始 / 续用 TNF 抑制剂前完成结核筛查（T-SPOT 或 PPD）——对应复诊清单里的结核筛查周期项",
         "发热（≥38.5℃ 或持续发热）时暂停注射前先联系医生——联动应急流程 infection_fever",
         "出现持续咳嗽、盗汗、体重下降等结核可疑症状及时就医",
-        "本 APP 在注射卡发热日自动弹「先联系医生」提示"
+        "本应用会在注射日记录发热时自动弹出「先联系医生」提示"
       ],
       "app_link": "checkup_items(tb_screen)；应急卡 infection_fever 联动；vitals.temperature 阈值触发"
     }
@@ -71,7 +71,7 @@
     "summary": "华法林说明书将 NSAIDs 列入「增加出血风险的药物」；合用期间需密切监测 INR。",
     "severity_level": "high",
     "applicable_scene": "新增华法林或任何 NSAIDs 时核对；两药共存期间出现瘀斑、黑便、异常出血时",
-    "source_name": "FDA 华法林钠（warfarin sodium）片标签 · Table 3: Drugs that Can Increase the Risk of Bleeding（DailyMed 通用名标签；实测该页 0 处 COUMADIN，故不称商品名标签）",
+    "source_name": "FDA 华法林钠（warfarin sodium）片标签 · Table 3: Drugs that Can Increase the Risk of Bleeding（DailyMed 通用名标签；该页未出现 COUMADIN 字样，故不称商品名标签）",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2384f45e-ad8e-4367-b99d-a2c670f99d02",
     "source_tier": "S1",
     "adapted_at": "2026-09-05",
@@ -88,7 +88,7 @@
         "华法林钠标签 Highlights（原文用通用名表述）：WARFARIN SODIUM can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients."
       ],
       "action": [
-        "两药共存期间按医嘱监测 INR（对应 checkup_items 的 lab 周期项）",
+        "两药共存期间按医嘱监测 INR（对应复诊清单里的化验周期项）",
         "观察出血征象：瘀斑、牙龈出血、黑便、血尿——任一出现立即联系医生",
         "新增任何 NSAIDs（包括非处方布洛芬）前触发本核对提示"
       ],
@@ -122,7 +122,7 @@
       "action": [
         "两药是否需要同时使用、激素疗程多长——复诊时明确问医生，不自行延长",
         "共存期间警惕胃部警示症状：上腹痛、黑便、呕血——立即就医",
-        "本 APP 在两药共存时于药卡显示「护胃关注」提示，不替代医嘱"
+        "本应用会在两药同时出现在药单时，于药卡上显示「护胃关注」提示，不替代医嘱"
       ],
       "app_link": "medications 风险标签 gi_bleed 联动；与 fdg-001（酒精）共同构成护胃提示组"
     }
@@ -134,7 +134,7 @@
     "summary": "磺胺类成分：过敏者禁用；治疗初期每 2 周需查血常规；足量饮水防结晶尿。",
     "severity_level": "medium",
     "applicable_scene": "新增柳氮磺吡啶；血常规复查到期提醒；出现皮疹 / 咽痛 / 发热时（粒细胞缺乏警示症状）",
-    "source_name": "FDA AZULFIDINE EN-TABS（柳氮磺吡啶迟释片）当前标签（DailyMed，实测 Revised: 4/2025）——⚠️ 原引 DailyMed 归档路径（archiveid=119335），已换为当前版；国内柳氮磺吡啶肠溶片说明书（东莞市人民医院页）",
+    "source_name": "FDA AZULFIDINE EN-TABS（柳氮磺吡啶迟释片）当前标签（DailyMed，当前版 Revised: 4/2025）——原引 DailyMed 归档路径，本条目已换为当前版；国内柳氮磺吡啶肠溶片说明书（东莞市人民医院页）",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b9ef541a-93c8-4428-ba45-398aa0b327d1",
     "source_tier": "S1",
     "adapted_at": "2026-09-05",
@@ -155,7 +155,7 @@
       "action": [
         "餐后整片吞服（勿掰碎）；分次均匀服用",
         "每日足量饮水；出现排尿不适及时告知医生",
-        "治疗前与头三个月每 2 周查血常规——对应 checkup_items 建 lab 周期项（本 APP 自动排提醒）",
+        "治疗前与头三个月每 2 周查血常规——对应在复诊清单里建一条化验周期项（本应用自动排提醒）",
         "已知磺胺 / 水杨酸过敏者禁用——录入时药物过敏史交叉提示",
         "出现不明皮疹、咽痛、发热（血液异常警示组合）立即就医查血"
       ],
@@ -183,7 +183,7 @@
       "mechanism": "甲氨蝶呤拮抗叶酸代谢，补充叶酸可缓解其对增殖组织（黏膜 / 骨髓）的影响",
       "evidence": [
         "3E Initiative Recommendation 3（Ann Rheum Dis 2009;68:758-764，PMID 19033291，https://pmc.ncbi.nlm.nih.gov/articles/PMC2689523/）：Prescription of at least 5 mg folic acid per week with methotrexate therapy is strongly recommended.（证据等级 1a / A）",
-        "BSR（英国风湿学会）建议：patients on methotrexate are coprescribed a minimum dose of 5 mg folic acid once a week. ⚠️ 本次未能核到 BSR 该建议的原始出处（PubMed 检索两次均无匹配），标为未取证；同一叶酸剂量建议已由上方 3E Initiative（PMID 19033291）支撑。"
+        "BSR（英国风湿学会）建议：patients on methotrexate are coprescribed a minimum dose of 5 mg folic acid once a week. 本次未能核到 BSR 该建议的原始出处（PubMed 检索两次均无匹配），标为未取证；同一叶酸剂量建议已由上方 3E Initiative（PMID 19033291）支撑。"
       ],
       "action": [
         "录入甲氨蝶呤时，APP 建议在营养素中登记「叶酸」（剂量与服用日遵医嘱，常见为避开甲氨蝶呤服药日）",
@@ -216,9 +216,9 @@
         "说明书 4.4：Oral sulfasalazine inhibits the absorption and metabolism of folic acid and may cause folic acid deficiency, potentially resulting in serious blood disorders (e.g., macrocytosis and pancytopenia), this can be normalised by administration of folic acid or folinic acid (leucovorin)."
       ],
       "action": [
-        "与 itx-005 的血常规监测同轨：长期治疗定期查血象",
+        "与柳氮磺吡啶条目的血常规监测同一节奏：长期治疗期间定期查血象",
         "复诊时询问是否需要补叶酸（说明书示可经叶酸 / 亚叶酸纠正）",
-        "录入柳氮磺吡啶时联动提示本条与 itx-005"
+        "录入柳氮磺吡啶时，本条与柳氮磺吡啶条目会一同提示"
       ],
       "app_link": "与 itx-005 组成柳氮用药要点组；checkup_items(血常规)"
     }
@@ -260,7 +260,7 @@
     "summary": "研究显示同时使用 3–4 种抗炎药的上消化道并发症相对风险可达 18 倍——勿自行叠加「止痛药」。",
     "severity_level": "high",
     "applicable_scene": "medications 中 NSAIDs / 激素 / 阿司匹林类合计 ≥2 种时；自感「止痛不够」想加药时",
-    "source_name": "García Rodríguez LA, Hernández-Díaz S. Arthritis Res 2001（PMC128885，DOI 10.1186/ar146；与 itx-004 同源）",
+    "source_name": "García Rodríguez LA, Hernández-Díaz S. Arthritis Res 2001（PMC128885，DOI 10.1186/ar146；与「阿司匹林 + NSAID 联用」条目同一来源）",
     "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC128885/",
     "source_tier": "S2",
     "adapted_at": "2026-09-07",
@@ -280,7 +280,7 @@
       "action": [
         "「一种不够」是复诊议题不是加药理由——疼痛控制不佳本身就是复诊指征（联动 R08）",
         "含 OTC 止痛药（药店自购布洛芬等）也要计入药单",
-        "护胃提示组（fdg-001 / itx-004 / itx-008 / 本条）任一触发时整组显示"
+        "护胃提示组（本条与食物-药物、阿司匹林联用等条目）任一触发时整组显示"
       ],
       "app_link": "medications 抗炎药计数（≥2 药同 active 触发整组提示）；「我的-药品」页组级警示条"
     }
@@ -310,7 +310,7 @@
         "2015 综述：One thing that is definite is that live vaccines are contraindicated during treatment with these agents."
       ],
       "action": [
-        "新增活疫苗记录（vaccine_records.type=live）→ 若药单含生物制剂：弹本条 + 医生确认必选（R25 doctor_confirm 状态）",
+        "新增活疫苗记录 → 若药单含生物制剂：会弹出本条，并要求先由医生确认",
         "非活疫苗（灭活 / 重组）不受本条限制（ACR：可正常接种）",
         "接种计划时间窗计算提示：末次注射 → 隔 1 个给药间隔 → 接种 → 4 周后恢复注射"
       ],
@@ -324,7 +324,7 @@
     "summary": "低剂量 MTX（抗风湿用途）与 NSAIDs 合用常见且非绝对禁忌，但 FDA 说明书明确要求谨慎并监测；高剂量合用已有严重毒性报告。",
     "severity_level": "medium",
     "applicable_scene": "药单同时含 MTX 与 NSAIDs 时的核对提示；血常规 / 肝肾功能复查到期",
-    "source_name": "FDA METHOTREXATE injection（甲氨蝶呤注射液）当前标签（DailyMed，标题实测「METHOTREXATE injection」，Revised: 12/2025）——⚠️ 原引 DailyMed 归档路径（archiveid=10507），已换为当前版；并列 METHOTREXATE tablet 标签亦含同类 NSAID 警示；NHS SATH 甲氨蝶呤安全管理资料",
+    "source_name": "FDA METHOTREXATE injection（甲氨蝶呤注射液）当前标签（DailyMed，标题为「METHOTREXATE injection」，Revised: 12/2025）——原引 DailyMed 归档路径，本条目已换为当前版；并列 METHOTREXATE tablet 标签亦含同类 NSAID 警示；NHS SATH 甲氨蝶呤安全管理资料",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=dd035a9f-cd40-4314-b9d8-2294b8a924e2",
     "source_tier": "S1",
     "adapted_at": "2026-09-10",
@@ -343,7 +343,7 @@
       ],
       "action": [
         "药单同含两药 → 提示「合用常见，遵医嘱监测血常规与肝肾功能」——不渲染恐慌也不隐藏警告",
-        "checkup_items 联动：MTX 用户的血常规 / 肝肾周期照常排（itx-005 柳氮同型）",
+        "与复诊清单联动：MTX 用户的血常规 / 肝肾周期照常排（与柳氮磺吡啶条目同一规则）",
         "本条不作为「避免合用」建议——AS 临床 MTX+NSAIDs 并存常见，APP 不替医生决策"
       ],
       "app_link": "medications 双药检测（MTX active + NSAID active → medium 提示卡）；checkup_items(lab) 联动"
@@ -353,7 +353,7 @@
     "id": "itx-012",
     "category": "interaction",
     "title": "ACR 2022：泼尼松 ≥20 mg/天应推迟除流感外的非活疫苗；活疫苗对免疫抑制治疗者一律有条件推迟",
-    "summary": "两件独立的事，别混：①「泼尼松 ≥20 mg/天」的剂量阈值只管**除流感外的非活疫苗**（减量至 <20 mg/天再种；流感疫苗照常给）；②**活疫苗**是**类别级**建议——对所有用免疫抑制药的 RMD 患者都建议推迟，**不分激素剂量**。",
+    "summary": "两件独立的事，别混：①「泼尼松 ≥20 mg/天」的剂量阈值只管除流感外的非活疫苗（减量至 <20 mg/天再种；流感疫苗照常给）；②活疫苗是类别级建议——对所有用免疫抑制药的 RMD 患者都建议推迟，不分激素剂量。",
     "severity_level": "medium",
     "applicable_scene": "激素冲击 / 高剂量期间录入疫苗计划；疫苗记录与药单激素剂量校验",
     "source_name": "2022 ACR 疫苗指南（PMC10291822）Table 4（非活疫苗剂量分层）+ Table 5 与正文（活疫苗类别级建议）",
@@ -376,10 +376,10 @@
         "ACR 2022 正文：For patients with RMD, holding immunosuppressive medication for an appropriate period before and 4 weeks after live attenuated virus vaccination is conditionally recommended.（Table 5：Glucocorticoids 接种前 4 周 / 接种后 4 周）"
       ],
       "action": [
-        "药单上有激素时录入非活疫苗（除流感外）→ 本条提示；是否已达「泼尼松等效 ≥20 mg/天」请与医生确认（本 APP 不解析剂量，见下方口径说明）",
+        "药单上有激素时录入非活疫苗（除流感外）→ 本条提示；是否已达「泼尼松等效 ≥20 mg/天」请与医生确认（本应用不解析剂量，见下方说明）",
         "药单上有激素时录入活疫苗 → 本条提示 + 医生确认；这是类别级建议，与激素剂量无关",
-        "诚实口径：ACR 的「≥20 mg/天」是**纯剂量条件**，指南全文检索 \"14 days\" 为 0 命中——**没有「需连续用满 2 周」这回事**，本条已删除旧版标题里的「超过 2 周 / ≥14 天」",
-        "诚实口径：本 APP 不解析 mg/天，也无法换算等效剂量（旧版文案写「剂量与时长自动从药单取」与实现不符，已删）；ACR 的 * 脚注是 Or the equivalent dose of any other glucocorticoid formulation"
+        "说明：ACR 的「≥20 mg/天」只是剂量条件，指南全文检索 \"14 days\" 为 0 命中——没有「需连续用满 2 周」这回事，本条目此前标题里的「超过 2 周 / ≥14 天」",
+        "说明：本应用不解析 mg/天，也无法换算等效剂量（旧版文案写「剂量与时长自动从药单取」与实现不符，已删）；ACR 的 * 脚注是 Or the equivalent dose of any other glucocorticoid formulation"
       ],
       "app_link": "vaccine_records × medications 激素联合校验（药单上有激素即提示，剂量由医生判断）；与 itx-010 组成疫苗组双条（生物制剂 / 激素两触发条件）"
     }
@@ -423,7 +423,7 @@
     "summary": "NSAID 相关溃疡高风险特征明确（高龄 / 既往溃疡 / 高剂量 / 合用抗凝或激素）；ACG 胃保护策略中 PPI 是选项之一——是否联用由医生判断。",
     "severity_level": "low",
     "applicable_scene": "NSAIDs 长期用户药单提示；护胃提示组联动（itx-009 多药 / itx-004 激素 / itx-008 SSRI 同组成员）",
-    "source_name": "ACG《Guidelines for prevention of NSAID-related ulcer complications》（Am J Gastroenterol 2009;104(3):728-38，PMID 19240698，DOI 10.1038/ajg.2009.115）——⚠️ 该指南为 2009 年版，其后未见 ACG 新版；AAFP PUD 综述；并列：PMC11657060 医师态度问卷调查研究（**非指南**，仅作现状参考）",
+    "source_name": "ACG《Guidelines for prevention of NSAID-related ulcer complications》（Am J Gastroenterol 2009;104(3):728-38，PMID 19240698，DOI 10.1038/ajg.2009.115）——该指南为 2009 年版，其后未见 ACG 新版；AAFP PUD 综述；并列：PMC11657060 医师态度问卷调查研究（非指南，仅作现状参考）",
     "source_url": "https://doi.org/10.1038/ajg.2009.115",
     "source_tier": "S1",
     "adapted_at": "2026-09-11",
@@ -438,7 +438,7 @@
       "mechanism": "抑酸 → NSAID 黏膜损伤修复环境改善",
       "evidence": [
         "ACG《Guidelines for prevention of NSAID-related ulcer complications》（Am J Gastroenterol 2009;104(3):728-38，PMID 19240698，https://doi.org/10.1038/ajg.2009.115）；另 PMC11657060 医师态度问卷调查研究引述：Older age, previous upper gastrointestinal events, concurrent use of warfarin or corticosteroids, and high-dose NSAID therapy have been identified as high-risk characteristics.",
-        "AAFP（American Academy of Family Physicians）PUD 综述 ⚠️ 未核到具体篇目的 URL，标为未取证：Recommended therapies for preventing PUD in these patients include misoprostol and proton pump inhibitors."
+        "AAFP（American Academy of Family Physicians）PUD 综述未核到具体篇目的 URL，标为未取证：Recommended therapies for preventing PUD in these patients include misoprostol and proton pump inhibitors."
       ],
       "action": [
         "命中高危特征（年龄 / 溃疡史 / 合用激素抗凝 / 高剂量）→ 复诊议题自动生成「是否需要胃保护方案」",
@@ -455,7 +455,7 @@
     "summary": "AS 骨质疏松共病常用双膦酸盐——服用规则严格（空腹白水 / 直立 30 min / 食物钙剂间隔 30 min）；误服规则直接降低药效并增加食管刺激。",
     "severity_level": "medium",
     "applicable_scene": "新增阿仑膦酸盐时服药规则种子；打卡计划生成（晨起独立时段）；钙剂补充时间冲突检测",
-    "source_name": "FDA FOSAMAX（阿仑膦酸钠）当前标签 · Medication Guide（用药指南）节（DailyMed，实测 Revised: 2/2026）——⚠️ 原引 2004 年版标签，已换为当前版；该页用词是 Medication Guide，不是 Patient Information",
+    "source_name": "FDA FOSAMAX（阿仑膦酸钠）当前标签 · Medication Guide（用药指南）节（DailyMed，当前版 Revised: 2/2026）——原引 2004 年版标签，本条目已换为当前版；该页用词是 Medication Guide，不是 Patient Information",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=14e931fd-2c5f-4d90-b7db-5980706f4a56",
     "source_tier": "S1",
     "adapted_at": "2026-09-11",

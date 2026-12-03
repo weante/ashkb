@@ -21,7 +21,7 @@
         "Agca 2021: lipid levels may be affected during active inflammation, so lipid assessment is better performed during a stable or remission phase."
       ],
       "action": [
-        "The follow-up preparation page automatically generates the topic: \"Have blood pressure / lipids / blood glucose been checked in the past 3 months\" (checkup_items cardiovascular group)",
+        "The follow-up preparation page automatically generates the topic: \"Have blood pressure / lipids / blood glucose been checked in the past 3 months\" (cardiovascular indicators on the follow-up checklist)",
         "Enhanced prompt for users who smoke (dual rationale: ASAS-EULAR smoking cessation + cardiovascular risk)",
         "Lipid testing is best scheduled during a stable disease phase (detail from Agca 2021)"
       ],
@@ -35,7 +35,7 @@
     "summary": "Self-management has its limits: if self-care during a flare brings no improvement within 7–10 days, contact the rheumatology team; worsening night pain that wakes you, prolonged morning stiffness and worsening activity limitation are indications for a follow-up visit; frequent recurrent flares suggest a follow-up visit to discuss adjusting medication.",
     "severity_level": "medium",
     "applicable_scene": "Prompt on days 7–10 after a flare_events record; worsening symptom-trend detection (linked to the BASDAI threshold); escalation prompt when minimal mode continues beyond the threshold",
-    "source_name": "Identification of inflammatory back pain (NCBI Bookshelf NBK539753, https://www.ncbi.nlm.nih.gov/books/NBK539753/ , verified HTTP 200; Beijing news report)",
+    "source_name": "Identification of inflammatory back pain (NCBI Bookshelf NBK539753, https://www.ncbi.nlm.nih.gov/books/NBK539753/ , opens normally; Beijing news report)",
     "source_url": "https://www.kingstonandrichmond.nhs.uk/patients-and-families/patient-leaflets/axial-spondyloarthritis-flare-self-management",
     "source_tier": "S3",
     "adapted_at": "2026-09-10",
@@ -64,7 +64,7 @@
     "summary": "ASAS-EULAR 2022 states: smoking has been shown to be a risk factor for spinal inflammation and disease progression in axSpA; smoking cessation is recommended on general health-risk grounds.",
     "severity_level": "medium",
     "applicable_scene": "Pinned in the knowledge base after smoking status is recorded in the profile; follow-up topic; displayed together with the edu-001 cardiovascular entry",
-    "source_name": "ASAS-EULAR 2022 updated recommendations for the management of axSpA (Ramiro S et al., Ann Rheum Dis 2023;82(1):19-34, PMID 36270658, DOI 10.1136/annrheumdis-2022-223296)—⚠️ the original link was the author accepted manuscript (AAM) archived by King's College London (AAM ✅ its cover also reads \"Article A78 ✅ not yet formally typeset\" ✅); it has been replaced with the official journal version",
+    "source_name": "ASAS-EULAR 2022 updated recommendations for the management of axSpA (Ramiro S et al., Ann Rheum Dis 2023;82(1):19-34, PMID 36270658, DOI 10.1136/annrheumdis-2022-223296)— the original link was the author accepted manuscript (AAM) archived by King's College London (its cover also read “Article A78 — not yet formally typeset”); it has been replaced with the official journal version",
     "source_url": "https://doi.org/10.1136/annrheumdis-2022-223296",
     "source_tier": "S1",
     "adapted_at": "2026-09-11",
@@ -78,7 +78,7 @@
         "ASAS-EULAR 2022: Though no formal investigation has been conducted on the benefits of smoking cessation on axSpA outcomes, it seemed reasonable to recommend it, on the basis of all well-known health risks associated with smoking."
       ],
       "action": [
-        "profile.smoking status recorded → pin this entry at the top of the knowledge-base education section + display it together with the cardiovascular entry",
+        "Smoking status recorded in the health profile → this entry is pinned at the top of the knowledge-base education section and shown together with the cardiovascular entry",
         "Honest framing: there is still no formal study of the specific benefit of smoking cessation on axSpA outcomes (the guideline itself says so)—do not overstate the disease-specific benefit of smoking cessation",
         "Smoking-cessation support visit topic (discuss cessation aids at the follow-up visit)"
       ],
@@ -105,7 +105,7 @@
         "ACR/SAA/SPARTAN 2019 (https://acrjournals.onlinelibrary.wiley.com/doi/full/10.1002/art.41042): In adults receiving treatment with a biologic, we conditionally recommend against discontinuation of the biologic.",
         "ACR/SAA/SPARTAN 2019 (same link): we conditionally recommend against tapering of the biologic dose as a standard approach.",
         "Front Med 2025 systematic review and meta-analysis, 8 RCTs / 1,384 participants (https://pmc.ncbi.nlm.nih.gov/articles/PMC12457669/): withdrawal significantly compromises the ability to sustain remission, whereas tapering appears to be a potentially safer alternative. Original conclusion: Treatment withdrawal reduces the likelihood of maintaining inactive or low disease activity. Tapering does not significantly compromise the maintenance of remission or low disease activity offering a safer alternative to complete treatment withdrawal.",
-        "ixekizumab withdrawal study: 53% of patients experienced a relapse within 24–104 weeks after withdrawal. ⚠️ This figure comes from an existing excerpt; the original source could not be verified this time and it is marked as unverified."
+        "ixekizumab withdrawal study: 53% of patients experienced a relapse within 24–104 weeks after withdrawal. This figure comes from an existing excerpt; the original source could not be verified this time and it is marked as unverified."
       ],
       "action": [
         "medication_changes(source=patient and involving a biologic) → strong prompt for this entry + guidance to contact a doctor",
@@ -162,7 +162,7 @@
       "key": "threshold_fever",
       "value": 38.5,
       "unit": "℃",
-      "condition": "vitals.temperature >= value triggers alert(symptom_abnormal, high) + infection_fever emergency card",
+      "condition": "Temperature ≥ the set value → triggers the “abnormal symptom” reminder and creates the “infection fever” emergency card",
       "note": "Users may tighten the threshold (e.g. 38.0) but not loosen it—tightening makes it more sensitive; loosening requires consulting a doctor (Decision G)",
       "app_link": "alert_records trigger logic; infection_fever card in the emergency centre"
     }
@@ -184,8 +184,8 @@
       "key": "threshold_basdai_flare",
       "value": 4.0,
       "unit": "points",
-      "condition": "the two most recent BASDAI records both ≥4.0 (no interval restriction) → alert(basdai_high, medium) + follow-up suggestion card",
-      "note": "Advisory, not diagnostic; BASDAI is a patient self-assessment tool. Rule-change log: v1.1.2 removed the old criterion \"≥2 times within 14 consecutive days\"—the default BASDAI reminder cycle is 28 days, so under the default configuration a 14-day window cannot accumulate a second record and the alert became an unreachable dead branch; v1.1.3 synchronised this entry's copy with the implementation",
+      "condition": "the two most recent BASDAI records both ≥4.0 (no interval restriction) → triggers the “BASDAI high” reminder and a follow-up suggestion",
+      "note": "Advisory, not diagnostic — BASDAI is a patient self-assessment tool. The rule was adjusted once in version 1.1.2: the old criterion required “2 times within 14 days”, but the default BASDAI reminder cycle is 28 days, so under the default configuration a second record can never accumulate and the alert would become a rule that never fires; version 1.1.3 aligned the copy with the implementation",
       "app_link": "basdai_records trend linkage (marked above threshold on the trend page in the Data tab)"
     }
   }

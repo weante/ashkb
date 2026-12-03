@@ -56,7 +56,7 @@
         "FDA Boxed Warning: HUMIRA should be discontinued if a patient develops a serious infection or sepsis during treatment."
       ],
       "action": [
-        "Complete tuberculosis screening (T-SPOT or PPD) before starting or continuing a TNF inhibitor — corresponds to the tb_screen periodic item in checkup_items",
+        "Complete tuberculosis screening (T-SPOT or PPD) before starting or continuing a TNF inhibitor — corresponds to the tuberculosis screening periodic item on the follow-up checklist",
         "With fever (≥38.5 °C or persistent fever), contact your doctor before pausing the injections — linked to the infection_fever emergency workflow",
         "Seek medical attention promptly for suspicious tuberculosis symptoms such as persistent cough, night sweats or weight loss",
         "This app automatically shows a \"contact your doctor first\" alert on fever days in the injection card"
@@ -71,7 +71,7 @@
     "summary": "The warfarin label lists NSAIDs among the drugs that increase bleeding risk; INR must be monitored closely during concomitant use.",
     "severity_level": "high",
     "applicable_scene": "Check when adding warfarin or any NSAID; when bruising, black stools or unusual bleeding occur while both drugs are on the medication list",
-    "source_name": "FDA warfarin sodium tablet label · Table 3: Drugs that Can Increase the Risk of Bleeding (DailyMed generic-name label; the page was verified to contain 0 instances of COUMADIN, hence it is not called a brand-name label)",
+    "source_name": "FDA warfarin sodium tablet label · Table 3: Drugs that Can Increase the Risk of Bleeding (DailyMed generic-name label; the page contains no COUMADIN, hence it is not called a brand-name label)",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2384f45e-ad8e-4367-b99d-a2c670f99d02",
     "source_tier": "S1",
     "adapted_at": "2026-09-05",
@@ -88,7 +88,7 @@
         "Warfarin sodium label Highlights (the original uses the generic name): WARFARIN SODIUM can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients."
       ],
       "action": [
-        "Monitor INR as prescribed while both drugs are on the medication list (corresponds to the lab periodic item in checkup_items)",
+        "Monitor INR as prescribed while both drugs are on the medication list (corresponds to the lab periodic item on the follow-up checklist)",
         "Watch for bleeding signs: bruising, bleeding gums, black stools, blood in urine — contact your doctor immediately if any of these appear",
         "Trigger this check before adding any NSAID (including over-the-counter ibuprofen)"
       ],
@@ -134,7 +134,7 @@
     "summary": "Sulfonamide component: contraindicated in people with an allergy; blood counts every 2 weeks early in treatment; adequate fluid intake prevents crystalluria.",
     "severity_level": "medium",
     "applicable_scene": "Adding sulfasalazine; blood count recheck due reminder; when rash / sore throat / fever appear (warning symptoms of agranulocytosis)",
-    "source_name": "FDA AZULFIDINE EN-TABS (sulfasalazine delayed-release tablets) current label (DailyMed, Revised verified: 4/2025) — ⚠️ previously cited the DailyMed archive path (archiveid=119335), now replaced with the current version; domestic sulfasalazine enteric-coated tablet instructions (Dongguan People's Hospital page)",
+    "source_name": "FDA AZULFIDINE EN-TABS (sulfasalazine delayed-release tablets) current label (DailyMed, current version revised 4/2025) — previously cited the DailyMed archive path, now replaced with the current version; domestic sulfasalazine enteric-coated tablet instructions (Dongguan People's Hospital page)",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=b9ef541a-93c8-4428-ba45-398aa0b327d1",
     "source_tier": "S1",
     "adapted_at": "2026-09-05",
@@ -155,7 +155,7 @@
       "action": [
         "Swallow the tablet whole after meals (do not crush it); take in evenly divided doses",
         "Drink enough water every day; tell your doctor promptly if urination becomes uncomfortable",
-        "Blood counts before treatment and every 2 weeks for the first three months — corresponds to setting a lab periodic item in checkup_items (this app schedules the reminder automatically)",
+        "Blood counts before treatment and every 2 weeks for the first three months — corresponds to setting a lab periodic item on the follow-up checklist (this app schedules the reminder automatically)",
         "Contraindicated in people with a known sulfonamide / salicylate allergy — cross-checked against allergy history on entry",
         "Seek medical care immediately for an unexplained rash, sore throat or fever (the warning combination for blood abnormalities) and have blood tests done"
       ],
@@ -183,7 +183,7 @@
       "mechanism": "Methotrexate antagonises folate metabolism; folic acid supplementation can ease its effects on proliferating tissues (mucosa / bone marrow)",
       "evidence": [
         "3E Initiative Recommendation 3 (Ann Rheum Dis 2009;68:758-764, PMID 19033291, https://pmc.ncbi.nlm.nih.gov/articles/PMC2689523/): Prescription of at least 5 mg folic acid per week with methotrexate therapy is strongly recommended. (evidence level 1a / A)",
-        "BSR (British Society for Rheumatology) recommendation: patients on methotrexate are coprescribed a minimum dose of 5 mg folic acid once a week. ⚠️ The original source of this BSR recommendation could not be verified this time (two PubMed searches returned no match), so it is marked unverified; the same folic acid dose recommendation is supported by the 3E Initiative above (PMID 19033291)."
+        "BSR (British Society for Rheumatology) recommendation: patients on methotrexate are coprescribed a minimum dose of 5 mg folic acid once a week. The original source of this BSR recommendation could not be verified this time (two PubMed searches returned no match), so it is marked unverified; the same folic acid dose recommendation is supported by the 3E Initiative above (PMID 19033291)."
       ],
       "action": [
         "When methotrexate is entered, the app suggests recording \"folic acid\" under nutrients (dose and days per medical advice; commonly on days other than the methotrexate day)",
@@ -216,9 +216,9 @@
         "Section 4.4: Oral sulfasalazine inhibits the absorption and metabolism of folic acid and may cause folic acid deficiency, potentially resulting in serious blood disorders (e.g., macrocytosis and pancytopenia), this can be normalised by administration of folic acid or folinic acid (leucovorin)."
       ],
       "action": [
-        "On the same track as itx-005 blood count monitoring: check blood counts regularly during long-term treatment",
+        "Same monitoring rhythm as the sulfasalazine entry: check blood counts regularly during long-term treatment",
         "Ask at follow-up whether folic acid supplementation is needed (the label states it can be corrected with folic acid / folinic acid)",
-        "When sulfasalazine is entered, link and show this entry together with itx-005"
+        "When sulfasalazine is entered, this entry and the sulfasalazine entry are shown together"
       ],
       "app_link": "forms the sulfasalazine key-points group with itx-005; checkup_items(blood count)"
     }
@@ -260,7 +260,7 @@
     "summary": "Studies show the relative risk of upper gastrointestinal complications can reach 18-fold when 3–4 anti-inflammatory drugs are taken at the same time — do not stack \"painkillers\" on your own.",
     "severity_level": "high",
     "applicable_scene": "When NSAIDs / corticosteroids / aspirin-type drugs total ≥2 in medications; when you feel the painkiller is not enough and want to add another",
-    "source_name": "García Rodríguez LA, Hernández-Díaz S. Arthritis Res 2001 (PMC128885, DOI 10.1186/ar146; same source as itx-004)",
+    "source_name": "García Rodríguez LA, Hernández-Díaz S. Arthritis Res 2001 (PMC128885, DOI 10.1186/ar146; same source as the aspirin + NSAID entry)",
     "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC128885/",
     "source_tier": "S2",
     "adapted_at": "2026-09-07",
@@ -280,7 +280,7 @@
       "action": [
         "\"One is not enough\" is a follow-up topic, not a reason to add a drug — poorly controlled pain is itself an indication to see your doctor (linked to R08)",
         "Include OTC painkillers (ibuprofen bought at the pharmacy and the like) in the medication list too",
-        "When any member of the gastric protection alert group (fdg-001 / itx-004 / itx-008 / this entry) is triggered, the whole group is shown"
+        "When any member of the gastric protection alert group (this entry plus the related food–drug and aspirin-combination entries) is triggered, the whole group is shown"
       ],
       "app_link": "medications anti-inflammatory drug count (≥2 drugs active simultaneously triggers the whole group); group-level warning bar on the \"My - Medications\" page"
     }
@@ -310,7 +310,7 @@
         "2015 review: One thing that is definite is that live vaccines are contraindicated during treatment with these agents."
       ],
       "action": [
-        "Add a live vaccine record (vaccine_records.type=live) → if the medication list contains a biologic: show this entry + mandatory physician confirmation (R25 doctor_confirm status)",
+        "Add a live vaccine record → if the medication list contains a biologic: this entry is shown and physician confirmation is required first",
         "Non-live vaccines (inactivated / recombinant) are not restricted by this entry (ACR: may be given as usual)",
         "Vaccination timing window prompt: last injection → wait 1 dosing interval → vaccinate → resume injections 4 weeks later"
       ],
@@ -324,7 +324,7 @@
     "summary": "Low-dose MTX (for rheumatic disease) with NSAIDs is common and not absolutely contraindicated, but the FDA label explicitly requires caution and monitoring; severe toxicity has been reported with high-dose combinations.",
     "severity_level": "medium",
     "applicable_scene": "Check prompt when the medication list contains both MTX and NSAIDs; blood count / liver and kidney function recheck due",
-    "source_name": "FDA METHOTREXATE injection current label (DailyMed, title verified as \"METHOTREXATE injection\", Revised: 12/2025) — ⚠️ previously cited the DailyMed archive path (archiveid=10507), now replaced with the current version; the METHOTREXATE tablet label also carries the same class of NSAID warning; NHS SATH methotrexate safety management materials",
+    "source_name": "FDA METHOTREXATE injection current label (DailyMed, title is \"METHOTREXATE injection\", Revised: 12/2025) — previously cited the DailyMed archive path, now replaced with the current version; the METHOTREXATE tablet label also carries the same class of NSAID warning; NHS SATH methotrexate safety management materials",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=dd035a9f-cd40-4314-b9d8-2294b8a924e2",
     "source_tier": "S1",
     "adapted_at": "2026-09-10",
@@ -343,7 +343,7 @@
       ],
       "action": [
         "Both drugs on the list → prompt \"the combination is common; monitor blood counts and liver and kidney function as prescribed\" — neither alarmist nor hiding the warning",
-        "checkup_items linkage: the blood count / liver and kidney cycles for MTX users are scheduled as usual (same pattern as itx-005 sulfasalazine)",
+        "Follow-up checklist linkage: the blood count / liver and kidney cycles for MTX users are scheduled as usual (same pattern as the sulfasalazine entry)",
         "This entry is not an \"avoid the combination\" recommendation — in AS clinical practice MTX + NSAIDs commonly coexist, and the app does not make decisions for your doctor"
       ],
       "app_link": "medications dual-drug detection (MTX active + NSAID active → medium alert card); checkup_items(lab) linkage"
@@ -353,7 +353,7 @@
     "id": "itx-012",
     "category": "interaction",
     "title": "ACR 2022: prednisone ≥20 mg/day should defer non-live vaccines other than influenza; live vaccines are conditionally deferred for everyone on immunosuppressive therapy",
-    "summary": "Two separate things — do not mix them up: ① the \"prednisone ≥20 mg/day\" dose threshold applies only to **non-live vaccines other than influenza** (taper to <20 mg/day before vaccinating; the influenza vaccine is given as usual); ② **live vaccines** are a **class-level** recommendation — deferral is recommended for all RMD patients on immunosuppressive drugs, **regardless of corticosteroid dose**.",
+    "summary": "Two separate things — do not mix them up: ① the \"prednisone ≥20 mg/day\" dose threshold applies only to non-live vaccines other than influenza (taper to <20 mg/day before vaccinating; the influenza vaccine is given as usual); ② live vaccines are a class-level recommendation — deferral is recommended for all RMD patients on immunosuppressive drugs, regardless of corticosteroid dose.",
     "severity_level": "medium",
     "applicable_scene": "Entering a vaccine plan during pulse / high-dose corticosteroid therapy; validation of vaccine records against the corticosteroid dose on the medication list",
     "source_name": "2022 ACR vaccination guideline (PMC10291822) Table 4 (non-live vaccine dose stratification) + Table 5 and body text (class-level recommendation for live vaccines)",
@@ -378,7 +378,7 @@
       "action": [
         "When a corticosteroid is on the medication list and a non-live vaccine (other than influenza) is entered → show this entry; confirm with your doctor whether the \"prednisone equivalent ≥20 mg/day\" threshold is met (this app does not parse doses; see the wording note below)",
         "When a corticosteroid is on the list and a live vaccine is entered → show this entry + physician confirmation; this is a class-level recommendation independent of corticosteroid dose",
-        "Honest wording: ACR's \"≥20 mg/day\" is a **pure dose condition**, and a full-text search of the guideline for \"14 days\" returns 0 hits — **there is no such thing as \"must be used continuously for 2 weeks\"**; this entry has removed \"more than 2 weeks / ≥14 days\" from the older title",
+        "Note: ACR's \"≥20 mg/day\" is only a dose condition, and a full-text search of the guideline for \"14 days\" returns 0 hits — there is no such thing as \"must be used continuously for 2 weeks\"; the older title's \"more than 2 weeks / ≥14 days\" has been removed from this entry",
         "Honest wording: this app does not parse mg/day and cannot convert to equivalent doses (the older wording \"dose and duration taken automatically from the medication list\" did not match the implementation and has been deleted); ACR's * footnote is Or the equivalent dose of any other glucocorticoid formulation"
       ],
       "app_link": "vaccine_records × medications corticosteroid combination validation (prompt whenever a corticosteroid is on the list; the dose is judged by the doctor); forms the two-entry vaccine group with itx-010 (biologic / corticosteroid trigger conditions)"
@@ -423,7 +423,7 @@
     "summary": "High-risk features for NSAID-related ulcers are well defined (advanced age / previous ulcer / high dose / concomitant anticoagulant or corticosteroid); in ACG gastric protection strategies a PPI is one option — whether to combine is for the doctor to judge.",
     "severity_level": "low",
     "applicable_scene": "Medication list prompt for long-term NSAID users; gastric protection alert group linkage (same group as itx-009 multi-drug / itx-004 corticosteroid / itx-008 SSRI)",
-    "source_name": "ACG Guidelines for prevention of NSAID-related ulcer complications (Am J Gastroenterol 2009;104(3):728-38, PMID 19240698, DOI 10.1038/ajg.2009.115) — ⚠️ this is the 2009 version of the guideline and no newer ACG version has appeared since; AAFP PUD review; also: PMC11657060 physician attitude survey study (**not a guideline**, for context only)",
+    "source_name": "ACG Guidelines for prevention of NSAID-related ulcer complications (Am J Gastroenterol 2009;104(3):728-38, PMID 19240698, DOI 10.1038/ajg.2009.115) — this is the 2009 version of the guideline and no newer ACG version has appeared since; AAFP PUD review; also: PMC11657060 physician attitude survey study (not a guideline, for context only)",
     "source_url": "https://doi.org/10.1038/ajg.2009.115",
     "source_tier": "S1",
     "adapted_at": "2026-09-11",
@@ -438,7 +438,7 @@
       "mechanism": "Acid suppression → a better environment for repair of NSAID mucosal injury",
       "evidence": [
         "ACG Guidelines for prevention of NSAID-related ulcer complications (Am J Gastroenterol 2009;104(3):728-38, PMID 19240698, https://doi.org/10.1038/ajg.2009.115); the PMC11657060 physician attitude survey study also states: Older age, previous upper gastrointestinal events, concurrent use of warfarin or corticosteroids, and high-dose NSAID therapy have been identified as high-risk characteristics.",
-        "AAFP (American Academy of Family Physicians) PUD review ⚠️ the URL of the specific article could not be verified, so it is marked unverified: Recommended therapies for preventing PUD in these patients include misoprostol and proton pump inhibitors."
+        "AAFP (American Academy of Family Physicians) PUD review the URL of the specific article could not be verified, so it is marked unverified: Recommended therapies for preventing PUD in these patients include misoprostol and proton pump inhibitors."
       ],
       "action": [
         "High-risk features met (age / ulcer history / concomitant corticosteroid or anticoagulant / high dose) → a follow-up topic \"is a gastric protection plan needed?\" is generated automatically",
@@ -455,7 +455,7 @@
     "summary": "A bisphosphonate commonly used for comorbid osteoporosis in AS — the administration rules are strict (empty stomach with plain water / upright 30 min / 30 min apart from food and calcium); getting the rules wrong directly reduces efficacy and increases oesophageal irritation.",
     "severity_level": "medium",
     "applicable_scene": "Medication-rule seed when adding alendronate; check-in plan generation (a separate early-morning slot); detection of conflicts with calcium supplement timing",
-    "source_name": "FDA FOSAMAX (alendronate sodium) current label · Medication Guide section (DailyMed, Revised verified: 2/2026) — ⚠️ previously cited the 2004 label, now replaced with the current version; that page uses the term Medication Guide, not Patient Information",
+    "source_name": "FDA FOSAMAX (alendronate sodium) current label · Medication Guide section (DailyMed, current version revised 2/2026) — previously cited the 2004 label, now replaced with the current version; that page uses the term Medication Guide, not Patient Information",
     "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=14e931fd-2c5f-4d90-b7db-5980706f4a56",
     "source_tier": "S1",
     "adapted_at": "2026-09-11",

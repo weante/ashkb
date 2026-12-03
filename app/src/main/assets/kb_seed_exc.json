@@ -6,7 +6,7 @@
     "summary": "温水浮力减轻脊柱负荷，是改善体能 / 灵活性 / 力量的安全低冲击环境；泳姿有讲究（颈椎受限者看黑榜蛙泳条）。",
     "severity_level": "low",
     "applicable_scene": "运动计划有氧项配置；缓解期常规；发作期温和水中活动咨询康复科",
-    "source_name": "NASS 游泳与水中运动页（https://nass.co.uk/managing-my-as/exercise/swimming/ —— 真机实测可正常打开，内容与本条一致）；2025 患者版运动指南（水中运动条目）；并列：EULAR 2018 运动建议，PMID 29997112",
+    "source_name": "NASS 游泳与水中运动页（https://nass.co.uk/managing-my-as/exercise/swimming/ —— 可正常打开，内容与本条一致）；2025 患者版运动指南（水中运动条目）；并列：EULAR 2018 运动建议，PMID 29997112",
     "source_url": "https://nass.co.uk/managing-my-as/exercise/swimming/",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -30,12 +30,12 @@
         "NASS：Start gently. Shorter sessions or an easier pace can still bring real benefits, especially during flare-ups."
       ],
       "action": [
-        "泳姿：自由泳（身体延展含颈部）+ 每次包含仰泳（开胸）；蛙泳注意颈部对齐（颈椎受限者见 exb-004）",
-        "起始温和短时长；发作期减量或暂停（exb-002 联动）",
+        "泳姿：自由泳（身体延展含颈部）+ 每次包含仰泳（开胸）；蛙泳注意颈部对齐（颈椎受限者见「泳姿：仰泳」条目）",
+        "起始温和短时长；发作期减量或暂停（与「发作期」条目联动）",
         "2025 指南优先地面运动的定位如实告知：地面 / 水中均可，按条件选择",
-        "诚实口径：本条与快走（exc-003）同为 L2，但矩阵在控制期给本条 pause、给快走 downgrade（v1.1.3 批次 19 · J-3）。种子没有任何字段解释这个差异，NASS 原文只说「Start gently」。按维护者裁决**只补这句口径说明、不改矩阵**——既不把差异说成「有依据」，也不替它编一个依据"
+        "说明：本条与快走同为 L2，但分期表在疾病控制期建议本条暂停、快走降一级。资料来源没有解释这个差异，NASS 原文只说「Start gently」。我们只补这句说明、没有改分期表——既不把差异说成「有依据」，也不替它编一个依据"
       ],
-      "alternative_hint": "无泳池条件 → 快走（exc-003）；水中运动科（康复科水疗）咨询",
+      "alternative_hint": "没有泳池条件 → 改快走；可咨询康复科的水疗（水中运动）",
       "app_link": "运动计划有氧类可选项目；发作期自动过滤（stage_fit）；与 exb-004 泳姿校验联动"
     }
   },
@@ -70,8 +70,8 @@
       ],
       "action": [
         "强度自测主用说话试验（简便反映乳酸阈值）——无需心率设备",
-        "慢跑属有氧形式之一但冲击高：活动期按 exb-002 排除，晚期 / 明显骨量问题者首选快走游泳",
-        "起始量减半（进展原则见 exc-010）"
+        "慢跑属有氧形式之一但冲击高：活动期先排除（见「发作期」条目），晚期 / 明显骨量问题者首选快走游泳",
+        "起始量减半（进展原则见「循序渐进」条目）"
       ],
       "alternative_hint": "每次可拆 2 段（NASS：≥10 分钟分段仍有效）",
       "app_link": "运动计划模板生成默认量；强度选择器附说话试验提示文案"
@@ -84,7 +84,7 @@
     "summary": "NASS 将快走列为有氧范例（30 分钟 × 每周 5 次，可分段）；按当日状态自主调速。",
     "severity_level": "low",
     "applicable_scene": "运动计划有氧默认项；初建计划起步项；体重管理期（关联 weight_logs）",
-    "source_name": "NASS Back to Action（https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf —— 真机实测可打开）；⚠️ NASS AS News 2017 未核到具体篇目与链接，标为未取证；并列：EULAR 2018 运动建议，PMID 29997112",
+    "source_name": "NASS Back to Action（https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf —— 可正常打开）；NASS AS News 2017 未核到具体篇目与链接，标为未取证；并列：EULAR 2018 运动建议，PMID 29997112",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -109,7 +109,7 @@
         "摆臂走（激活肩部）",
         "分段累积法：3 × 10 分钟也达标——通勤族友好",
         "鞋子缓冲好、路线平坦（髋膝受累者）",
-        "诚实口径：本条与游泳（exc-001）同为 L2，但矩阵在控制期给本条 downgrade、给游泳 pause（v1.1.3 批次 19 · J-3）。种子没有任何字段解释这个差异，NASS 原文也未按分期区分这两项。按维护者裁决**只补这句口径说明、不改矩阵**——差异本身是数据事实，成因未知，不要当成「有依据的分期规则」来读"
+        "说明：本条与游泳同为 L2，但分期表在疾病控制期建议本条降一级、游泳暂停。资料来源没有解释这个差异，NASS 原文也未按分期区分这两项。我们只补这句说明、没有改分期表——差异本身是数据事实，成因未知，不要当成「有依据的分期规则」来读"
       ],
       "alternative_hint": "雨天 / 体能低 → 室内走廊快走（NASS 居家版原文支持）",
       "app_link": "运动计划默认有氧项；与 exc-002 总则联动计数"
@@ -122,7 +122,7 @@
     "summary": "仰卧双手触肋，吸气顶手呼气彻底——每天数次的胸廓扩张训练（2023 指南推荐呼吸练习，证据支持改善胸廓扩张）。",
     "severity_level": "low",
     "applicable_scene": "每日计划常规项（低成本高价值）；晨僵序列；医生测量提示胸廓活动度受限者",
-    "source_name": "Arthritis UK（原 Versus Arthritis）《Keeping active with ankylosing spondylitis》练习册（存档链接，真机实测可打开）；⚠️ 2023 康复实践指南未核到具体篇目，标为未取证；并列：EULAR 2021 生活方式与工作参与建议，Ann Rheum Dis 2023;82(1):48-56，PMID 35260387",
+    "source_name": "Arthritis UK（原 Versus Arthritis）《Keeping active with ankylosing spondylitis》练习册（存档链接，可正常打开）；2023 康复实践指南未核到具体篇目，标为未取证；并列：EULAR 2021 生活方式与工作参与建议，Ann Rheum Dis 2023;82(1):48-56，PMID 35260387",
     "source_url": "https://web.archive.org/web/20231205091657id_/https://www.versusarthritis.org/media/12818/ankylosing-spondylitis-exercise-section.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -161,7 +161,7 @@
     "summary": "缓慢活动脊柱各节段至活动度末端，每天做（NASS Back to Action：This is the most important section for keeping the spine mobile）。",
     "severity_level": "low",
     "applicable_scene": "每日计划核心项；含躯干扭转等具体动作模板",
-    "source_name": "NASS Back to Action（真机实测可打开）；Versus Arthritis 练习册 ⚠️（未核到具体篇目链接，标为未取证）；并列：EULAR 2018 运动建议，PMID 29997112",
+    "source_name": "NASS Back to Action（可正常打开）；Versus Arthritis 练习册（未核到具体篇目链接，标为未取证）；并列：EULAR 2018 运动建议，PMID 29997112",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -185,7 +185,7 @@
       "action": [
         "躯干扭转：分腿站、手置髋、膝脚朝前仅转腰回头看——保持 5 秒每侧 5 次（可坐位）",
         "每次训练前 5 分钟热身（NASS 规则）",
-        "活动度末端有紧张感即可，不强求幅度（与黑榜 exb-005 颈部条目边界：颈椎段幅度由颈部症状决定）"
+        "活动度末端有紧张感即可，不强求幅度（与颈部条目的边界：颈椎段幅度由颈部症状决定）"
       ],
       "alternative_hint": "发作期 → 幅度减半 + 温水浴后做（NASS 灵活性条：热身或热敷后拉伸更有效）",
       "app_link": "每日计划模板核心区；exercise_plans.week_structure 默认注入"
@@ -198,7 +198,7 @@
     "summary": "NASS：力量训练不可每天做（肌肉需 48h 适应）；低重量至每组 ≥12 次；2025 指南：60%–80% 1RM、2–4 组 × 8–12 次。",
     "severity_level": "low",
     "applicable_scene": "运动计划力量项生成；与黑榜 exb-003（大重量脊柱负荷）对照教育",
-    "source_name": "NASS Back to Action（真机实测可打开）；2025 患者版运动指南（ddzx 医院 PDF，http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf —— 实测 200 · 1.4 MB）",
+    "source_name": "NASS Back to Action（可正常打开）；2025 患者版运动指南（ddzx 医院 PDF，http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf —— 可正常访问 · 1.4 MB）",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -221,7 +221,7 @@
       ],
       "action": [
         "排程规则硬约束：计划生成器强制力量日间隔 ≥48h（周三 / 周六型排布）",
-        "形态优先：弹力带 / 器械固定轨迹 / 自重——避开自由大重量（exb-003）",
+        "形态优先：弹力带 / 器械固定轨迹 / 自重——避开自由大重量（见「负重」条目）",
         "初学从 50%–60% 1RM 起步"
       ],
       "alternative_hint": "发作期 → 仅保留桥式 / 核心静态（低负荷），力量负重暂停",
@@ -258,7 +258,7 @@
         "2025 指南：远程瑜伽能对 AS 患者进行安全、适当的干预，也被建议视为疾病全面管理的一部分。"
       ],
       "action": [
-        "体式选择边界：倒立 / 深度颈部后仰类避免（exb-005）",
+        "体式选择边界：倒立 / 深度颈部后仰类避免（见颈部条目）",
         "课程前告知教练病情与禁忌；跟练视频选 AS 友好型",
         "与有氧 / 呼吸训练组合为「多模式练习」（指南推荐形态）"
       ],
@@ -273,7 +273,7 @@
     "summary": "2025 指南量化：静态拉伸维持 10–30 s、重复 2–4 次、每天 1–2 次；牵拉感无疼痛为度；重点腘绳肌与髋屈肌（锚定脊柱的大肌群）。",
     "severity_level": "low",
     "applicable_scene": "每日计划常规项；含具体动作模板（腘绳肌伸展）",
-    "source_name": "2025 患者版运动指南（ddzx 医院 PDF）；NASS Living well with axial SpA ——⚠️ 该 NASS 页面路径已失效（真机实测 404），改以可直连的 EULAR 2018 运动建议为并列来源：Ann Rheum Dis 2018;77(9):1251-1260，PMID 29997112，DOI 10.1136/annrheumdis-2018-213585",
+    "source_name": "2025 患者版运动指南（ddzx 医院 PDF）；NASS Living well with axial SpA ——该 NASS 页面路径已失效（当前访问返回 404），改以可直连的 EULAR 2018 运动建议为并列来源：Ann Rheum Dis 2018;77(9):1251-1260，PMID 29997112，DOI 10.1136/annrheumdis-2018-213585",
     "source_url": "http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf",
     "source_tier": "S1",
     "adapted_at": "2026-09-08",
@@ -445,7 +445,7 @@
     "summary": "大重量将巨大压力传导至脊柱，晚期骨质疏松 + 强直结构下易发椎体压缩性骨折；负重训练应低重量高次数。",
     "severity_level": "high",
     "applicable_scene": "力量类运动配置；用户自建运动计划选大重量项目时",
-    "source_name": "NASS Safety First（https://nass.co.uk/managing-my-as/exercise/safety-first/ —— 真机实测可打开）；myHealthcare AS Exercise and PT Protocol（商业平台 S4，https://www.myhealthcare.com/Diseases/Rheumatology/Ankylosing-Spondylitis/Exercise-and-PT-Protocol.html —— 真机实测可打开）",
+    "source_name": "NASS Safety First（https://nass.co.uk/managing-my-as/exercise/safety-first/ —— 可正常打开）；myHealthcare AS Exercise and PT Protocol（商业平台 S4，https://www.myhealthcare.com/Diseases/Rheumatology/Ankylosing-Spondylitis/Exercise-and-PT-Protocol.html —— 可正常打开）",
     "source_url": "https://nass.co.uk/managing-my-as/exercise/safety-first/",
     "source_tier": "S3",
     "adapted_at": "2026-09-07",
@@ -496,7 +496,7 @@
         "myHealthcare：Breaststroke — demands heavy cervical flexion and extension cycling that can aggravate an already stiff neck.",
         "myHealthcare：Best strokes: Backstroke — the single best AS stroke.（仰泳被列为最适合 AS 的泳姿）"
       ],
-      "alternative_hint": "同池换泳姿：仰泳（红榜 exc-001 联动）；游泳本身是推荐运动，仅泳姿选择问题",
+      "alternative_hint": "同池换泳姿：仰泳（与游泳条目联动）；游泳本身是推荐运动，这里只是泳姿选择问题",
       "app_link": "游泳计划配置弹泳姿选择提示；颈椎受限用户自动推荐仰泳"
     }
   },

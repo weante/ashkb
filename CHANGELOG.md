@@ -1,3 +1,12 @@
+## [未发布] — 2026-12-03 · 知识库文案卫生 + 结果卡片/筛选页重设计
+
+不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。
+
+- **种子文案卫生（面向患者）**：`kb_seed_{edu,itx,fdg,emr,exc}.json` 与 `assets/en/` 同名 5 份共 60+ 处替换：去掉 `**…**`、`✅`、`⚠️` 等 Markdown/校对符号；把 `checkup_items`、`profile.smoking`、`vaccine_records.type=live`、`R25 doctor_confirm`、`v1.1.3 批次 19 · J-3`、条目互引编号、维护者裁决等内部标识改成患者能懂的说法；英文侧同义改写且不引入中文。渲染字段（标题/摘要/来源/处置/证据/备注）复扫 0 违规；不渲染的内部键（`app_link`、`applicable_scene`、`effect`、`mechanism`）保留原样。
+- 种子内容变了 ⇒ `KB_SEED_VERSION` 13 → 14，并在 `KbSeedVersionGateTest` 登记新指纹；新增 `KbSeedCopyHygieneTest` 两条守卫（禁用符号 + 渲染字段内部标识），zh/en 对等门与受保护键门继续通过。`MedicalRulingSeedTest` 的 J-3 断言按新文案改成核对「资料没解释差异 + 没有改分期表」，裁决事实不变。
+- **知识库列表页**：搜索框换成灰底搜索条（放大镜 + 有内容时 × 清空），分类 chips 收紧到 36dp，备注/我的条目计数合并一行；卡片标题升到 `titleMedium`、摘要压到 2 行、状态胶囊只留状态点，底部证据等级改成描边小徽标 + 来源名。`FilterChips` 增加 `dense` 开关（仅知识库使用）。
+- **条目详情卡片**：`AlertDialog` 换成 90% 高的底部抽屉——抓手条、类别徽标 + 关闭、大标题 + 状态胶囊、细分隔线分出「摘要 / 我的备注 / 处置与建议 / 依据与出处」、圆形序号的处置列表、竖线引用块、底部常驻编辑/删除/关闭。备注编辑状态机、渲染白名单与全部文案键不变；`Icons.Rounded.OpenInNew` 换 `AutoMirrored` 消除废弃警告。
+- 门禁：`testDebugUnitTest detekt` → BUILD SUCCESSFUL，**172 类 / 1403 条 / 0 失败 / 0 错误 / 1 跳过**；`assembleRelease` BUILD SUCCESSFUL（5,673,687 B）。release 已覆盖安装到真机 1.3.2，但当时手机锁屏，**新 UI 尚未截图核对**，留待晚间真机确认。
 ## [未发布] — 2026-12-02 · 独立审查（v1.3.2 基线）§4.1：恢复失败时回滚本次采纳的 vault key
 
 代码改动，不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。来源：`ashkb-code-review.md`（基线 `main@2af579a`、v1.3.2）§4.1，报告评级「高（静默失败）」。

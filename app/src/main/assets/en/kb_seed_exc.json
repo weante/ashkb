@@ -6,7 +6,7 @@
     "summary": "The buoyancy of warm water reduces the load on the spine: a safe, low-impact environment for improving fitness / flexibility / strength; stroke choice matters (if the cervical spine is involved, see the breaststroke entry in the blacklist).",
     "severity_level": "low",
     "applicable_scene": "exercise plan aerobic item configuration; routine in remission; during a flare, ask rehabilitation medicine about gentle water activity",
-    "source_name": "NASS swimming and water exercise page (https://nass.co.uk/managing-my-as/exercise/swimming/ — verified to open on a real device, content matches this entry); 2025 patient-version exercise guideline (water exercise item); alongside: EULAR 2018 exercise recommendations, PMID 29997112",
+    "source_name": "NASS swimming and water exercise page (https://nass.co.uk/managing-my-as/exercise/swimming/ — opens normally, content matches this entry); 2025 patient-version exercise guideline (water exercise item); alongside: EULAR 2018 exercise recommendations, PMID 29997112",
     "source_url": "https://nass.co.uk/managing-my-as/exercise/swimming/",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -30,12 +30,12 @@
         "NASS: Start gently. Shorter sessions or an easier pace can still bring real benefits, especially during flare-ups."
       ],
       "action": [
-        "Stroke: front crawl (body extended, including the neck) + include backstroke in every session (opens the chest); with breaststroke, watch neck alignment (if the cervical spine is involved, see exb-004)",
-        "Start gently with short sessions; reduce or pause during a flare (linked to exb-002)",
+        "Stroke: front crawl (body extended, including the neck) + include backstroke in every session (opens the chest); with breaststroke, watch neck alignment (if the cervical spine is involved, see the backstroke entry)",
+        "Start gently with short sessions; reduce or pause during a flare (linked to the flare entry)",
         "State the 2025 guideline's land-first position honestly: both land and water exercise are acceptable — choose according to your circumstances",
-        "Honest scoping note: this entry and brisk walking (exc-003) are both L2, but the matrix gives this entry pause and brisk walking downgrade in the controlled stage (v1.1.3 batch 19 · J-3). No field in the seed explains this difference, and the NASS source only says \"Start gently\". Per the maintainer's ruling, **only this scoping note was added; the matrix was not changed** — the difference is neither presented as \"evidence-based\" nor given an invented rationale"
+        "Note: this entry and brisk walking are both L2, but the stage matrix recommends pausing this entry and downgrading brisk walking in the controlled stage. The source material does not explain this difference, and the NASS source only says \"Start gently\". We added this note only and did not change the stage matrix — the difference is neither presented as “evidence-based” nor given an invented rationale"
       ],
-      "alternative_hint": "No pool available -> brisk walking (exc-003); ask rehabilitation medicine about hydrotherapy",
+      "alternative_hint": "No pool available -> brisk walking instead; ask rehabilitation medicine about hydrotherapy (water exercise)",
       "app_link": "optional aerobic item in exercise plans; automatically filtered during a flare (stage_fit); linked to the exb-004 stroke check"
     }
   },
@@ -70,8 +70,8 @@
       ],
       "action": [
         "Use the talk test as the main way to gauge intensity (a simple proxy for the lactate threshold) — no heart rate device needed",
-        "Jogging is one aerobic option but is high impact: excluded during the active stage per exb-002; for advanced disease / marked bone loss, prefer brisk walking or swimming",
-        "Start at half the dose (progression principles: see exc-010)"
+        "Jogging is one aerobic option but is high impact: excluded during the active stage (see the flare entry); for advanced disease / marked bone loss, prefer brisk walking or swimming",
+        "Start at half the dose (progression principles: see the gradual-progression entry)"
       ],
       "alternative_hint": "Each session can be split into 2 parts (NASS: segments of ≥10 minutes are still effective)",
       "app_link": "default dose for exercise plan template generation; the intensity selector carries talk-test helper text"
@@ -84,7 +84,7 @@
     "summary": "NASS gives brisk walking as the aerobic example (30 minutes × 5 times a week, and it can be split up); set your own pace according to how you feel that day.",
     "severity_level": "low",
     "applicable_scene": "default aerobic item in exercise plans; starting item when first building a plan; weight-management period (linked to weight_logs)",
-    "source_name": "NASS Back to Action (https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf — verified to open on a real device); ⚠️ the specific NASS AS News 2017 article and link could not be verified, marked unverified; alongside: EULAR 2018 exercise recommendations, PMID 29997112",
+    "source_name": "NASS Back to Action (https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf — opens normally); the specific NASS AS News 2017 article and link could not be verified, marked unverified; alongside: EULAR 2018 exercise recommendations, PMID 29997112",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -109,7 +109,7 @@
         "Walk with arm swings (engages the shoulders)",
         "Accumulate in segments: 3 × 10 minutes also counts — commuter-friendly",
         "Wear well-cushioned shoes and choose a flat route (for those with hip or knee involvement)",
-        "Honest scoping note: this entry and swimming (exc-001) are both L2, but the matrix gives this entry downgrade and swimming pause in the controlled stage (v1.1.3 batch 19 · J-3). No field in the seed explains this difference, and the NASS source does not differentiate the two by disease stage either. Per the maintainer's ruling, **only this scoping note was added; the matrix was not changed** — the difference is itself a data fact whose cause is unknown; do not read it as a \"stage-specific rule with supporting evidence\""
+        "Note: this entry and swimming are both L2, but the stage matrix recommends downgrading this entry and pausing swimming in the controlled stage. The source material does not explain this difference, and the NASS source does not differentiate the two by disease stage either. We added this note only and did not change the stage matrix — the difference is itself a data fact whose cause is unknown; do not read it as a “stage-specific rule with supporting evidence”"
       ],
       "alternative_hint": "Rainy day / low fitness -> indoor corridor walking (supported by the NASS home version text)",
       "app_link": "default aerobic item in exercise plans; counted together with the exc-002 general rule"
@@ -122,7 +122,7 @@
     "summary": "Lie on your back with your hands on your ribs; breathe in against your hands and breathe out fully — a chest-expansion exercise to do several times a day (the 2023 guideline recommends breathing exercise, with evidence supporting improved chest expansion).",
     "severity_level": "low",
     "applicable_scene": "routine item in the daily plan (low cost, high value); morning-stiffness sequence; for those whose doctor has measured restricted chest expansion",
-    "source_name": "Arthritis UK (formerly Versus Arthritis) \"Keeping active with ankylosing spondylitis\" workbook (archived link, verified to open on a real device); ⚠️ the specific 2023 rehabilitation practice guideline article could not be verified, marked unverified; alongside: EULAR 2021 recommendations on lifestyle and work participation, Ann Rheum Dis 2023;82(1):48-56, PMID 35260387",
+    "source_name": "Arthritis UK (formerly Versus Arthritis) \"Keeping active with ankylosing spondylitis\" workbook (archived link, opens normally); the specific 2023 rehabilitation practice guideline article could not be verified, marked unverified; alongside: EULAR 2021 recommendations on lifestyle and work participation, Ann Rheum Dis 2023;82(1):48-56, PMID 35260387",
     "source_url": "https://web.archive.org/web/20231205091657id_/https://www.versusarthritis.org/media/12818/ankylosing-spondylitis-exercise-section.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -161,7 +161,7 @@
     "summary": "Slowly move each part of the spine to the limit of its movement, every day (NASS Back to Action: This is the most important section for keeping the spine mobile).",
     "severity_level": "low",
     "applicable_scene": "core item in the daily plan; includes specific movement templates such as trunk rotation",
-    "source_name": "NASS Back to Action (verified to open on a real device); Versus Arthritis workbook ⚠️ (specific article link could not be verified, marked unverified); alongside: EULAR 2018 exercise recommendations, PMID 29997112",
+    "source_name": "NASS Back to Action (opens normally); Versus Arthritis workbook (specific article link could not be verified, marked unverified); alongside: EULAR 2018 exercise recommendations, PMID 29997112",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -185,7 +185,7 @@
       "action": [
         "Trunk rotation: stand with your feet apart, hands on your hips, knees and feet facing forward, turn only from the waist to look behind you — hold 5 seconds, 5 times each side (can be done sitting)",
         "5-minute warm-up before every session (NASS rule)",
-        "A feeling of tension at the end of the range is enough — do not force the range (boundary with the blacklist cervical entry exb-005: the range for the cervical segment is determined by neck symptoms)"
+        "A feeling of tension at the end of the range is enough — do not force the range (boundary with the cervical entry: the range for the cervical segment is determined by neck symptoms)"
       ],
       "alternative_hint": "During a flare -> halve the range + do it after a warm bath (NASS flexibility entry: stretching is more effective after a warm-up or heat)",
       "app_link": "core section of the daily plan template; injected by default into exercise_plans.week_structure"
@@ -198,7 +198,7 @@
     "summary": "NASS: strength training should not be done every day (muscles need 48 h to adapt); keep the weight low enough to manage ≥12 repetitions per set; 2025 guideline: 60%–80% 1RM, 2–4 sets × 8–12 repetitions.",
     "severity_level": "low",
     "applicable_scene": "exercise plan strength item generation; education by contrast with blacklist exb-003 (heavy spinal loading)",
-    "source_name": "NASS Back to Action (verified to open on a real device); 2025 patient-version exercise guideline (ddzx hospital PDF, http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf — HTTP 200 verified · 1.4 MB)",
+    "source_name": "NASS Back to Action (opens normally); 2025 patient-version exercise guideline (ddzx hospital PDF, http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf — opens normally · 1.4 MB)",
     "source_url": "https://nass.co.uk/wp-content/uploads/2018/08/Back-to-Action-low-resolution-version.pdf",
     "source_tier": "S3",
     "adapted_at": "2026-09-08",
@@ -221,7 +221,7 @@
       ],
       "action": [
         "Hard scheduling constraint: the plan generator enforces ≥48 h between strength days (a Wednesday / Saturday pattern)",
-        "Prefer the mode of exercise: resistance bands / fixed-path machines / bodyweight — avoid free heavy weights (exb-003)",
+        "Prefer the mode of exercise: resistance bands / fixed-path machines / bodyweight — avoid free heavy weights (see the heavy-weights entry)",
         "Beginners start at 50%–60% 1RM"
       ],
       "alternative_hint": "During a flare -> keep only the bridge / static core work (low load); pause loaded strength work",
@@ -258,7 +258,7 @@
         "2025 guideline: remote yoga provides a safe and appropriate intervention for people with AS, and is also suggested as part of comprehensive disease management."
       ],
       "action": [
-        "Boundary for posture selection: avoid inverted postures / deep neck extension (exb-005)",
+        "Boundary for posture selection: avoid inverted postures / deep neck extension (see the cervical entry)",
         "Tell the instructor about your condition and contraindications before class; choose AS-friendly follow-along videos",
         "Combine with aerobic / breathing exercise as \"multimodal exercise\" (the form recommended by the guideline)"
       ],
@@ -273,7 +273,7 @@
     "summary": "2025 guideline specifics: hold a static stretch for 10–30 s and repeat 2–4 times, 1–2 times a day; a feeling of stretch without pain is the limit; focus on the hamstrings and hip flexors (the large muscle groups anchored around the spine).",
     "severity_level": "low",
     "applicable_scene": "routine item in the daily plan; includes a specific movement template (hamstring stretch)",
-    "source_name": "2025 patient-version exercise guideline (ddzx hospital PDF); NASS Living well with axial SpA — ⚠️ that NASS page path no longer works (404 on a real device), so the directly accessible EULAR 2018 exercise recommendations are used as the alongside source instead: Ann Rheum Dis 2018;77(9):1251-1260, PMID 29997112, DOI 10.1136/annrheumdis-2018-213585",
+    "source_name": "2025 patient-version exercise guideline (ddzx hospital PDF); NASS Living well with axial SpA — that NASS page path no longer works (returns 404 when opened), so the directly accessible EULAR 2018 exercise recommendations are used as the alongside source instead: Ann Rheum Dis 2018;77(9):1251-1260, PMID 29997112, DOI 10.1136/annrheumdis-2018-213585",
     "source_url": "http://www.ddzxhospital.com/library/up_f/file/20251029/202510291330317969.pdf",
     "source_tier": "S1",
     "adapted_at": "2026-09-08",
@@ -445,7 +445,7 @@
     "summary": "Heavy weights transmit large forces to the spine, and with advanced osteoporosis plus a rigid, fused structure this readily causes vertebral compression fractures; loaded training should use low weights and high repetitions.",
     "severity_level": "high",
     "applicable_scene": "strength exercise configuration; when a user picks a heavy-weight item while building their own exercise plan",
-    "source_name": "NASS Safety First (https://nass.co.uk/managing-my-as/exercise/safety-first/ — verified to open on a real device); myHealthcare AS Exercise and PT Protocol (commercial platform S4, https://www.myhealthcare.com/Diseases/Rheumatology/Ankylosing-Spondylitis/Exercise-and-PT-Protocol.html — verified to open on a real device)",
+    "source_name": "NASS Safety First (https://nass.co.uk/managing-my-as/exercise/safety-first/ — opens normally); myHealthcare AS Exercise and PT Protocol (commercial platform S4, https://www.myhealthcare.com/Diseases/Rheumatology/Ankylosing-Spondylitis/Exercise-and-PT-Protocol.html — opens normally)",
     "source_url": "https://nass.co.uk/managing-my-as/exercise/safety-first/",
     "source_tier": "S3",
     "adapted_at": "2026-09-07",
@@ -496,7 +496,7 @@
         "myHealthcare: Breaststroke — demands heavy cervical flexion and extension cycling that can aggravate an already stiff neck.",
         "myHealthcare: Best strokes: Backstroke — the single best AS stroke. (backstroke is listed as the stroke best suited to AS)"
       ],
-      "alternative_hint": "Change strokes in the same pool: backstroke (linked to redlist exc-001); swimming itself is a recommended exercise — this is only a matter of stroke choice",
+      "alternative_hint": "Change strokes in the same pool: backstroke (linked to the swimming entry); swimming itself is a recommended exercise — this is only a matter of stroke choice",
       "app_link": "stroke-selection prompt when configuring a swimming plan; backstroke is automatically recommended for users with cervical restriction"
     }
   },

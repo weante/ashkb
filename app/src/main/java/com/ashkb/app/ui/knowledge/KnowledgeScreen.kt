@@ -4,7 +4,9 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +20,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.DropdownMenu
@@ -46,11 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import com.ashkb.app.R
@@ -139,21 +147,20 @@ fun KnowledgeScreen(vm: KnowledgeViewModel) {
 
         // 搜索 + 分类筛选固定吸顶，滚动不消失
         Column(Modifier.padding(horizontal = Spacing.lg)) {
-            AshkbTextField(
-                value = queryText,
-                onValueChange = { queryText = it },
-                label = { Text(stringResource(R.string.knowledge_search_hint)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
+            // v1.3.2：搜索框从「带浮动 label 的输入框」改成**扁平的检索条**。
+            // 旧形态在静止时占两行高（label 浮起 + 输入行 + 底部内边距），整页头重脚轻；
+            // 检索条只有一个 48dp 圆角槽，图标 + 占位文案，和下方的筛选胶囊组成「一条检索带」。
+            KbSearchBar(value = queryText, onValueChange = { queryText = it })
             Spacer(Modifier.height(Spacing.sm))
             // v1.2.10（UI 2.0 批次 C）：这里是**筛选**（"筛出哪一类"），不是页面级切换，
             // 故改用 `FilterChips`（横滚、不等宽、选中实心 brand）。原 `TabChips` 与报表页签
             // 共用一份渐变胶囊实现，结果是"换页"和"筛东西"长得一模一样；渐变本身也按红线 8 退场。
+            // v1.3.2：`dense` —— 48dp 高的胶囊是「按钮」的高度，放在筛选行里会把页头再顶高一行。
             FilterChips(
                 labels = KB_CATEGORIES.map { stringResource(it.second) },
                 selectedIndex = KB_CATEGORIES.indexOfFirst { it.first == ui.category }.coerceAtLeast(0),
                 onSelect = { i -> vm.setCategory(KB_CATEGORIES[i].first) },
+                dense = true,
             )
             KnowledgeFilterMeta(noteCount = noteCount, userCount = userCount, overdueCount = ui.overdueCount)
             Spacer(Modifier.height(Spacing.xs))
@@ -315,21 +322,26 @@ private fun KnowledgeHeaderActions(
  */
 @Composable
 private fun KnowledgeFilterMeta(noteCount: Int, userCount: Int, overdueCount: Int) {
-    if (noteCount > 0) {
+    if (noteCount > 0 || userCount > 0) {
         Spacer(Modifier.height(Spacing.xs))
-        Text(
-            stringResource(R.string.kb_note_count, noteCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (userCount > 0) {
-        Spacer(Modifier.height(Spacing.xs))
-        Text(
-            stringResource(R.string.kb_user_count, userCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // v1.3.2：两条计数原本各占一行（4dp + 4dp 的竖向堆叠），现在合成**一行**：
+        // 它们都是「这批数据里有什么」的脚注，同权重、同行并列才像脚注。
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            if (noteCount > 0) {
+                Text(
+                    stringResource(R.string.kb_note_count, noteCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (userCount > 0) {
+                Text(
+                    stringResource(R.string.kb_user_count, userCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
     if (overdueCount > 0) {
         Spacer(Modifier.height(Spacing.sm))
@@ -404,7 +416,7 @@ private fun categoryTone(category: String): StatusTone = when (category) {
  * 禁止在这里自己写 `when (tone)`。
  */
 @Composable
-private fun CategoryBadge(category: String) {
+internal fun CategoryBadge(category: String) {
     val (bg, fg) = categoryTone(category).colors()
     Box(
         modifier = Modifier
@@ -440,66 +452,160 @@ private fun KbListCard(
     hasNote: Boolean,
     onClick: () -> Unit,
 ) {
+    val mine = KbUserEntry.isUserEntry(entry.id)
+    val highRisk = entry.severityLevel == "high"
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        // v1.3.2：加一条发线。纯白卡片在浅灰底上原本是「一块块浮着的白」，边界靠色差；
+        // 发线把卡片**钉**在列表里，滚动时行与行的分界也更清楚（与详情页的分段线同一套语汇）。
+        border = BorderStroke(Size.divider, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(Spacing.lg),
+            Modifier.fillMaxWidth().padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                if (entry.severityLevel == "high") {
-                    StatusChip(text = stringResource(R.string.knowledge_high_risk), tone = StatusTone.Danger, icon = Icons.Rounded.WarningAmber)
-                }
-                // v1.2.16：自己写的条目带一枚中性徽章——它没有证据层级可讲，
-                // 混在种子里不加标注，翻到时很容易被当成官方内容。
-                if (KbUserEntry.isUserEntry(entry.id)) {
-                    StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
-                }
-                // B2：有备注的条目给个中性标签，方便在长列表里找回自己做过批注的那几条
-                if (hasNote) {
-                    StatusChip(text = stringResource(R.string.kb_note_has_tag), tone = StatusTone.Info)
-                }
-                if (overdue) {
-                    StatusChip(text = stringResource(R.string.checkup_overdue_short), tone = StatusTone.Warning, icon = Icons.Rounded.Schedule)
+            // 状态胶囊只在「确实有状态」时出现，且用状态点而不是图标——一屏里连着四五枚带图标的
+            // 28dp 胶囊会把标题压下去半行（v1.0.90 的挤压教训），点只有 6dp，安静得多。
+            // 四个状态位取「任一」，用集合判定而不是 4 个 `||`：detekt 的 ComplexCondition 阈值是 4
+            val hasStatus = listOf(highRisk, mine, hasNote, overdue).any { it }
+            if (hasStatus) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                ) {
+                    if (highRisk) {
+                        StatusChip(text = stringResource(R.string.knowledge_high_risk), tone = StatusTone.Danger)
+                    }
+                    if (mine) {
+                        StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
+                    }
+                    if (hasNote) {
+                        StatusChip(text = stringResource(R.string.kb_note_has_tag), tone = StatusTone.Info)
+                    }
+                    if (overdue) {
+                        StatusChip(text = stringResource(R.string.checkup_overdue_short), tone = StatusTone.Warning)
+                    }
                 }
             }
-            // v1.2.10（UI 2.0 §06 ⑤）：类别从「左上胶囊」挪到「标题行右侧徽章」。
-            // 标题列用 `weight(1f)` 收紧、徽章非权重排在**之后**——v1.0.90 的挤压教训
-            // 说的是「权重子项排在非权重尾部元素之前」会把后面那项压成零宽，此处顺序相反。
+            // v1.3.2：标题升到 titleMedium（16sp / 半粗）。原 titleSmall（14sp）与摘要同号，
+            // 卡片里「标题 / 摘要 / 来源」三行是同一声量的三段文字，扫读时找不到入口。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     entry.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(Spacing.sm))
                 CategoryBadge(entry.category)
             }
             Text(
                 entry.summary,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             // v1.1.2：层级不再只显示裸字母——列表给「字母 + 短释义」一行放得下，
-            // 最重要的是这行是**多数人唯一会看**的地方（详情未必有人点开）
-            Text(
-                "${tierShortLabel(entry.sourceTier)} · ${entry.sourceName}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            // 最重要的是这行是**多数人唯一会看**的地方（详情未必有人点开）。
+            // v1.3.2：层级独立成小徽标、来源名跟在后面，两者用不同字重区分「结论 / 出处」。
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+                TierPill(tierShortLabel(entry.sourceTier))
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    entry.sourceName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 证据层级小徽标：描边 + 小字，比色块安静，也避免与状态胶囊（软底圆点）撞样式。 */
+@Composable
+private fun TierPill(label: String) {
+    Box(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(BorderStroke(Size.divider, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = Spacing.xs, vertical = 1.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 检索条（v1.3.2）：48dp 槽 + 放大镜 + 占位文案。
+ *
+ * 为什么不用 `AshkbTextField`：它的浮动 label 在空态要先占一行「搜索标题 / 摘要 / 内容」，
+ * 聚焦后再把这行抬到边框上——静止时输入框高 ≈ 88dp，页头被撑成「大标题 + 空输入框」两截。
+ * 检索条把提示语放**框内**（与 iOS / Material 搜索规范一致），整条 48dp，视觉上是筛选区的一部分。
+ *
+ * 提示语仍用 `knowledge_search_hint`，与旧版同一个字符串，不新增文案键。
+ */
+@Composable
+private fun KbSearchBar(value: String, onValueChange: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = cs.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().height(Size.touchMin),
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = null,
+                modifier = Modifier.size(Size.iconSm),
+                tint = cs.onSurfaceVariant,
             )
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        stringResource(R.string.knowledge_search_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
+                    cursorBrush = SolidColor(cs.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) {
+                IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(Size.touchMin)) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(Size.iconSm),
+                        tint = cs.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

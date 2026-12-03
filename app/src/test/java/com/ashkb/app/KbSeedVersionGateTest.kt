@@ -77,6 +77,10 @@ class KbSeedVersionGateTest {
         // 指纹口径从「5 个中文种子」扩到「5 中 + 5 英」——见 [fingerprint]。
         // 中文种子本身一个字节未改；bump 是为了让英文设备首启拿到英文内容。
         13 to "b4a0dfaa236bb5823742d6f4671fb50c8d1c2c10d0b39946e8ea48555257e866",
+        // 14 = v1.3.2 §7-B 真机走查：知识库种子**用户可见文案**卫生——
+        // 去掉 Markdown `**`、✅/⚠️ 校对标记与内部标识（`checkup_items`、`profile.*`、`itx-00x` 等）。
+        // 五个中英种子全部改文案，结构/受保护键/来源链接未动。
+        14 to "6803699ce2d5ce2bfd8266a019a194de7af7bed5b8055d4dc69760b3ed5815a4",
     )
 
     /** 单测工作目录是模块目录（`app/`），与 `MedicationInteractionChainTest` 同一约定。 */
