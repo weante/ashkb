@@ -1,3 +1,10 @@
+## [未发布] — 2026-12-03 · 时钟回拨后 BASDAI 残留闹钟不再跨重排存活（B-8 真机发现）
+
+不动版本号与库结构（仍 1.3.2 / 135）。来源：§7-B 第 8 条真机验收——改时钟 / 换时区触发 `ACTION_TIME_CHANGED` 整批重建，`BasdaiReminderScheduler.cancelAllFuture` 原实现只按「新算 dueDate」的 requestCode 取消（老 dueDate 残留由 `BasdaiReminderReceiver` 触发时验真丢弃），回拨窗口内会出现同一时刻两条 PendingIntent（真机实测 `12-04 20:00` 两条并存：旧 `(due=12-02, esc=2)` 与新 `(due=12-04, esc=0)`）。残留不会重复弹通知，但白留一次精确唤醒。
+
+- **取消范围改为「日期窗」扫掠**：`BasdaiReminderScheduler.cancelAllFuture` 由「只取消 `nextDueDate` 的 0..MAX_ESCALATION 三档」改为扫 `[min(today,due)-MAX_ESCALATION, max(today,due)+MAX_ESCALATION]` 每日 0..MAX_ESCALATION 全部 requestCode——闹钟尚在册即 fire 未过点，故所有可能残留的 dueDate 必落在 `today-MAX_ESCALATION` 之后；窗口两侧各含 escalation 上界，扫荡不漏。
+- **新增回归测试** `BasdaiReminderSchedulerTest`：`dueDate 前移后重排 不残留旧 dueDate 落在同一时刻的闹钟`——第一轮 due=12-02 排 3 档，第二轮时钟推进一天 due=12-03（12-03 20:00 已过点），断言只剩 12-04 / 12-05 两条。旧实现在该用例下必然失败（残留 `(12-02, esc=2)`），属真红测。
+- 门禁：`testDebugUnitTest detekt assembleRelease` → BUILD SUCCESSFUL，**175 类 / 1415 条 / 0 失败 / 1 跳过**，detekt 0。真机（Xiaomi 模拟时钟回拨后恢复）装新包验证：Basdai 只剩 `12-04 20:00`、`12-05 20:00` 各一条，同刻两条已随安装重建扫清。
 ## [未发布] — 2026-12-03 · 底部 dock 与页面切换的「连续性」动效（U-01 / U-02）
 
 不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。来源：`docs/ASHKB UI 连续性动效 · Android落地任务卡.md`（Kubai《999 个小技巧》015 期「连续性」+ 011 期节奏表）。只改 `ui/AppShell.kt` 一个文件。

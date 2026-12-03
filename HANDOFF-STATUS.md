@@ -289,7 +289,7 @@ gh release edit v1.0.70 --prerelease=false --latest
 5. ~~`DateProvider` 的 `start` / `stop` **广播注册**分支~~ —— **2026-11-21 已补 JVM 覆盖**（`app/src/test/java/com/ashkb/app/domain/DateProviderTest.kt` 8 条，Robolectric 挂在真 `Context` 上：构造取时钟 / `start` 立即对齐 / `ACTION_DATE_CHANGED`、`ACTION_TIME_CHANGED`、`ACTION_TIMEZONE_CHANGED` 三条广播推进 / 同值广播空操作 / `stop` 后不推进 / `stop` 重复安全 / 监听器可反注册）。仍需真机跨零点的只剩「深睡后醒来是否漏跨日」的体感，功能分支本身已有证据。
 6. ~~级联删除的附件分支~~ —— **2026-11-21 已补 JVM 覆盖**（`app/src/test/java/com/ashkb/app/data/repo/AttachmentCascadeDeleteTest.kt` 4 条：同步关 → 物理删行、删行阶段不动磁盘、提交后删字节 / 有远端副本且同步开 → 只置墓碑（`deleted_at` 非空、`listByCheckup` 为空）且本地字节仍删 / 混合状态各走各分支 / 文件不存在不抛）。
 7. 批次 B 的四个小看点 —— **2026-12-02 代码级通过**（64 MiB 上限流式读取与文案、档案 JSON 导出 17 键含 `ui_mode`/`minimal_since`、用药史 90 天窗、运动反馈无代号）；64 MiB 提示与 JSON 真机往返未构造样本实测。详见 `docs/v1215-acceptance/2026-12-02-v132-device-pass.md`。
-8. **时钟回拨 / 跨时区后的提醒重放** —— 代码侧已覆盖（`BootReceiver.kt:17-27` 处理 `TIME_CHANGED` / `TIMEZONE_CHANGED` 并重建精确闹钟，`DateProviderTest` 有两条广播用例），仅真机跨时区 / 改系统时间后确认仍落在正确槽位；手机返修后与本节其他项一起做。
+8. ~~**时钟回拨 / 跨时区后的提醒重放**~~ —— **2026-12-03 真机通过**：`cmd alarm set-timezone` / `cmd alarm set-time`（shell 具 SET_TIME 权限，无需 root）实测——① 时区往返 Asia/Tokyo→Asia/Shanghai：提醒按本地钟点 07:00/09:00/20:00 重建（+1h 是正确行为非缺陷）；② 时钟回拨 12-03→12-02 09:00：`TIME_SET` 送达，Sedentary/Basdai/Supplement 全部落在严格晚于回拨点的下一网格（如 09:45），今日页日期/无药口径正确；③ 跨时区 Etc/GMT+12：日期回退到 12-01，RTC epoch 不变（语义正确）；全程无 FATAL/ANR。**顺带真机发现并修复 B-8 邻域缺陷**：`BasdaiReminderScheduler.cancelAllFuture` 原先只按新 dueDate 取消，回拨窗口内同一时刻遗留两条 PendingIntent（`12-04 20:00` 真机实测并存）——已改为日期窗扫掠并新增回归测试（`BasdaiReminderSchedulerTest`），见 CHANGELOG 与提交 `b8-basdai`。
 
 **C. 可自行开工（无需外部输入）**
 

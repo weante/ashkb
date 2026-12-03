@@ -90,11 +90,21 @@ object BasdaiReminderScheduler {
         today: LocalDate = LocalDate.now(),
     ) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        // 取消新算 dueDate 对应的闹钟——latest 变更前的旧闹钟（dueDate 不同）
-        // 由 BasdaiReminderReceiver 兜底验真取消
+        // 取消「日期窗」内所有 requestCode——不能只取消新算 dueDate。
+        // 改时钟 / 换时区会让 nextDueDate 移动，旧 dueDate 的 requestCode 不同，只按新值取消会残留
+        // （v1.3.2 B-8 真机验收观察到同一时刻两条：旧 (due=12-02, esc=2) 与新 (due=12-04, esc=0) 都落在 12-04 20:00）。
+        // 残留闹钟触发时虽会被 BasdaiReminderReceiver 验真丢弃、不会重复弹通知，但白留一次精确唤醒。
+        // 窗口取 [min(today,due)-MAX_ESCALATION, max(today,due)+MAX_ESCALATION]：闹钟尚在册说明 fire 未过点，
+        // 故所有可能残留的 dueDate 必落在 today-MAX_ESCALATION 之后。
         val due = nextDueDate(latest, cycleDays, today)
-        for (esc in 0..MAX_ESCALATION) {
-            am.cancel(pending(context, due, esc))
+        val from = minOf(today, due).minusDays(MAX_ESCALATION.toLong())
+        val to = maxOf(today, due).plusDays(MAX_ESCALATION.toLong())
+        var day = from
+        while (!day.isAfter(to)) {
+            for (esc in 0..MAX_ESCALATION) {
+                am.cancel(pending(context, day, esc))
+            }
+            day = day.plusDays(1)
         }
     }
 

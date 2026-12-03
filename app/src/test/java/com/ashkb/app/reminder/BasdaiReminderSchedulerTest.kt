@@ -98,6 +98,26 @@ class BasdaiReminderSchedulerTest {
     }
 
     @Test
+    fun `dueDate 前移后重排 不残留旧 dueDate 落在同一时刻的闹钟`() {
+        // 真机 B-8 现象：latest=11-04、cycle 28 → 基准 due=12-02。
+        // 第一轮（12-02 09:00）：排 12-02 / 12-03 / 12-04 20:00。
+        val latest = record("2026-11-04")
+        val d2 = LocalDate.of(2026, 12, 2)
+        BasdaiReminderScheduler.rescheduleAll(context, latest, 28, d2, LocalDateTime.of(2026, 12, 2, 9, 0))
+        assertEquals(3, alarmTimes().size)
+
+        // 第二轮（12-03 22:26，时钟推进一天）：due 变为 today=12-03，12-03 20:00 已过点，
+        // 只应剩 12-04 / 12-05。旧实现只按新 dueDate 取消 requestCode，(12-02, esc=2) 会残留
+        // 在 12-04 20:00，造成同一时刻两条闹钟。
+        val d3 = LocalDate.of(2026, 12, 3)
+        BasdaiReminderScheduler.rescheduleAll(context, latest, 28, d3, LocalDateTime.of(2026, 12, 3, 22, 26))
+        assertEquals(
+            listOf(epoch(at20(d3.plusDays(1))), epoch(at20(d3.plusDays(2)))),
+            alarmTimes().sorted(),
+        )
+    }
+
+    @Test
     fun `cancelAllFuture 精确清空`() {
         BasdaiReminderScheduler.rescheduleAll(context, null, 28, today, now)
         assertTrue(alarmTimes().isNotEmpty())
