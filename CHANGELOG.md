@@ -12,7 +12,7 @@
 - **U-01 dock 选中胶囊不再瞬切**：选中底色与图标色由「`if (selected)` 直接换值」改为 `animateColorAsState(tween(Motion.FastMs, EaseOut))`，150ms 落位——015 期的判据是「用户点到的元素不消失重来，而是过渡成下一个状态」，标签栏是最便宜的一处。**未选中目标取 `primaryContainer.copy(alpha = 0f)` 而不是 `Color.Transparent`**：Compose 的 Color 插值走 Oklab，插到透明黑会在中段先脏成灰再淡出，dock 底下是玻璃会看得见；保持同一 RGB 只动 alpha 才是干净淡出。
 - **U-02 进/出不再共用一条曲线**：`enterTransition` 由 `fadeIn(tween(250))` 改 `fadeIn(tween(250, EaseOut))`，`exitTransition` 由 `fadeOut(tween(250))` 改 `fadeOut(tween(150, EaseIn))`——出比进短 100ms，按 011 期节奏表 ease-out 入场 / ease-in 退场。三处无障碍语义（`selectable(role = Role.Tab)`、`contentColor`、`containerColor`）与守卫测试字符串一字未动。
 - **不做的事**：不上 spring/overshoot（胶囊是大面板底色，回弹会读成抖）；不动 `Dimens.kt` 的 `Motion` 定义；不做整块滑动指示器（那要重写 dock 结构，另批）；`SharedTransitionLayout` 一类的共享元素**本批不做**——知识库详情是独立 window 的 `Dialog`、报表展开是 `ModalBottomSheet`，`sharedBounds` 跨不过 window 边界，要先改「详情路由化」才有意义。
-- 门禁：`testDebugUnitTest detekt lintDebug verifySpecSync` → BUILD SUCCESSFUL，**175 类 / 1414 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0，verifySpecSync 通过。**未上真机**：颜色过渡观感、系统「移除动画」下的瞬切、滚动掉帧仍需真机目视（本机无设备在线）。
+- 门禁：`testDebugUnitTest detekt lintDebug verifySpecSync` → BUILD SUCCESSFUL，**175 类 / 1414 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0，verifySpecSync 通过。**真机（Xiaomi 2410DPN6CC，Android 17，无线调试）装 release 包后逐帧实测**：dock 选中胶囊 150ms 内 9 帧单调落位、旧胶囊沿同色系淡出（绝无「先脏成灰再淡出」的中间态，`copy(alpha=0f)` 设计生效）、无过冲回弹，EaseOut 形状可辨；页面切换进/出交叉淡化 ~310ms 与 250/150ms 设计一致；系统「移除动画」（三项 scale=0）下选中态 1 帧瞬切到位。过渡证据见任务卡执行记录的 GIF。
 
 ## [未发布] — 2026-12-03 · 走查三处小瑕疵（报表换行 / 化验单位占位 / 备份注释）
 
