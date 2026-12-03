@@ -1,6 +1,9 @@
 package com.ashkb.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseIn
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -314,6 +317,40 @@ fun AppShell() {
                         ) {
                             tabs.forEach { t ->
                                 val selected = topTab == t
+                                // U-01：选中态由「瞬时切换」改为「连续过渡」。
+                                // 参考 Kubai《999 个小技巧》015 期「连续性」的标签栏判据：用户点到的元素
+                                // 不应消失再重新出现，而是直接过渡成下一个状态。
+                                // 时长取 Motion.FastMs（150ms）+ EaseOut：点击即落位的小元素用
+                                // strong ease-out，绝不用 overshoot —— 胶囊是大面板底色，
+                                // 回弹会读成"抖一下"，与医疗数据场景的克制基调相反。
+                                // 注意 targetValue 的「未选中」不是 Color.Transparent，而是
+                                // primaryContainer.copy(alpha = 0f)：Compose 的 Color 插值走
+                                // Oklab，若目标给透明黑，过渡中段会先脏成灰再淡出（dock 底下是
+                                // 玻璃，那层灰会很明显）。保持同一 RGB、只动 alpha 才是干净淡出。
+                                val capsuleColor by animateColorAsState(
+                                    targetValue = if (selected) {
+                                        // v1.2.10（UI 2.0 批次 C「换件」）：选中胶囊由
+                                        // secondaryContainer（旧配色下是大地色）改为
+                                        // primaryContainer（= 设计稿 brand-soft），
+                                        // 与全 App 其它选中态统一。
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f)
+                                    },
+                                    animationSpec = tween(Motion.FastMs, easing = EaseOut),
+                                    label = "dockCapsule",
+                                )
+                                // 图标色与胶囊底色同一时长：两者一起走，才不会出现
+                                // 「底已经变完、图标还在半路」的错位感。
+                                val iconTint by animateColorAsState(
+                                    targetValue = if (selected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    animationSpec = tween(Motion.FastMs, easing = EaseOut),
+                                    label = "dockIconTint",
+                                )
                                 // 单 tab：图标 + 文字竖排；选中态是**内缩的胶囊**（iOS 那种），
                                 // 而不是 NavigationBarItem 默认的整格高亮 —— 整格高亮会一路顶到
                                 // dock 边缘，把圆角吃出一个方角。
@@ -321,17 +358,7 @@ fun AppShell() {
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(Size.dockItemCorner))
-                                        .background(
-                                            if (selected) {
-                                                // v1.2.10（UI 2.0 批次 C「换件」）：选中胶囊由
-                                                // secondaryContainer（旧配色下是大地色）改为
-                                                // primaryContainer（= 设计稿 brand-soft），
-                                                // 与全 App 其它选中态统一。
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                        )
+                                        .background(capsuleColor)
                                         // v1.2.15（外部审查 §U-1）：`clickable` 只告诉读屏
                                         // 「这是一个可点击元素」，不告诉它「这是一组页签里的
                                         // 第几个、当前选中的是哪个」。改用 `selectable(role
@@ -363,11 +390,9 @@ fun AppShell() {
                                         // 与选中态图标同一个明度——「选中」只剩胶囊底色一处编码，
                                         // 在深色主题下尤其难分。选中态保持 onSurface（胶囊底是
                                         // primaryContainer，前景由 M3 派生，不动）。
-                                        tint = if (selected) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        // U-01：颜色改由 iconTint 提供（与胶囊同一时长过渡），
+                                        // 取值仍是上面注释里定的那两个色，语义不变。
+                                        tint = iconTint,
                                     )
                                     Spacer(Modifier.height(Spacing.xxs))
                                     Text(
@@ -386,8 +411,12 @@ fun AppShell() {
             navController = nav,
             startDestination = Today,
             modifier = Modifier.padding(padding),
-            enterTransition = { fadeIn(tween(Motion.NormalMs)) },
-            exitTransition = { fadeOut(tween(Motion.NormalMs)) },
+            // U-02：进/出不再共用同一条 250ms 曲线。
+            // 入场用 EaseOut（快起慢收，读成「页面就位」）；退场用 FastMs + EaseIn
+            // （慢起快收，读成「让位」）——出比进短 100ms，是「离开要干脆、
+            // 到来才值得等」的通行做法（011 期节奏表：ease-out 入场 / ease-in 退场）。
+            enterTransition = { fadeIn(tween(Motion.NormalMs, easing = EaseOut)) },
+            exitTransition = { fadeOut(tween(Motion.FastMs, easing = EaseIn)) },
         ) {
             // ---- L1 ----
             composable<Today> {
