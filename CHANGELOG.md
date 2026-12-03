@@ -1,3 +1,9 @@
+## [未发布] — 2026-12-03 · 今日时间表按当日排程过滤（§7-B 真机发现）
+
+- **真 bug：营养页「今日服药 / 补剂时间表」把非给药日的药也列进「今日」**。真机首页写「按当前用药方案，今天不是用药日」，同机营养页却列 `20:00 依那西普`（BIW，周三无槽位）+ `07:00 维生素 D3`。根因：`ui/wellness/WellnessScreen.kt` 的 `mergedTimeline()` 只按 `ScheduleCalc.parseTimes(raw)` 展平 `takeTimes`，不看今天是不是给药日。现在改为对药与补剂统一走 `ScheduleCalc.slotsFor(spec, today)`——也就是首页「今日卡」判有无槽位的同一个函数，两张卡同一口径；PRN 返回空、注射取首选计划时刻、非法时刻继续丢弃不抛异常。
+- 日期来源改为可观察：`WellnessViewModel.todayFlow`（`dateProvider.today`，受系统跨日/时区广播驱动）替代一次性 getter `vm.date`，`remember(medications, supplements, today)` 保证跨零点后表会刷新。
+- 测试：新增 `app/src/test/java/com/ashkb/app/ui/wellness/WellnessTimelineDateTest.kt` 4 条——BIW 非给药日不出现/给药日出现、Q2W 周期日才出现、每日药与补剂按时刻合并排序、PRN 不靠 `takeTimes` 漏进今日表。
+- 门禁：`testDebugUnitTest detekt assembleRelease` → BUILD SUCCESSFUL，**173 类 / 1407 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0，release 包 5673687 B。真机覆盖安装待设备重新上线（本轮 adb 已找不到设备）；新 UI 与时间表仍需真机目视核对。
 ## [未发布] — 2026-12-03 · 知识库文案卫生 + 结果卡片/筛选页重设计
 
 不动版本号与库结构（仍 1.3.2 / 135、`ASHKB_DB_VERSION` 22）。

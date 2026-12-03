@@ -70,6 +70,7 @@ import com.ashkb.app.domain.ScheduleCalc
 import com.ashkb.app.domain.SupplementLimits
 import com.ashkb.app.domain.SupplementLogStatus
 import com.ashkb.app.domain.SupplementTiming
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.R
 import com.ashkb.app.ui.components.DestructiveAction
@@ -551,11 +552,13 @@ private fun SupplementArchiveCard(
 private fun MergedTimelineCard(vm: WellnessViewModel) {
     val medications by vm.medications.collectAsStateWithLifecycle()
     val supplements by vm.supplements.collectAsStateWithLifecycle()
+    // 时间表是「今日」的：日期必须可观察，否则跨零点后仍显示昨天的排程
+    val today by vm.todayFlow.collectAsStateWithLifecycle()
 
     SectionCard(title = stringResource(R.string.supp_merged_title)) {
-        // 只取当前在用药单（takeTimes）与在补剂（times），按时刻升序合并
-        val rows = remember(medications, supplements) {
-            mergedTimeline(medications, supplements)
+        // 只取今天真的有槽位的在用药 / 在补剂，按时刻升序合并
+        val rows = remember(medications, supplements, today) {
+            mergedTimeline(medications, supplements, today)
         }
         if (rows.isEmpty()) {
             Text(
@@ -922,7 +925,7 @@ internal fun fmtNum(v: Double): String = if (v == v.toLong().toDouble()) v.toLon
  * B11 合并时间表的一行：时刻 + 名称 + 类别（药 / 补）。
  * `sortKey` 为时刻的当日分钟数，非法时刻排到最后；`key` 供 DividerList 稳定复用。
  */
-private data class TimelineRow(val time: String, val name: String, val isMed: Boolean) {
+internal data class TimelineRow(val time: String, val name: String, val isMed: Boolean) {
     val sortKey: Int get() = SupplementTiming.minutesOf(time) ?: Int.MAX_VALUE
     val key: String get() = "$time|$name|$isMed"
 }
@@ -935,19 +938,29 @@ private data class TimelineRow(val time: String, val name: String, val isMed: Bo
  * `raw?.split(',')`（CSV），而写入侧存的是 JSON 数组 `["08:00"]` —— 单段、`minutesOf` 判非法
  * → 全部丢弃 → **这张「今日服药 / 补剂时间表」在生产中恒为空**。同一个 bug 与
  * `SupplementTiming.timesOf` 是同源的（写入侧 JSON、读取侧 CSV），两处都在本次修掉。
+ *
+ * 2026-12-03（§7-B 走查）：改为走 [ScheduleCalc.slotsFor] 而不是裸展平 `takeTimes`。
+ * 旧实现把**在用药单里所有药的 `takeTimes`** 都列进「今日」表，于是 BIW 的非给药日、
+ * Q2W 的间歇期、WEEKLY 的非星期几都会出现在本不该出现的药——真机矛盾：首页写
+ * 「按当前用药方案，今天不是用药日」，同一张时间表却列着 20:00 的依那西普。
+ * `slotsFor` 就是首页今日卡判「今天有没有槽位」用的同一个函数，这里复用它，
+ * 两张卡从此同一口径；PRN 返回空、注射取首选计划时刻，非法时刻继续丢弃不抛异常。
  */
-private fun mergedTimeline(
+internal fun mergedTimeline(
     medications: List<Medication>,
     supplements: List<Supplement>,
+    today: LocalDate,
 ): List<TimelineRow> {
     val rows = mutableListOf<TimelineRow>()
     fun add(raw: String?, name: String, isMed: Boolean) {
-        ScheduleCalc.parseTimes(raw).forEach { t ->
-            if (SupplementTiming.minutesOf(t) != null) rows.add(TimelineRow(t, name, isMed))
-        }
+        if (raw != null && SupplementTiming.minutesOf(raw) != null) rows.add(TimelineRow(raw, name, isMed))
     }
-    medications.forEach { add(it.takeTimes, it.name, true) }
-    supplements.forEach { add(it.times, it.name, false) }
+    medications.forEach { med ->
+        ScheduleCalc.slotsFor(med.toScheduleSpec(), today).forEach { slot -> add(slot.time, med.name, true) }
+    }
+    supplements.forEach { sup ->
+        ScheduleCalc.slotsFor(sup.toScheduleSpec(), today).forEach { slot -> add(slot.time, sup.name, false) }
+    }
     return rows.sortedWith(compareBy({ it.sortKey }, { it.name }))
 }
 

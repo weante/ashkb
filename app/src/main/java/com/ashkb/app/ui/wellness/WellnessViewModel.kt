@@ -62,6 +62,12 @@ class WellnessViewModel(
     /** 今日日期（与批次 10 同为公开 getter，语义不变：**今天**）。 */
     val date: java.time.LocalDate get() = dateProvider.today.value
 
+    /**
+     * 同上，但可观察：跨零点 / 改时区时 `DateProvider` 会推进，"今日时间表"这类按日过滤的
+     * UI 必须收这个流，不能用一次性 getter（否则屏幕不重组就一直显示昨天的排程）。
+     */
+    val todayFlow: StateFlow<java.time.LocalDate> = dateProvider.today
+
     // ---- 观察 ----
     /** v10（C9）：体重目标区间取自档案，体重卡据此提示是否在区间内 */
     val profile: StateFlow<com.ashkb.app.data.entity.Profile?> = repo.observeProfile()

@@ -283,7 +283,7 @@ gh release edit v1.0.70 --prerelease=false --latest
 > 📋 **这一节的操作步骤已整理成可执行清单**：`docs/v1215-device-acceptance.md`（9 个用例、每条带可判定判据、实际执行顺序 4→1→3→5→2→6→7→8→9）。下面 B-1～B-7 是「验什么」的索引，那份文件是「怎么验、怎么判」。其中 ⑦ 恢复演练有单独的排查记录 `docs/v1215-repro-⑦-drill-first-click.md`（含五个可证伪假设与取数命令——注意 `BackupRepository.kt` / `BackupViewModel.kt` 的 `Log.*` 调用数是 **0**，所以「logcat 里没异常」从来不是证据）。另注意：备份页调了 `SecureWindow()`（FLAG_SECURE），截图必然全黑，只能靠 `uiautomator dump`。
 
 1. ~~**裁决项 5「临界」的真机观感**~~ —— **2026-12-02 已通过**：真实化验 `红细胞分布宽度-CV(RDW-CV) 11.9 % 临界` 显示琥珀胶囊，同屏正常项无胶囊，截图 `v132-14-lab-near.png`。详见 `docs/v1215-acceptance/2026-12-02-v132-device-pass.md`。
-2. `WellnessScreen` 下半屏 / `KeyValueRow` 新对齐 —— **2026-12-02 已通过**（补剂卡四按钮、健康档案 12 行值列右对齐一致）。`MedEditScreen` 保存路径仍未做（会写真实药单，需维护者同意）。另发现营养页「今日时间表」把非当日给药方案也列进来的真 bug，详见 `docs/v1215-acceptance/2026-12-02-v132-device-pass.md`。
+2. `WellnessScreen` 下半屏 / `KeyValueRow` 新对齐 —— **2026-12-02 已通过**（补剂卡四按钮、健康档案 12 行值列右对齐一致）。`MedEditScreen` 保存路径仍未做（会写真实药单，需维护者同意）。另发现营养页「今日时间表」把非当日给药方案也列进来的真 bug，**2026-12-03 已修**（改走 `ScheduleCalc.slotsFor`，`WellnessTimelineDateTest` 4 条 + 门禁 1407 条全绿；真机目视待设备上线），详见 `docs/v1215-acceptance/2026-12-02-v132-device-pass.md`。
 3. ~~`restoreMutex` 真机双击（并发恢复互斥）~~ —— **已通过**（`docs/v1215-acceptance/SUMMARY.md:12`：连点 3 次台账仅 1 条）；不再挂账。
 4. WebDAV 真实网络 20 MB 附件往返 —— **部分通过**：上传 / 远端核对 / 清理已过（见 `docs/v1215-acceptance/SUMMARY.md:14`），**只剩取回侧 sha256 比对**待手机返修后补。
 5. ~~`DateProvider` 的 `start` / `stop` **广播注册**分支~~ —— **2026-11-21 已补 JVM 覆盖**（`app/src/test/java/com/ashkb/app/domain/DateProviderTest.kt` 8 条，Robolectric 挂在真 `Context` 上：构造取时钟 / `start` 立即对齐 / `ACTION_DATE_CHANGED`、`ACTION_TIME_CHANGED`、`ACTION_TIMEZONE_CHANGED` 三条广播推进 / 同值广播空操作 / `stop` 后不推进 / `stop` 重复安全 / 监听器可反注册）。仍需真机跨零点的只剩「深睡后醒来是否漏跨日」的体感，功能分支本身已有证据。
