@@ -235,3 +235,16 @@ jobs:
           name: ashkb-release-${{ github.ref_name }}
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  # 文档卫生门（2026-12-04 加入）。把「不许手抄版本号 / 引用必须可解析 / AGENTS.md 有预算」
+  # 这些原本写在散文里的规则变成可执行检查。工具脚本：tools/verify-doc-hygiene.ps1
+  # （要求 tools/ 位于 GitHub 仓库根目录；若根不是 E:\ASHKB，请相应调整 -Repo）。
+  docs-hygiene:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify agent-facing docs
+        shell: pwsh
+        run: ./tools/verify-doc-hygiene.ps1 -Repo .

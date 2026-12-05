@@ -51,7 +51,7 @@ Ankylosing Spondylitis Health Knowledge Base —— 一款面向强直性脊柱�
 | 项 | 说明 |
 |---|---|
 | 语言 / UI | Kotlin · Jetpack Compose（Material 3） |
-| 存储 | Room（v21，含 1→21 链式迁移） |
+| 存储 | Room（v22，含 1→22 链式迁移） |
 | 依赖 | **仅 AndroidX / Kotlin 官方库**，零第三方 UI / 网络 / 图表库 |
 | 图表 | Canvas 自绘折线图 |
 | PDF | `android.graphics.pdf` 原生导出 |
