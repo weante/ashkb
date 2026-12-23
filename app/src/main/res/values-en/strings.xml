@@ -269,6 +269,8 @@
     <string name="knowledge_benefit">Benefit</string>
     <string name="knowledge_condition_allowed">Allowed with conditions</string>
     <string name="knowledge_disclaimer">This entry is patient education material and does not replace medical advice. If it conflicts with your doctor\'s advice, follow your doctor.</string>
+    <string name="knowledge_ai_unreviewed">AI-assisted · not clinically reviewed</string>
+    <string name="knowledge_ai_unreviewed_note">This entry was compiled and cross-checked with AI assistance, not reviewed by a clinician. Follow your doctor\'s advice for medication and care decisions.</string>
     <string name="knowledge_drug_conflict">Drug interaction</string>
     <string name="knowledge_education_tag">Education</string>
     <string name="knowledge_evidence_source">Original evidence</string>
@@ -661,6 +663,10 @@
     <string name="today_yesterday_pending_hint">Backfilling writes to the medication record for %1$s (it won\'t count as today); if you really didn\'t take it, add a skipped entry with a reason under that medication\'s \"Medication records\"</string>
     <string name="today_yesterday_pending_plan">Planned %1$s</string>
     <string name="today_yesterday_pending_mark">Mark as taken (backfill)</string>
+    <!-- v1.3.3 (review B15 / T13): soft fever prompt before logging an injection (advisory, never blocking). -->
+    <string name="today_fever_gate_title">Check your temperature before injecting</string>
+    <string name="today_fever_gate_body">Today\'s temperature is %1$s℃. Log the injection anyway?</string>
+    <string name="today_fever_gate_record">Log anyway</string>
     <string name="today_meds_section">Today\'s medications</string>
     <string name="today_no_med_plan">No medication planned for today</string>
     <string name="today_not_recorded">Not logged today</string>
@@ -1314,8 +1320,15 @@
     <string name="strong_reminder_taken">Taken</string>
     <string name="strong_reminder_later">Handle later</string>
     <string name="strong_reminder_time_hint">Scheduled time %1$s</string>
+    <string name="strong_reminder_action_failed">Could not complete. Please try again.</string>
     <string name="reminder_strong_privacy_switch">Show medication name in strong reminders</string>
     <string name="reminder_strong_privacy_subtitle">When off, the lock-screen strong reminder only says it is time for medication, without the drug name or dose. Logging is unaffected.</string>
+    <!-- v1.3.3 (review A3 / D5): configurable injection catch-up window, default 48h -->
+    <string name="reminder_missed_inj_window_label">Missed-dose injection window</string>
+    <string name="reminder_missed_inj_window_note">How long past the scheduled time an injection may still be caught up quickly; beyond it the guidance asks you to contact your doctor first. Default 48 hours, for reference only — your doctor\'s advice prevails.</string>
+    <string name="reminder_missed_inj_window_24">24 hours</string>
+    <string name="reminder_missed_inj_window_48">48 hours (default)</string>
+    <string name="reminder_missed_inj_window_72">72 hours</string>
     <string name="reminder_battery">Battery whitelist</string>
     <string name="reminder_battery_ok">Added; background activity is not restricted</string>
     <string name="reminder_battery_no">Not added; some devices may delay or block reminders</string>

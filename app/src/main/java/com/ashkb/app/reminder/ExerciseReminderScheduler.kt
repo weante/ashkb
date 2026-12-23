@@ -27,6 +27,9 @@ import java.time.ZoneId
 object ExerciseReminderScheduler {
     const val MAX_ESCALATION = 2
 
+    /** 排到第几天：0 = 今天，1 = 明天（v1.3.3 审查 A4）。 */
+    const val HORIZON_DAYS = 1
+
     /** 18:00 首次提醒时刻——傍晚既留够白天活动时间，又不太晚打扰晚餐。 */
     private const val BASE_HOUR = 18
     private const val BASE_MINUTE = 0
@@ -37,10 +40,14 @@ object ExerciseReminderScheduler {
     data class Slot(val date: LocalDate, val escalation: Int, val fire: LocalDateTime)
 
     /**
-     * 纯函数：排今日 18:00 + 20:00 / 22:00 升级重查（仅未过点）。
+     * 纯函数：排**今日 + 明日**的 18:00 首次提醒与 20:00 / 22:00 升级重查（仅未过点）。
      *  - plan == null || !plan.isActive → 不排
-     *  - hasLoggedToday → 不排（今日已完成）
+     *  - hasLoggedToday → 仅跳过**今日**（明日尚未发生，不存在“已完成”）
      *  - 已过点（fire ≤ now-1min）→ 不排
+     *
+     * v1.3.3（审查 A4）：原来只排 today——用户在 22:00 之后 / 次日展开前没有机会重排，
+     * 次日 18:00 的首次提醒只能靠冷启动或系统事件补排，杀后台或未打开 App 就整条漏掉。
+     * 排到次日（其余状态变更路径仍会全量取消重建）后，次日的链开箱即用。
      */
     fun slotsFor(
         plan: ExercisePlan?,
@@ -48,12 +55,16 @@ object ExerciseReminderScheduler {
         today: LocalDate,
         now: LocalDateTime,
     ): List<Slot> {
-        if (plan == null || !plan.isActive || hasLoggedToday) return emptyList()
+        if (plan == null || !plan.isActive) return emptyList()
         val out = mutableListOf<Slot>()
-        for (esc in 0..MAX_ESCALATION) {
-            val fire = LocalDateTime.of(today, LocalTime.of(BASE_HOUR, BASE_MINUTE))
-                .plusMinutes(ESCALATION_STEP_MINUTES * esc)
-            if (fire.isAfter(now.minusMinutes(1))) out.add(Slot(today, esc, fire))
+        for (dayOffset in 0..HORIZON_DAYS) {
+            val date = today.plusDays(dayOffset.toLong())
+            if (dayOffset == 0 && hasLoggedToday) continue
+            for (esc in 0..MAX_ESCALATION) {
+                val fire = LocalDateTime.of(date, LocalTime.of(BASE_HOUR, BASE_MINUTE))
+                    .plusMinutes(ESCALATION_STEP_MINUTES * esc)
+                if (fire.isAfter(now.minusMinutes(1))) out.add(Slot(date, esc, fire))
+            }
         }
         return out
     }
@@ -75,10 +86,14 @@ object ExerciseReminderScheduler {
         }
     }
 
+    /** 取消今日 + 明日的全部运动链闹钟（与 [slotsFor] 的覆盖范围一致）。 */
     fun cancelAllFuture(context: Context, today: LocalDate = LocalDate.now()) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        for (esc in 0..MAX_ESCALATION) {
-            am.cancel(pending(context, today, esc))
+        for (dayOffset in 0..HORIZON_DAYS) {
+            val date = today.plusDays(dayOffset.toLong())
+            for (esc in 0..MAX_ESCALATION) {
+                am.cancel(pending(context, date, esc))
+            }
         }
     }
 

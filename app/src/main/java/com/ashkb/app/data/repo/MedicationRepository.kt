@@ -349,8 +349,10 @@ class MedicationRepository(private val context: Context) {
             )
             logDao.upsert(log)
             // 注射部位轮换：记住本次部位（下次打卡提示轮换）
+            // v1.3.3（审查 A5）：只更新 inj_last_site 一列，不再整行覆盖 medications
+            //（旧写法会把 updated_at 改成打卡时间、并抹掉同一行上的并发改动）。
             if (injSite != null && med.injLastSite != injSite) {
-                medDao.upsert(med.copy(injLastSite = injSite, updatedAt = now))
+                medDao.updateInjSite(med.id, injSite)
             }
         }
     }

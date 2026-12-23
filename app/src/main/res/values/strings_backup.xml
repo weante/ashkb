@@ -43,6 +43,7 @@
     <string name="backup_stage_remote_verify_done">远端校验完成</string>
     <string name="backup_detail_remote_verify">远端 %1$d 个文件；补传 %2$d / 缺 %3$d；清理多余 %4$d / 共 %5$d</string>
     <string name="backup_detail_remote_local_missing">；%1$d 个本地文件缺失（无法补传）</string>
+    <string name="backup_detail_orphan_grace">；附件清理已暂停（刚恢复过备份，24 小时内不删除远端多余文件）</string>
     <string name="backup_detail_remote_verify_prefix">远端校验：%1$s</string>
     <string name="backup_err_dav_base_https">WebDAV 基址必须是 https:// 地址（当前为 %1$s://）</string>
     <string name="backup_err_dav_method">当前 Android 网络栈无法发送 %1$s 方法（反射覆写失败），WebDAV 目录操作不可用</string>

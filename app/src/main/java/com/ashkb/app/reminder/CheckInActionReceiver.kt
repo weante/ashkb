@@ -36,12 +36,24 @@ class CheckInActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val repo = app.medicationRepository
-                repo.checkInByMedId(medId, slotKey, slotTime, slotDate)
-                NotificationHelper.cancel(context, medId, slotKey)
-                if (notifId != -1) {
-                    androidx.core.app.NotificationManagerCompat.from(context).cancel(notifId)
+                val ok = runCatching {
+                    repo.checkInByMedId(medId, slotKey, slotTime, slotDate)
+                }.getOrDefault(false)
+                if (ok) {
+                    // v1.3.3（审查 B6）：该槽位后续升级重查闹钟已无必要——主动撤掉，
+                    // 不再只靠 ReminderReceiver 触发时查库跳过。
+                    runCatching {
+                        ReminderScheduler.cancelSlotFuture(
+                            context, medId, slotKey, slotTime,
+                            slotDate ?: java.time.LocalDate.now(),
+                        )
+                    }
+                    NotificationHelper.cancel(context, medId, slotKey)
+                    if (notifId != -1) {
+                        androidx.core.app.NotificationManagerCompat.from(context).cancel(notifId)
+                    }
                 }
-                // 该槽位后续升级重查闹钟已无必要，且打卡后 rescheduleAll 由下次进应用/日界完成
+                // 写库失败（药已不存在 / 异常）时不撤通知：让用户还能点到它重试
             } finally {
                 lock?.let { runCatching { if (it.isHeld) it.release() } }
                 result.finish()

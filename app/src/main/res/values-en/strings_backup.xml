@@ -43,6 +43,7 @@
     <string name="backup_stage_remote_verify_done">Remote verification complete</string>
     <string name="backup_detail_remote_verify">%1$d remote file(s); re-uploaded %2$d / missing %3$d; extra files deleted %4$d / total %5$d</string>
     <string name="backup_detail_remote_local_missing">; %1$d local file(s) missing (cannot re-upload)</string>
+    <string name="backup_detail_orphan_grace">; extra-file cleanup paused (a restore just finished; remote extras are kept for 24 h)</string>
     <string name="backup_detail_remote_verify_prefix">Remote verification: %1$s</string>
     <string name="backup_err_dav_base_https">The WebDAV base URL must be an https:// address (currently %1$s://)</string>
     <string name="backup_err_dav_method">This Android network stack cannot send the %1$s method (reflection override failed); WebDAV folder operations are unavailable</string>

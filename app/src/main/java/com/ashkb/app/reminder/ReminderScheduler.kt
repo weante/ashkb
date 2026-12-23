@@ -226,6 +226,17 @@ object ReminderScheduler {
     }
 
     /**
+     * v1.3.3（审查 A2）：升级链的**下一级时刻** = max(原定, now) + 步长。
+     *
+     * 旧口径是「原定 + 步长」：闹钟迟到 40 分钟触发时，原定 +30 已过去 → 下一级立即触发，
+     * 下一级又算出原定 +60 仍过去 → 再立即触发——用户在几秒内被连弹 2–3 次强提醒。
+     * 以「原定」与「现在」中较晚者做锚：迟到无论多久，下一级都至少是「现在 + 一个步长」，
+     * 同一轮只触发一级。
+     */
+    internal fun nextEscalationAt(base: LocalDateTime, now: LocalDateTime): LocalDateTime =
+        maxOf(base, now).plusMinutes(ESCALATION_STEP_MINUTES)
+
+    /**
      * 升级重查：+30 分钟后未打卡 → 重复提醒（M10 升级链，上限 2 次重查）。
      *
      * v1.0.73：新增 [slotDate]——**槽位所属日期**（不是触发时刻的日期）。跨零点的 +30/+60
@@ -329,5 +340,29 @@ object ReminderScheduler {
             .digest(identity.toByteArray(Charsets.UTF_8))
         return ((d[0].toInt() and 0xFF) shl 24) or ((d[1].toInt() and 0xFF) shl 16) or
             ((d[2].toInt() and 0xFF) shl 8) or (d[3].toInt() and 0xFF)
+    }
+
+    /**
+     * v1.3.3（审查 B6）：打卡成功后取消该槽位**后续**的升级重查闹钟与 snooze。
+     *
+     * 此前通知栏「已服用」只取消通知，已预排的 +30 / +60 闹钟仍在——虽然 [ReminderReceiver]
+     * 触发时会查库跳过已结算槽位，但闹钟仍会被唤醒一次；判定与唤醒之间的竞态（例如在
+     * 触发瞬间打卡）也可能补发提醒。调度身份与 [cancelAllFuture] 同源（reqCode 不含 fireAt），
+     * 所以 fireAt 只是载体上的展示信息，不影响取消匹配。
+     */
+    fun cancelSlotFuture(
+        context: Context, medId: String, slotKey: String?, slotTime: String?,
+        slotDate: LocalDate,
+    ) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val base = slotTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        fun fireAt(offsetMinutes: Long): LocalDateTime =
+            LocalDateTime.of(slotDate, base ?: LocalTime.MIDNIGHT).plusMinutes(offsetMinutes)
+        for (esc in 1..MAX_ESCALATION) {
+            am.cancel(pending(context, medId, slotKey, slotTime, slotDate,
+                fireAt(ESCALATION_STEP_MINUTES * esc), esc))
+        }
+        am.cancel(pending(context, medId, slotKey, slotTime, slotDate,
+            fireAt(SNOOZE_MINUTES), SNOOZE_ESCALATION, snooze = true))
     }
 }

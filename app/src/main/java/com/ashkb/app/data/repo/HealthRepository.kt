@@ -853,6 +853,14 @@ class HealthRepository(private val context: Context) {
     fun observeVitals(date: String): Flow<Vitals?> = vitalsDao.observeLatestByDate(date)
     fun observeVitalsBetween(from: String, to: String): Flow<List<Vitals>> = vitalsDao.observeBetween(from, to)
 
+    /**
+     * 当日最近一次体温读数（无记录返回 null）。
+     *
+     * v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示用——只看这一天的读数，
+     * 不跨天（昨天发不发热与今天要不要打这一针无关）。
+     */
+    suspend fun latestTemperature(date: String): Double? = vitalsDao.latestByDate(date)?.temperature
+
     suspend fun saveVitals(input: Vitals) = db.withTransaction {
         val existing = vitalsDao.latestByDate(input.date)
         // 同日只保留最新一条（upsert 按 id 覆盖，先查再用同一 id）

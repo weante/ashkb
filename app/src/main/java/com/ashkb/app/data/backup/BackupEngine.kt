@@ -194,20 +194,29 @@ object BackupEngine {
         }
     }
 
-    /** 逐行 JSON：列顺序 = 建表列序（确定性）；值类型保留（INTEGER→long / REAL→double / TEXT→string / NULL→null）。 */
+    /**
+     * 逐行 JSON：列顺序 = 建表列序（确定性）；值类型保留（INTEGER→long / REAL→double / TEXT→string / NULL→null）。
+     *
+     * v1.3.5（B1 / T19）：显式按 `PRAGMA table_info` 列清单查询而非 `SELECT *`。
+     * 迁移链里大量 `ALTER TABLE ADD COLUMN` 之后，部分 SQLite 实现（含 Robolectric 的语句缓存）
+     * 会让先前prepare过的 `SELECT *` 继续返回旧列集；显式列名既避开缓存陈旧，也保持列序确定。
+     */
     private fun readTable(db: SupportSQLiteDatabase, table: String): List<JSONObject> {
         val rows = mutableListOf<JSONObject>()
-        db.query("SELECT * FROM `$table`").use { c: Cursor ->
+        val cols = columnNamesOf(db, table)
+        if (cols.isEmpty()) return rows
+        val quoted = cols.joinToString(separator = "`, `", prefix = "`", postfix = "`")
+        db.query("SELECT $quoted FROM `$table`").use { c: Cursor ->
             while (c.moveToNext()) {
                 val o = JSONObject()
                 for (i in 0 until c.columnCount) {
-                    if (c.isNull(i)) { o.put(c.getColumnName(i), JSONObject.NULL); continue }
+                    if (c.isNull(i)) { o.put(cols[i], JSONObject.NULL); continue }
                     when (c.getType(i)) {
-                        Cursor.FIELD_TYPE_INTEGER -> o.put(c.getColumnName(i), c.getLong(i))
-                        Cursor.FIELD_TYPE_FLOAT -> o.put(c.getColumnName(i), c.getDouble(i))
-                        Cursor.FIELD_TYPE_BLOB -> o.put(c.getColumnName(i),
+                        Cursor.FIELD_TYPE_INTEGER -> o.put(cols[i], c.getLong(i))
+                        Cursor.FIELD_TYPE_FLOAT -> o.put(cols[i], c.getDouble(i))
+                        Cursor.FIELD_TYPE_BLOB -> o.put(cols[i],
                             java.util.Base64.getEncoder().encodeToString(c.getBlob(i)))
-                        else -> o.put(c.getColumnName(i), c.getString(i))
+                        else -> o.put(cols[i], c.getString(i))
                     }
                 }
                 rows.add(o)
@@ -245,29 +254,72 @@ object BackupEngine {
     )
 
     /**
-     * 恢复：事务内逐表 DELETE + INSERT（按 PRAGMA 列类型绑定），随后双校验。
-     * 调用方必须在调用前完成 pre-restore 快照（协议 §6 退路）。
+     * 恢复：**临时库 + Room 迁移链 + 原子写回**（v1.3.5 / 审查 B1 / T19）。
+     *
+     * 调用方必须在调用前完成 pre-restore 快照（协议 §6 退路）。流程：
+     *  1. 入参预检（format / schema_version / 表名白名单 / 附件文件名形状）——拒绝时主库零写入；
+     *  2. 按备份声明的 schema 版本从导出 schema 建临时库，写入备份行，
+     *     在主库之外做行数 + SHA-256 双校验（审查 P2：失败直接返回，主库零写入）；
+     *  3. 在临时库上跑 [AppDatabase.ALL_MIGRATIONS] 与老用户升级**同一条**迁移链到当前版本；
+     *  4. 主库事务内清空并写回迁移后的行，再逐表比对摘要自证写回无失真，最后提交。
+     *
+     * 为什么校验必须留在迁移**之前**：manifest 的 SHA-256 是备份原文的行摘要，而迁移本就会
+     * 有意识地改值（v7→v8 active→controlled、v8→v9 search_text、v21→v22 start_date/frequency）。
+     * 先按备份原文验真，再让迁移链产生当前版本口径——既保留篡改检测，又根除「每加一条回填
+     * 迁移就要在恢复路径手工抄一遍 SQL」的漏项（A1 的根因）。
+     *
      * R2：mode=FULL_ROLLBACK 时先清空全部用户表（含备份里没有的表）再重建，
-     * 真正回到备份时点；MERGE_TABLES 保持旧行为（备份里没有的表保留现状）。
-     * 双校验在事务内进行（审查 P2「事务后无回滚」）：任一表行数或 SHA-256 不匹配
-     * 即不 setTransactionSuccessful——endTransaction 整体回滚，库保持恢复前状态。
-     * 校验针对备份原文；R1 归一化（active→controlled，与迁移 v7→v8 同义）与 v9 检索列回填
-     * （kb_entries.search_text，与迁移 v8→v9 同义）都在校验通过后、提交前执行
-     * （否则改值必致对应表 SHA 误报不匹配）。
+     * 真正回到备份时点；MERGE_TABLES 只覆盖备份里包含的表（备份里没有的表保留现状）。
      */
     fun restore(
-        db: SupportSQLiteDatabase, payload: String,
+        context: Context,
+        db: SupportSQLiteDatabase,
+        payload: String,
         mode: RestoreMode = RestoreMode.MERGE_TABLES,
     ): VerifyResult {
+        val root = preflightRestore(payload, db)
+        val schema = root.optInt("schema_version")
+        val tables = root.getJSONObject("tables")
+        return try {
+            RestoreTempDatabase.open(context, schema).use { temp ->
+                val result = temp.db.beginRestoreTransaction {
+                    val names = tables.keys().asSequence().toList()
+                    for (t in names) insertTable(temp.db, t, tables.getJSONArray(t))
+                    // 针对备份原文的双校验：任一表行数 / SHA 不匹配即不提交，临时库作废，主库零写入
+                    verifyAgainst(temp.db, root.getJSONObject("manifest"), tables)
+                }
+                if (!result.rowsOk) return@use result
+
+                // 与老用户升级完全同一条迁移链（v1.3.5 / B1）：新增回填迁移无需再改恢复代码
+                RestoreTempDatabase.migrateToCurrent(temp.db, schema)
+                writeRestoredTables(db, temp.db, tables, mode)
+                result
+            }
+        } catch (e: Exception) {
+            // v1.2.11（R5 残留）：**不再把 `e.message` 拼进用户文案**。
+            // 此前 `resArgs = listOf(e.message.orEmpty())` 让这条自带 resId 的异常绕过了
+            // `BackupViewModel.errText` 的降级处理（resId != 0 时直接 `text(resId, args)`），
+            // 于是 `java.io.FileNotFoundException: /data/user/0/...` 这类原始文本原样糊到提示条上：
+            // 英文类名 + 绝对私有路径，对用户零信息量，还像是应用坏了。
+            // 现在用户看到的是「失败 + 已回滚」这句真正要紧的信息，原始异常与完整堆栈经 `cause`
+            // 交给 `BackupRepository.restore` 的 `CrashLogger.recordNonFatal` 落盘供排查。
+            throw BackupException(
+                "恢复写入失败：${e.message}", e,
+                resId = R.string.backup_err_engine_write_failed)
+        }
+    }
+
+    /** 事务开始前的全部拒绝条件（任一不满足即零写入）。 */
+    private fun preflightRestore(payload: String, db: SupportSQLiteDatabase): JSONObject {
         val root = JSONObject(payload)
         val schema = root.optInt("schema_version", 0)
-        if (schema <= 0) throw BackupException("备份缺少 schema_version", resId = R.string.backup_err_engine_no_schema)
+        if (schema <= 0) failRestore("备份缺少 schema_version", R.string.backup_err_engine_no_schema)
         val current = schemaVersion(db)
-        if (schema > current) throw BackupException(
+        if (schema > current) failRestore(
             "备份来自更高版本（schema $schema > 当前 $current），请先升级 APP",
             resId = R.string.backup_err_engine_schema_newer, resArgs = listOf(schema, current))
         val expectedFormat = root.optString("format")
-        if (expectedFormat != "ashkb-full") throw BackupException(
+        if (expectedFormat != "ashkb-full") failRestore(
             "备份格式不正确：$expectedFormat",
             resId = R.string.backup_err_engine_bad_format, resArgs = listOf(expectedFormat))
 
@@ -275,7 +327,7 @@ object BackupEngine {
         // R8：表名白名单——备份里的每个表必须存在于当前库（sqlite_master 动态发现），
         // 任一未知表名即整体拒绝（事务开始前校验，保证拒绝时零写入）
         val unknown = unknownTables(tables, tableNames(db).toHashSet())
-        if (unknown.isNotEmpty()) throw BackupException(
+        if (unknown.isNotEmpty()) failRestore(
             "备份包含当前数据库不存在的表，已整体拒绝：${unknown.joinToString("、")}",
             resId = R.string.backup_err_engine_unknown_tables, resArgs = listOf(unknown))
         // v1.2.21（独立审查 F1）：附件文件名的形状预检——与上面的表名白名单同一位置、同一强度：
@@ -283,53 +335,99 @@ object BackupEngine {
         // `checkup_attachments.file_name` 会被 AttachmentRepository.fileOf() 直接拼进文件路径，
         // 若来自攻击者备份的 `../../databases/app.db`，恢复后即可删除 / 读取 / 上传任意私有文件。
         val badNames = badAttachmentFileNames(tables)
-        if (badNames.isNotEmpty()) throw BackupException(
+        if (badNames.isNotEmpty()) failRestore(
             "备份包含非法附件文件名，已整体拒绝：${badNames.joinToString("、")}",
             resId = R.string.backup_err_engine_bad_attachment_name, resArgs = listOf(badNames))
+        return root
+    }
+
+    private fun failRestore(message: String, resId: Int, resArgs: List<Any> = emptyList()): Nothing =
+        throw BackupException(message, resId = resId, resArgs = resArgs)
+
+    /** 迁移后的临时库整表写回主库；逐表摘要自证，任一不符则整次事务回滚。 */
+    private fun writeRestoredTables(
+        db: SupportSQLiteDatabase,
+        temp: SupportSQLiteDatabase,
+        tables: JSONObject,
+        mode: RestoreMode,
+    ) {
         db.beginTransaction()
         try {
+            val targetTables = tableNames(db).toHashSet()
             if (mode == RestoreMode.FULL_ROLLBACK) {
-                for (t in tableNames(db)) db.execSQL("DELETE FROM `$t`")
+                for (t in targetTables) db.execSQL("DELETE FROM `$t`")
             }
-            val names = tables.keys().asSequence().toList()
-            for (t in names) {
-                insertTable(db, t, tables.getJSONArray(t))
+            val copyNames = when (mode) {
+                RestoreMode.FULL_ROLLBACK -> tableNames(temp)
+                RestoreMode.MERGE_TABLES -> tables.keys().asSequence().filter { it in targetTables }.toList()
             }
-            // 双校验（事务内，针对备份原文——归一化在其后）：失败则不提交，整体回滚
-            val result = verifyAgainst(db, root.getJSONObject("manifest"), tables)
-            if (result.rowsOk) {
-                // R1：旧备份归一化——v8 前导出的 disease_stage='active' 落库时并入 controlled；
-                // 校验已按备份原文通过，此处等价于恢复旧备份后补跑 v7→v8 的数据迁移
-                if (tables.has("profile")) {
-                    db.execSQL("UPDATE `profile` SET `disease_stage` = 'controlled' WHERE `disease_stage` = 'active'")
+            for (t in copyNames) copyTable(temp, db, t)
+            // 按列名排序取摘要：迁移库（ALTER 追加列）与 Room 新装库（实体声明序）列序不同，值相同
+            for (t in copyNames) {
+                check(canonicalTableSha(readTable(temp, t)) == canonicalTableSha(readTable(db, t))) {
+                    "表 $t 写回后与迁移结果不一致"
                 }
-                // v9：旧备份不含 kb_entries.search_text 列（insertTable 按名列表 INSERT，缺列即 NULL）——
-                // 按当前口径回填，等价于恢复旧备份后补跑 v8→v9；不回填则知识库搜索在恢复后整库失配。
-                // 表达式与 MIGRATION_8_9 / KbSearch.searchText 完全一致。
-                if (tables.has("kb_entries")) {
-                    db.execSQL(
-                        "UPDATE `kb_entries` SET `search_text` = " +
-                            "`title` || char(10) || `summary` || char(10) || `payload` " +
-                            "WHERE `search_text` IS NULL"
-                    )
-                }
-                db.setTransactionSuccessful()
             }
-            return result
-        } catch (e: Exception) {
-            // v1.2.11（R5 残留）：**不再把 `e.message` 拼进用户文案**。
-            // 此前 `resArgs = listOf(e.message.orEmpty())` 让这条自带 resId 的异常绕过了
-            // `BackupViewModel.errText` 的降级处理（resId != 0 时直接 `text(resId, args)`），
-            // 于是 `java.io.FileNotFoundException: /data/user/0/...` 这类原始文本原样糊到提示条上：
-            // 英文类名 + 绝对私有路径，对用户零信息量，还像是应用坏了。
-            // 现在用户看到的是「失败 + 已回滚」这句真正要紧的信息（事务未 setSuccessful ⇒ 整体回滚，
-            // 另有 pre-restore 快照兜底），原始异常与完整堆栈经 `cause` 交给
-            // `BackupRepository.restore` 的 `CrashLogger.recordNonFatal` 落盘供排查。
-            throw BackupException(
-                "恢复写入失败：${e.message}", e,
-                resId = R.string.backup_err_engine_write_failed)
+            db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+    /** 诊断用：列清单。 */
+    private fun columnNamesOf(db: SupportSQLiteDatabase, table: String): List<String> =
+        db.query("PRAGMA table_info(`$table`)").use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(1)) }
+        }
+
+    /** 行序无关、列序无关的摘要：用于写回自证（迁移库与 Room 新装库的列序不同）。 */
+    private fun canonicalTableSha(rows: List<JSONObject>): String {
+        val lines = rows.map { row ->
+            val cols = row.keys().asSequence().sorted().toList()
+            JSONObject().apply { cols.forEach { put(it, row.opt(it)) } }.toString()
+        }.sorted()
+        return sha256Hex(lines.joinToString("\n").toByteArray(Charsets.UTF_8))
+    }
+
+    /** 临时库上的短事务：写入备份行 + 双校验，失败即作废整个临时库。 */
+    private inline fun SupportSQLiteDatabase.beginRestoreTransaction(block: () -> VerifyResult): VerifyResult {
+        beginTransaction()
+        try {
+            val result = block()
+            if (result.rowsOk) setTransactionSuccessful()
+            return result
+        } finally {
+            endTransaction()
+        }
+    }
+
+    /** 按列类型把临时库一张表整表写回目标库（先清空目标表；两库均为当前版本同构 schema）。 */
+    private fun copyTable(from: SupportSQLiteDatabase, to: SupportSQLiteDatabase, table: String) {
+        val cols = mutableListOf<String>()
+        from.query("PRAGMA table_info(`$table`)").use { c ->
+            while (c.moveToNext()) cols.add(c.getString(1))
+        }
+        if (cols.isEmpty()) return
+        val quoted = cols.joinToString(separator = "`, `", prefix = "`", postfix = "`")
+        val stmt = to.compileStatement(
+            "INSERT OR REPLACE INTO `$table` ($quoted) VALUES (${cols.joinToString { "?" }})")
+        try {
+            from.query("SELECT $quoted FROM `$table`").use { c ->
+                while (c.moveToNext()) {
+                    cols.forEachIndexed { idx, _ ->
+                        when (c.getType(idx)) {
+                            Cursor.FIELD_TYPE_NULL -> stmt.bindNull(idx + 1)
+                            Cursor.FIELD_TYPE_INTEGER -> stmt.bindLong(idx + 1, c.getLong(idx))
+                            Cursor.FIELD_TYPE_FLOAT -> stmt.bindDouble(idx + 1, c.getDouble(idx))
+                            Cursor.FIELD_TYPE_BLOB -> stmt.bindBlob(idx + 1, c.getBlob(idx))
+                            else -> stmt.bindString(idx + 1, c.getString(idx))
+                        }
+                    }
+                    stmt.executeInsert()
+                }
+            }
+        } finally {
+            stmt.close()
         }
     }
 
@@ -423,19 +521,33 @@ object BackupEngine {
                 resId = R.string.backup_err_engine_bad_type,
                 resArgs = listOf(table, col, v::class.simpleName.orEmpty()))
 
+    /** v1.3.3（审查 A1）：`PRAGMA table_info` 的列类型名是否数值型（INTEGER 另见调用处的先判）。 */
+    private fun isNumericType(type: String): Boolean =
+        listOf("INT", "REAL", "FLOA", "DOUB", "NUM").any { type.contains(it) }
+
     private fun insertTable(db: SupportSQLiteDatabase, table: String, rows: JSONArray) {
         db.execSQL("DELETE FROM `$table`")
         if (rows.length() == 0) return
         // 列类型：PRAGMA table_info 决定绑定类型（INTEGER→long / REAL→double / 其他→string）
         val colTypes = mutableMapOf<String, String>()
+        // v1.3.3（审查 A1）：当前库「NOT NULL 且无列默认值」的列。旧备份的行里没有这些列时，
+        // SQLite 会直接拒绝整行（NOT NULL constraint failed）→ 整次恢复失败。两种库形态必须同行为：
+        // 迁移来的库列带 DEFAULT ''，而全新安装的库按实体生成 CREATE TABLE 时没有默认值。
+        // 缺的非空列这里补位（数值 0 / 文本 ''），恢复校验通过后再由回填 UPDATE 修正真实值。
+        val requiredNoDefault = mutableSetOf<String>()
         db.query("PRAGMA table_info(`$table`)").use { c ->
-            while (c.moveToNext()) colTypes[c.getString(1)] = c.getString(2).uppercase()
+            while (c.moveToNext()) {
+                colTypes[c.getString(1)] = c.getString(2).uppercase()
+                if (c.getInt(3) != 0 && c.isNull(4)) requiredNoDefault.add(c.getString(1))
+            }
         }
         for (i in 0 until rows.length()) {
             val row = rows.getJSONObject(i)
             val cols = mutableListOf<String>()
             val marks = mutableListOf<String>()
             row.keys().asSequence().forEach { cols.add(it); marks.add("?") }
+            val filled = requiredNoDefault.filter { it !in cols }
+            filled.forEach { cols.add(it); marks.add("?") }
             if (cols.isEmpty()) continue
             // v1.0.43：**列名也必须有白名单**。表名此前已过 unknownTables 校验，但列名直接取自
             // 备份 JSON 的键并拼进 SQL（`INSERT INTO t (`a`, `b`) ...`）——含反引号 / `)` 的键可
@@ -451,10 +563,13 @@ object BackupEngine {
                 cols.forEachIndexed { idx, col ->
                     val type = colTypes.getValue(col) // 已校验存在（见上方 unknown 检查）
                     val v = row.opt(col)
-                    when {
+                    // 旧备份缺列补位：只发生在上方 filled 里（当前库 NOT NULL 且无默认值的列）。
+                    if (col in filled) {
+                        if (isNumericType(type)) stmt.bindLong(idx + 1, 0L) else stmt.bindString(idx + 1, "")
+                    } else when {
                         v == null || v == JSONObject.NULL -> stmt.bindNull(idx + 1)
                         type.contains("INT") -> stmt.bindLong(idx + 1, asNumber(table, col, v).toLong())
-                        type.contains("REAL") || type.contains("FLOA") || type.contains("DOUB") || type.contains("NUM") ->
+                        isNumericType(type) ->
                             stmt.bindDouble(idx + 1, asNumber(table, col, v).toDouble())
                         v is Number -> stmt.bindString(idx + 1, v.toString())
                         v is Boolean -> stmt.bindLong(idx + 1, if (v) 1L else 0L)

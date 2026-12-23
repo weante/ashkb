@@ -120,7 +120,7 @@ fun KbDetailDialog(
                         SectionDivider()
                         PayloadBody(payload = payload)
                         SourceBlock(entry = entry, mine = mine)
-                        DisclaimerLine()
+                        DisclaimerLine(mine = mine)
                     }
                     SheetFooter(onDismiss = onDismiss, entryTitle = entry.title, onEdit = onEdit, onDelete = onDelete)
                 }
@@ -172,21 +172,24 @@ private fun TitleBlock(entry: KbEntry, overdue: Boolean, mine: Boolean) {
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = Spacing.xs),
     )
-    if (overdue || mine) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            if (overdue) {
-                StatusChip(
-                    text = stringResource(R.string.checkup_overdue_note),
-                    tone = StatusTone.Warning,
-                    icon = Icons.Rounded.Schedule,
-                )
-            }
-            if (mine) {
-                StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
-            }
+    // T14（D4）：种子条目（知识库与 itx-010 把关都是 AI）统一挂「AI 整理 · 未经临床复核」标签。
+    // 个人条目是我自己写的，不挂这个标签；标签只陈述事实，不弱化条目内容。
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        if (!mine) {
+            StatusChip(text = stringResource(R.string.knowledge_ai_unreviewed), tone = StatusTone.Info)
+        }
+        if (overdue) {
+            StatusChip(
+                text = stringResource(R.string.checkup_overdue_note),
+                tone = StatusTone.Warning,
+                icon = Icons.Rounded.Schedule,
+            )
+        }
+        if (mine) {
+            StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
         }
     }
 }
@@ -461,13 +464,23 @@ private fun SourceBlock(entry: KbEntry, mine: Boolean) {
 }
 
 @Composable
-private fun DisclaimerLine() {
+private fun DisclaimerLine(mine: Boolean) {
     Text(
         stringResource(R.string.knowledge_disclaimer),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = Spacing.lg, bottom = Spacing.lg),
     )
+    // T14（D4）：种子条目在免责声明下方补一句「AI 辅助整理、未经临床复核」的说明；
+    // 个人条目是我自己写的，不适用这句话。
+    if (!mine) {
+        Text(
+            stringResource(R.string.knowledge_ai_unreviewed_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = Spacing.lg),
+        )
+    }
 }
 
 /** 弹窗底部左侧的「编辑 / 删除」（只有个人条目才会走到这里，见 [KbDetailDialog]）。 */

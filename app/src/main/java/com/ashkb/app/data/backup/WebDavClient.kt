@@ -353,7 +353,12 @@ class WebDavClient(
      * 数分钟无反馈；列目录失败（服务器禁列）则本轮跳过，下轮再清，不阻塞备份。
      * X2：文件名带时间戳后同日可有多份——按日分组，保留集合内每天只留最晚一份。
      */
-    fun rotate(keepDaily: Int = 7, keepWeekly: Int = 4, keepMonthly: Int = 6): List<String> {
+    fun rotate(
+        keepDaily: Int = 7,
+        keepWeekly: Int = 4,
+        keepMonthly: Int = 6,
+        minKeep: Int = MIN_ROTATION_KEEP,
+    ): List<String> {
         val today = java.time.LocalDate.now()
         val keepDates = buildSet {
             (0 until keepDaily).forEach { add(today.minusDays(it.toLong())) }
@@ -361,7 +366,8 @@ class WebDavClient(
             (0 until keepMonthly).forEach { add(today.minusMonths(it.toLong())) }
         }.map { it.toString() }.toSet()
         val existing = listBackupFileNames()
-        val keep = dailyKeep(existing, keepDates)
+        // v1.3.3（审查 B3 / T17）：日期窗口之外再无条件保留最近 minKeep 份——时钟回拨不会清空备份
+        val keep = rotationKeep(existing, keepDates, minKeep)
         val removed = mutableListOf<String>()
         existing.filter { it !in keep }.forEach { name ->
             // v1.2.7（批次 14 / R4）：**删除前再守一道白名单**。`existing` 来自远端 PROPFIND 的回显
@@ -416,6 +422,9 @@ class WebDavClient(
     companion object {
         /** 1 MiB。写成常量而不是散落的 `1024 * 1024`：两处上限与超限文案都要用。 */
         const val BYTES_PER_MB: Long = 1024L * 1024L
+
+        /** v1.3.3（审查 B3 / T17）：轮换无论如何至少保留的最近备份份数（时钟回拨的兜底）。 */
+        const val MIN_ROTATION_KEEP: Int = 3
 
         /**
          * v1.0.86（批次 11 / D6）：**XML / 文本类响应**（PROPFIND 多状态）的上限。
@@ -569,6 +578,19 @@ class WebDavClient(
                     if (day in keepDates) names.maxByOrNull { backupSortKey(it) } else null
                 }
                 .toSet()
+
+        /**
+         * v1.3.3（审查 B3 / T17）：轮换的最终保留集合 = [dailyKeep] 的日期窗口结果 ∪
+         * 按文件名时间排最新的 [minKeep] 份（无论时钟如何都保留）。
+         *
+         * 原逻辑只看手机时钟：时钟被回拨（或系统时间不对）时保留日期全部早于备份日期，现有
+         * 备份一份都不在窗口内 → 整批被 DELETE。这一层兜底保证回拨时仍留下最近的 [minKeep] 份。
+         */
+        fun rotationKeep(existing: List<String>, keepDates: Set<String>, minKeep: Int): Set<String> {
+            val byWindow = dailyKeep(existing, keepDates)
+            if (minKeep <= 0) return byWindow
+            return byWindow + existing.sortedByDescending { backupSortKey(it) }.take(minKeep)
+        }
 
         /**
          * W4：按 response 块解析远程备份条目（href + getcontentlength + getlastmodified；

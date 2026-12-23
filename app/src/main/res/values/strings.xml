@@ -264,6 +264,8 @@
     <string name="knowledge_benefit">获益</string>
     <string name="knowledge_condition_allowed">条件允许</string>
     <string name="knowledge_disclaimer">本条目为患者教育参考，不替代医嘱。内容如与医生意见冲突，以医嘱为准。</string>
+    <string name="knowledge_ai_unreviewed">AI 整理 · 未经临床复核</string>
+    <string name="knowledge_ai_unreviewed_note">本条目由 AI 辅助整理并自查，未经临床医生复核，用药与就诊决定请以医嘱为准。</string>
     <string name="knowledge_drug_conflict">药效冲突</string>
     <string name="knowledge_education_tag">教育</string>
     <string name="knowledge_evidence_source">证据原文</string>
@@ -656,6 +658,10 @@
     <string name="today_yesterday_pending_hint">补记会写入 %1$s 的用药记录（不会算作今天）；若确实没吃，可在该药的「用药记录」里补一条跳过并写明原因</string>
     <string name="today_yesterday_pending_plan">计划 %1$s</string>
     <string name="today_yesterday_pending_mark">补记已服</string>
+    <!-- v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示（只提示、不阻断）。 -->
+    <string name="today_fever_gate_title">注射前请确认体温</string>
+    <string name="today_fever_gate_body">今天体温 %1$s℃，仍要记录注射吗？</string>
+    <string name="today_fever_gate_record">仍然记录</string>
     <string name="today_meds_section">今日用药</string>
     <string name="today_no_med_plan">今天没有用药计划</string>
     <string name="today_not_recorded">今日未记录</string>
@@ -1373,8 +1379,15 @@
     <string name="strong_reminder_taken">已服用</string>
     <string name="strong_reminder_later">稍后处理</string>
     <string name="strong_reminder_time_hint">计划时间 %1$s</string>
+    <string name="strong_reminder_action_failed">操作未完成，请重试</string>
     <string name="reminder_strong_privacy_switch">锁屏强提醒显示药名</string>
     <string name="reminder_strong_privacy_subtitle">关闭后锁屏上的强提醒只写「该服药了」，不出现药名与剂量；打卡不受影响</string>
+    <!-- v1.3.3（审查 A3 / D5）：注射漏服补注窗口可配置（默认 48 小时） -->
+    <string name="reminder_missed_inj_window_label">漏服补注窗口</string>
+    <string name="reminder_missed_inj_window_note">注射比计划时间晚多久内仍算「可尽快补注」，超过后指引会先联系医生。默认 48 小时，仅供参考，以医嘱为准。</string>
+    <string name="reminder_missed_inj_window_24">24 小时</string>
+    <string name="reminder_missed_inj_window_48">48 小时（默认）</string>
+    <string name="reminder_missed_inj_window_72">72 小时</string>
     <!-- v1.0.62 C11：电池白名单 / 自启动引导 / 测试提醒 -->
     <string name="reminder_battery">电池白名单</string>
     <string name="reminder_battery_ok">已加入，后台不被限制</string>

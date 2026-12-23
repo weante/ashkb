@@ -3,6 +3,9 @@ package com.ashkb.app.domain
 import androidx.annotation.StringRes
 import com.ashkb.app.R
 import com.ashkb.app.data.entity.Medication
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Locale
 
 /**
@@ -44,6 +47,8 @@ object MissedDose {
      * @param minutesLate 距计划时刻已过分钟数（< 0 或未超容差时由调用方传 0 或不调用）
      * @param isPrn     按需用药——无固定计划，不存在「漏服」，返回 null
      * @param immunosuppressant 免疫抑制类（生物制剂 / JAK / 传统 DMARD / 糖皮质激素）
+     * @param injectionWindowHours 注射补注窗口（小时）；默认 [INJECTION_WINDOW_HOURS]，
+     *   可由设置页配置（v1.3.3 审查 A3 / D5）——医生口径未定，故留开关而不是写死。
      * @return null = 无需指引（按需药 / 未超时）
      */
     fun guidance(
@@ -51,10 +56,11 @@ object MissedDose {
         minutesLate: Long,
         isPrn: Boolean,
         immunosuppressant: Boolean = false,
+        injectionWindowHours: Long = INJECTION_WINDOW_HOURS,
     ): Guidance? {
         if (isPrn || minutesLate <= 0L) return null
 
-        return if (route == "injection") injection(minutesLate, immunosuppressant)
+        return if (route == "injection") injection(minutesLate, immunosuppressant, injectionWindowHours)
         else oral(minutesLate)
     }
 
@@ -81,9 +87,9 @@ object MissedDose {
         contactDoctor = false,
     )
 
-    private fun injection(minutesLate: Long, immunosuppressant: Boolean): Guidance {
+    private fun injection(minutesLate: Long, immunosuppressant: Boolean, windowHours: Long): Guidance {
         // 用分钟直接比较：若先整除成小时再比，48h+1min 会被截断成 48h 而误判仍在窗口内
-        val inWindow = minutesLate <= INJECTION_WINDOW_HOURS * 60L
+        val inWindow = minutesLate <= windowHours * 60L
         return if (inWindow) {
             Guidance(
                 headlineRes = R.string.dom_missed_head_inj_window,
@@ -93,7 +99,7 @@ object MissedDose {
                         minutesLate,
                         R.string.dom_missed_inj_window_1_min,
                         R.string.dom_missed_inj_window_1_hour,
-                        extra = listOf(INJECTION_WINDOW_HOURS.toInt()),
+                        extra = listOf(windowHours.toInt()),
                     ),
                     ResText(R.string.dom_missed_inj_window_2),
                     ResText(
@@ -111,7 +117,7 @@ object MissedDose {
                         minutesLate,
                         R.string.dom_missed_inj_overdue_1_min,
                         R.string.dom_missed_inj_overdue_1_hour,
-                        extra = listOf(INJECTION_WINDOW_HOURS.toInt()),
+                        extra = listOf(windowHours.toInt()),
                         extraFirst = true,
                     ),
                     ResText(R.string.dom_missed_inj_overdue_2),
@@ -150,24 +156,44 @@ object MissedDose {
     /** 人话化的时间跨度：< 1 小时报分钟，否则报小时（保留一位小数）。 */
     private fun hoursText(minutesLate: Long): String = String.format(Locale.US, "%.1f", minutesLate / 60.0)
 
-    /** 从「现在」与计划时刻算已过分钟数（同一归属日内）。计划时刻非法 / 未到点返回 0。 */
-    fun minutesLate(scheduledTime: String?, nowMinutesOfDay: Int): Long {
+    /**
+     * 从「现在」与计划时刻算已过分钟数。
+     *
+     * 计划时刻只有「HH:mm」没有日期，取**最近一次**该时刻：当天已过该时刻则用当天，
+     * 尚未到则用昨天——这样 23:58 的计划在次日 00:02 仍报 4 分钟，而不是跨 0 点后
+     * 差值变负直接归零，漏服提示静默消失（审查 A1：旧版按「同一归属日」算，跨日即漏）。
+     * 计划时刻非法返回 0。今天该时刻尚未到点时，最近一次是昨天该时刻，返回正数（调用方
+     * `isMissed` 只在今天该时刻已过时才把槽位标成漏服并展示本指引）。
+     */
+    fun minutesLate(scheduledTime: String?, now: LocalDateTime): Long {
         if (scheduledTime.isNullOrBlank()) return 0L
         val parts = scheduledTime.split(":")
         if (parts.size != 2) return 0L
         val h = parts[0].toIntOrNull() ?: return 0L
         val m = parts[1].toIntOrNull() ?: return 0L
         if (h !in 0..23 || m !in 0..59) return 0L
-        val diff = nowMinutesOfDay - (h * 60 + m)
-        return if (diff > 0) diff.toLong() else 0L
+        val timeOfDay = LocalTime.of(h, m)
+        val scheduled = if (now.toLocalTime() >= timeOfDay) {
+            LocalDateTime.of(now.toLocalDate(), timeOfDay)
+        } else {
+            LocalDateTime.of(now.toLocalDate().minusDays(1), timeOfDay)
+        }
+        val diff = Duration.between(scheduled, now).toMinutes()
+        return if (diff > 0) diff else 0L
     }
 
     /** 便利入口：直接吃 Medication + 当前分钟数，内部判免疫抑制。 */
-    fun guidanceFor(med: Medication, minutesLate: Long, isPrn: Boolean): Guidance? =
+    fun guidanceFor(
+        med: Medication,
+        minutesLate: Long,
+        isPrn: Boolean,
+        injectionWindowHours: Long = INJECTION_WINDOW_HOURS,
+    ): Guidance? =
         guidance(
             route = med.route,
             minutesLate = minutesLate,
             isPrn = isPrn,
             immunosuppressant = EmergencyMeds.isImmunosuppressant(med.medClass),
+            injectionWindowHours = injectionWindowHours,
         )
 }

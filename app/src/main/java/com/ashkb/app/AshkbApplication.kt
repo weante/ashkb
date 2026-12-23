@@ -32,6 +32,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,6 +42,15 @@ import org.json.JSONObject
 class AshkbApplication : Application() {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * 启动期例行工作的句柄（[onCreate] 里那批异步初始化）。
+     *
+     * 生产代码不需要读它；测试需要确定性地等「冷启动编排」跑完，
+     * 再布置自己的夹具——否则测试与启动协程抢同一张库，断言会飘。
+     */
+    @Volatile
+    internal var startupJob: Job? = null
 
     /**
      * v1.0.86（批次 11）：全应用唯一的「今天」来源。
@@ -73,7 +83,7 @@ class AshkbApplication : Application() {
         // 让第一帧渲染就拿到正确容差——若等某个 Composable 首次调用才装载，会有一帧按默认 5%
         // 算出的「临界」闪一下再消失（列表逐行判定，闪的是所有行）。
         runCatching { LabBoundaryTolerance.ensureLoaded(this) }
-        appScope.launch {
+        startupJob = appScope.launch {
             // v1.0.40：启动期例行工作**整体兜底**。这里的异常发生在协程内（appScope 无
             // CoroutineExceptionHandler），会直接冒泡到线程未捕获处理器并杀进程——必须显式捕获，
             // 否则任何一步失败都会表现为「冷启动闪退」。
@@ -366,7 +376,12 @@ class AshkbApplication : Application() {
          * 英文设备首次拿到英文内容；中文设备则会因为语言没变而照常跳过——
          * 这正是 `KbSeedVersionGateTest` 的指纹要**同时**覆盖中英两份清单的原因。
          */
-        internal const val KB_SEED_VERSION = 14
+         /**
+          * 15 = v1.3.4（审查报告 · T14 第二半）：知识库新增三条显式「待问医生」条目
+          * （`edu-ask-001` 注射漏服补注窗口 / `edu-ask-002` 活疫苗停药窗口 / `edu-ask-003` 化验与预警阈值），
+          * 中英各三条；SYS 层级、未经临床复核，见 `kb_seed_edu.json`。
+          */
+         internal const val KB_SEED_VERSION = 15
 
         private const val PREFS = "app_prefs"
         private const val KEY_SEED_VERSION = "kb_seed_version"
@@ -392,7 +407,7 @@ class AshkbApplication : Application() {
         private const val LANG_ZH = "zh"
 
         /**
-         * 种子文件清单（48 条 = itx 15 / exc 15（红10+黑5）/ fdg 6 / emr 5 / edu 7（含阈值 2））。
+          * 种子文件清单（51 条 = itx 15 / exc 15（红10+黑5）/ fdg 6 / emr 5 / edu 10（含阈值 2、待问医生 3））。
          *
          * 内部可见（不是 `private`）：`KbSeedVersionGateTest` 的内容指纹**必须覆盖同一份清单**，
          * 否则「少改一个文件 / 改了一个没登记的文件」就能绕过那道门——这正是它要防的事。

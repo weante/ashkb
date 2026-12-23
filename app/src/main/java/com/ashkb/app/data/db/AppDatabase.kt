@@ -598,12 +598,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `supplements` ADD COLUMN `weekly_weekday2` INTEGER")
                 db.execSQL("ALTER TABLE `supplements` ADD COLUMN `cycle_days` INTEGER")
                 db.execSQL("ALTER TABLE `supplements` ADD COLUMN `start_date` TEXT NOT NULL DEFAULT ''")
-                db.execSQL(
-                    "UPDATE supplements SET start_date = substr(created_at, 1, 10) WHERE start_date = ''"
-                )
-                db.execSQL(
-                    "UPDATE supplements SET frequency = 'DAILY' WHERE frequency = 'daily' OR frequency IS NULL"
-                )
+                backfillSupplementSchedule(db)
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `planned_supplement_slots` (" +
                         "`id` TEXT NOT NULL, `date` TEXT NOT NULL, `sup_id` TEXT NOT NULL, " +
@@ -621,6 +616,23 @@ abstract class AppDatabase : RoomDatabase() {
                         "ON `planned_supplement_slots` (`date`, `sup_id`, `slot_key`)"
                 )
             }
+        }
+
+        /**
+         * v1.3.5（审查 B1 / T19）：当前版本补剂排期的**唯一**回填口径。
+         *
+         * 由 [MIGRATION_21_22] 与恢复链路（`RestoreTempDatabase.migrateToCurrent`）共用：
+         * 前者解决 21→22 升级，后者在跑完迁移链后兜住「全新安装的 v22 库里 startDate 默认空串」
+         * 写进备份再恢复的情形。两处共用同一函数，避免恢复路径再次手抄 SQL 造成 A1 复发。
+         */
+        internal fun backfillSupplementSchedule(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "UPDATE supplements SET start_date = substr(created_at, 1, 10) " +
+                    "WHERE start_date IS NULL OR start_date = ''"
+            )
+            db.execSQL(
+                "UPDATE supplements SET frequency = 'DAILY' WHERE frequency = 'daily' OR frequency IS NULL"
+            )
         }
 
         /**

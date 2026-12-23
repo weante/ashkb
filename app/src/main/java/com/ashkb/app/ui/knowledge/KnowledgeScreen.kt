@@ -469,26 +469,27 @@ private fun KbListCard(
         ) {
             // 状态胶囊只在「确实有状态」时出现，且用状态点而不是图标——一屏里连着四五枚带图标的
             // 28dp 胶囊会把标题压下去半行（v1.0.90 的挤压教训），点只有 6dp，安静得多。
-            // 四个状态位取「任一」，用集合判定而不是 4 个 `||`：detekt 的 ComplexCondition 阈值是 4
-            val hasStatus = listOf(highRisk, mine, hasNote, overdue).any { it }
-            if (hasStatus) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                ) {
-                    if (highRisk) {
-                        StatusChip(text = stringResource(R.string.knowledge_high_risk), tone = StatusTone.Danger)
-                    }
-                    if (mine) {
-                        StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
-                    }
-                    if (hasNote) {
-                        StatusChip(text = stringResource(R.string.kb_note_has_tag), tone = StatusTone.Info)
-                    }
-                    if (overdue) {
-                        StatusChip(text = stringResource(R.string.checkup_overdue_short), tone = StatusTone.Warning)
-                    }
+            // T14（D4）：种子条目的「AI 整理 · 未经临床复核」是常驻标签（列表是多数人唯一会看的地方），
+            // 所以这行胶囊行对种子条目总会出现；个人条目仍只在有状态时出现。
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                if (!mine) {
+                    StatusChip(text = stringResource(R.string.knowledge_ai_unreviewed), tone = StatusTone.Info)
+                }
+                if (highRisk) {
+                    StatusChip(text = stringResource(R.string.knowledge_high_risk), tone = StatusTone.Danger)
+                }
+                if (mine) {
+                    StatusChip(text = stringResource(R.string.kb_user_badge), tone = StatusTone.Brand)
+                }
+                if (hasNote) {
+                    StatusChip(text = stringResource(R.string.kb_note_has_tag), tone = StatusTone.Info)
+                }
+                if (overdue) {
+                    StatusChip(text = stringResource(R.string.checkup_overdue_short), tone = StatusTone.Warning)
                 }
             }
             // v1.3.2：标题升到 titleMedium（16sp / 半粗）。原 titleSmall（14sp）与摘要同号，

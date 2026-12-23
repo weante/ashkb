@@ -83,6 +83,16 @@ interface MedicationDao {
     @Query("UPDATE medications SET is_archived = 1, updated_at = :now WHERE id = :id")
     suspend fun archive(id: String, now: String)
 
+    /**
+     * v1.3.3（审查 A5）：只更新注射部位——打卡侧不再整行覆盖 [Medication]。
+     *
+     * 旧写法 `upsert(med.copy(injLastSite = ...))` 是整行写回：updated_at 被打卡时间改写，
+     * 且同一行上任何并发改动（如刚物化的计划槽位对应字段）都会被这份过期快照抹掉。
+     * 打卡只该动「上次注射部位」这一列。
+     */
+    @Query("UPDATE medications SET inj_last_site = :site WHERE id = :id")
+    suspend fun updateInjSite(id: String, site: String)
+
     /** v1.0.48：已停用（归档）药品——药单「已停用药品」区用，按停用时间倒序 */
     @Query("SELECT * FROM medications WHERE is_archived = 1 ORDER BY updated_at DESC")
     fun observeArchived(): Flow<List<Medication>>

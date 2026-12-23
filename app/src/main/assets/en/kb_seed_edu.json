@@ -188,5 +188,83 @@
       "note": "Advisory, not diagnostic — BASDAI is a patient self-assessment tool. The rule was adjusted once in version 1.1.2: the old criterion required “2 times within 14 days”, but the default BASDAI reminder cycle is 28 days, so under the default configuration a second record can never accumulate and the alert would become a rule that never fires; version 1.1.3 aligned the copy with the implementation",
       "app_link": "basdai_records trend linkage (marked above threshold on the trend page in the Data tab)"
     }
+  },
+  {
+    "id": "edu-ask-001",
+    "category": "edu",
+    "title": "Ask your doctor (1): How late can a missed biologic injection be made up?",
+    "summary": "This App uses a 48-hour default for the \"still within the common catch-up window\" prompt (configurable to 24 / 48 / 72 hours in settings). It is a generic placeholder, not a catch-up plan for your specific medicine.",
+    "severity_level": "medium",
+    "applicable_scene": "Missed-injection guidance dialog; \"Ask your doctor\" topics on the follow-up preparation page",
+    "source_name": "Built-in system list of questions for your doctor (AI-prepared, not clinically reviewed; App-defined rule, not a label or guideline provision)",
+    "source_url": "",
+    "source_tier": "SYS",
+    "adapted_at": "2026-12-24",
+    "review_due": "2027-06-24",
+    "version": 1,
+    "payload": {
+      "key": "doctor_question_injection_missed_window",
+      "content": "Different biologics handle a missed dose differently: some allow a catch-up dose when enough of the interval remains, while others require skipping that dose and resuming at the next scheduled time. This App cannot decide a catch-up dose for your specific medicine and situation; the 48-hour window is only a default reminder to check the label and contact your doctor.",
+      "condition": "When an injection is not checked in on its scheduled day and the selected window (default 48 hours) has passed, the App prompts you to contact your doctor; whether to catch up is decided by the doctor.",
+      "action": [
+        "At your next visit, ask your doctor: for my medicine, how many hours after a missed injection can I still make it up? Past that window, should I catch up, skip it, or wait for the next scheduled injection?",
+        "If I do catch up, should the next injection date be shifted? If so, ask your doctor for the exact date and adjust the medication list manually (this App does not automatically shift all later injection dates)",
+        "Record your doctor's answer in your personal note so future missed doses follow that individualized plan"
+      ],
+      "note": "This is a list of questions to confirm, not catch-up advice; never double a dose or change your later injection schedule on your own.",
+      "app_link": "MissedDose.injection window (configurable 24/48/72 hours via ReminderConfigRepository); follow-up preparation doctor topics"
+    }
+  },
+  {
+    "id": "edu-ask-002",
+    "category": "edu",
+    "title": "Ask your doctor (2): How long must biologics be held around a live vaccine?",
+    "summary": "The live-vaccine holding windows in this App were AI-prepared from general ACR 2022 tables and have not been clinically reviewed; your doctor must confirm the actual hold and resume timing for your medicines and condition.",
+    "severity_level": "medium",
+    "applicable_scene": "Recording a live vaccine while immunosuppressants are on the medication list; follow-up preparation vaccine topics",
+    "source_name": "Built-in system list of questions for your doctor (AI-prepared, not clinically reviewed; windows drawn from general ACR 2022 tables, individualized schedule confirmed by your doctor)",
+    "source_url": "",
+    "source_tier": "SYS",
+    "adapted_at": "2026-12-24",
+    "review_due": "2027-06-24",
+    "version": 1,
+    "payload": {
+      "key": "doctor_question_live_vaccine_window",
+      "content": "The general windows shown by the App are: biologics held for 1 dosing interval before and 4 weeks after a live vaccine; JAK inhibitors held 1 week before and 4 weeks after; glucocorticoids have separate dose-based rules. These are population-level guideline suggestions, not your personal holding plan.",
+      "condition": "When immunosuppressants are on the medication list and a live vaccine is recorded, the App shows a check prompt requiring doctor confirmation; any medicine adjustment is decided by the doctor.",
+      "action": [
+        "Before scheduling any live vaccine, show your complete medication list to your doctor and confirm how long each medicine must be held before and after vaccination",
+        "Ask whether disease activity, recent infection, or other medicines affect the timing of this vaccination",
+        "Never stop biologics, JAK inhibitors, or steroids on your own to make room for a vaccine; both holding and resuming must be confirmed by your doctor"
+      ],
+      "note": "Non-live (inactivated / recombinant) vaccines are generally not subject to the live-vaccine holding windows; confirm the details with your vaccination clinic and doctor.",
+      "app_link": "itx-010 / itx-012 live-vaccine checks; vaccine_records doctor confirmation; follow-up preparation vaccine topics"
+    }
+  },
+  {
+    "id": "edu-ask-003",
+    "category": "edu",
+    "title": "Ask your doctor (3): Which lab and alert thresholds should I follow?",
+    "summary": "The App's fallback upper limits (ESR 20 mm/h, CRP 8 mg/L) and alerts such as fever 38.5 C and BASDAI 4.0 are generic references (AI-prepared, not clinically reviewed), not replacements for your laboratory's reference range or your doctor's targets.",
+    "severity_level": "medium",
+    "applicable_scene": "Lab results above the reference range or near a boundary; \"Ask your doctor\" topics on the follow-up preparation page",
+    "source_name": "Built-in system list of questions for your doctor (AI-prepared, not clinically reviewed; generic references, not individualized targets)",
+    "source_url": "",
+    "source_tier": "SYS",
+    "adapted_at": "2026-12-24",
+    "review_due": "2027-06-24",
+    "version": 1,
+    "payload": {
+      "key": "doctor_question_lab_thresholds",
+      "content": "The reference range printed on your lab report takes priority over the App's fallback values; limits vary between laboratories and methods, and high-sensitivity CRP differs substantially from standard CRP. High or near-boundary markers on the trend page are reminders only: they are neither a diagnosis nor a reason to change medication immediately.",
+      "condition": "Markers are shown when a result is above the upper reference limit or near a boundary; the App prefers the report's own reference range and uses a fallback only when it is missing.",
+      "action": [
+        "At your next visit, ask your doctor: what are my individual target values for ESR and CRP, and how often should I retest?",
+        "Confirm which values or changes require contacting you early and which can wait until the next scheduled visit",
+        "Enter the laboratory reference range from the original report so the App does not fall back to generic values; do not mix high-sensitivity and standard CRP in one trend"
+      ],
+      "note": "This App does not provide individualized lab interpretation or dose decisions; ask your doctor to explain abnormal results.",
+      "app_link": "ClinicalThresholds (ESR_HIGH 20 / CRP_HIGH 8 / FEVER_ALERT 38.5 / BASDAI_HIGH 4.0); LabTrend.threshold; edu-th-001 / edu-th-002"
+    }
   }
 ]

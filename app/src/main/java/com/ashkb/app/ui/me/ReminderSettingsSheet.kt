@@ -79,6 +79,8 @@ fun ReminderSettingsSheet(onDismiss: () -> Unit) {
     var sedentaryInterval by remember { mutableIntStateOf(cfg.sedentaryIntervalMin()) }
     // v1.2.22（F2）：末级强提醒（全屏）的药名隐私开关
     var strongShowMedication by remember { mutableStateOf(cfg.strongReminderShowMedication()) }
+    // v1.3.3（审查 A3 / D5）：注射漏服补注窗口（小时）
+    var missedInjWindow by remember { mutableLongStateOf(cfg.missedInjectionWindowHours()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         // v1.2.15（外部审查 §U-2）：原先没有滚动。这一页在小屏 + 大字号下会把最底下的
@@ -245,6 +247,16 @@ fun ReminderSettingsSheet(onDismiss: () -> Unit) {
                 },
             )
 
+            // ---- v1.3.3（审查 A3 / D5）：注射漏服补注窗口 ----
+            // 只改 prefs，无需重排闹钟——漏服指引在弹窗展示那一刻读配置
+            MissedInjectionWindowSection(
+                selected = missedInjWindow,
+                onSelect = { hours ->
+                    missedInjWindow = hours
+                    cfg.setMissedInjectionWindowHours(hours)
+                },
+            )
+
             // ---- BASDAI 评估周期 ----
             Text(
                 stringResource(R.string.reminder_basdai_cycle_label),
@@ -291,6 +303,40 @@ fun ReminderSettingsSheet(onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.common_close)) }
+        }
+    }
+}
+
+/** v1.3.3（审查 A3 / D5）：注射漏服补注窗口选择（24 / 48 / 72 小时）。 */
+@Composable
+private fun MissedInjectionWindowSection(selected: Long, onSelect: (Long) -> Unit) {
+    Text(
+        stringResource(R.string.reminder_missed_inj_window_label),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = Spacing.sm),
+    )
+    Text(
+        stringResource(R.string.reminder_missed_inj_window_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        ReminderConfigRepository.MISSED_INJ_WINDOW_CHOICES.forEach { hours ->
+            FilterChip(
+                selected = selected == hours,
+                onClick = { onSelect(hours) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (hours) {
+                                24L -> R.string.reminder_missed_inj_window_24
+                                72L -> R.string.reminder_missed_inj_window_72
+                                else -> R.string.reminder_missed_inj_window_48
+                            },
+                        ),
+                    )
+                },
+            )
         }
     }
 }

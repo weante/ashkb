@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -76,8 +78,10 @@ import com.ashkb.app.R
 import com.ashkb.app.data.entity.InjSite
 import com.ashkb.app.data.entity.Medication
 import com.ashkb.app.data.entity.SkipReason
+import com.ashkb.app.data.repo.ReminderConfigRepository
 import com.ashkb.app.data.repo.TodayItem
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.InjectionFeverPrompt
 import com.ashkb.app.domain.MinimalMode
 import com.ashkb.app.domain.MissedDose
 import com.ashkb.app.domain.PendingDoses
@@ -187,6 +191,10 @@ fun TodayScreen(
     var postponeTarget by remember { mutableStateOf<TodayItem?>(null) }
     var missedGuideTarget by remember { mutableStateOf<TodayItem?>(null) }
 
+    // v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示目标。写入点同样是卡片回调（药品卡 /
+    // 补记卡），故与四个弹层 target 同住根级；它不是 Flow，不会自己发射。
+    var feverGate by remember { mutableStateOf<FeverGateSource?>(null) }
+
     // v1.0.84（批次 9）：进页 / 回前台各跟系统时钟对一次日期（实现见 RefreshDateOnResume）
     RefreshDateOnResume(vm = vm)
 
@@ -231,7 +239,8 @@ fun TodayScreen(
         // 缺口背景（2026-09-30 真机实测）：23:55 那剂的追问落在次日 00:25，用户被提醒后回到应用
         // 只能给「今天」的槽位打卡 → 昨天那剂永远补不上、今天那剂却被提前记录。通知上的「已服用」
         // 走的是槽位所属日（v1.0.73），但用户往往直接回应用，故必须有这个入口。
-        yesterdayPendingSection(vm = vm, todayDate = todayDate)
+        // v1.3.3（审查 B15 / T13）：补记卡上的注射剂同样先过发热软提示（按补记归属日的体温）。
+        yesterdayPendingSection(vm = vm, todayDate = todayDate, onGate = { feverGate = it })
 
         // 药品列表 + 四态卡片（四个弹层的状态与渲染都在根级，理由见类注释）
         medCardItems(
@@ -243,12 +252,19 @@ fun TodayScreen(
             onOpenMeds = onOpenMeds,
             callbacks = MedCardCallbacks(
                 onCheckIn = { item ->
-                    // 注射剂（且非按需）要先选部位，其余直接打卡——旧实现在 onCheckIn 里的同一个分支
-                    if (item.med.route == "injection" && !item.isPrn) injTarget = item else vm.checkIn(item)
+                    // v1.3.3（审查 B15 / T13）：注射剂（且非按需）先过发热软提示，再选部位；
+                    // 其余直接打卡——旧实现在 onCheckIn 里的同一个分支
+                    if (item.med.route == "injection" && !item.isPrn) feverGate = FeverGateSource.Today(item)
+                    else vm.checkIn(item)
                 },
                 onSkip = { skipTarget = it },
                 onPostpone = { postponeTarget = it },
-                onPrnTaken = { vm.checkIn(it) },
+                // v1.3.3：按需注射同样先过发热软提示——PRN 生物制剂恰恰常在发热时用，
+                // 这条路径此前完全绕过确认
+                onPrnTaken = { item ->
+                    if (item.med.route == "injection") feverGate = FeverGateSource.Today(item)
+                    else vm.checkIn(item)
+                },
                 onMissedGuide = { missedGuideTarget = it },
             ),
         )
@@ -261,27 +277,37 @@ fun TodayScreen(
         item { Spacer(Modifier.height(Spacing.xxl)) }
     }
 
-    // 四个弹层在 `LazyColumn` 之外渲染（与旧实现位置相同）：AlertDialog 是独立窗口，不参与列表布局
-    TodayDialogs(
+    // v1.3.3（审查 B15 / T13）：注射打卡入口的第二段——「仍然记录」之后：排定的注射先选部位
+    // （InjSiteDialog），按需的直接落库。这段分支连同五个弹层的渲染一起收进
+    // [TodayDialogHost]（detekt `LongMethod` / `CyclomaticComplexMethod`：留在根部会越过 80 行 / 15）。
+    fun clearDialog(which: TodayDialog) {
+        when (which) {
+            TodayDialog.SKIP -> skipTarget = null
+            TodayDialog.INJ_SITE -> injTarget = null
+            TodayDialog.POSTPONE -> postponeTarget = null
+            TodayDialog.MISSED_GUIDE -> missedGuideTarget = null
+            TodayDialog.FEVER -> feverGate = null
+        }
+    }
+
+    // 五个弹层在 `LazyColumn` 之外渲染（与旧实现位置相同）：AlertDialog 是独立窗口，不参与列表布局
+    TodayDialogHost(
         vm = vm,
         pending = TodayDialogTargets(
             skip = skipTarget,
             injSite = injTarget,
             postpone = postponeTarget,
             missedGuide = missedGuideTarget,
+            fever = feverGate,
         ),
         // v1.1.1（MEDIUM-4）：顺延对话框要的「今天」由**根部这一份**传下去。
         // 不在 TodayDialogs 里再收一次 vm.todayDate：那样同屏就有两个「今天」，
         // 正是批次 9 修掉的缺陷（`TodayScreenStateScopeTest` 会红）。
         today = todayDate,
-        onClear = { which ->
-            when (which) {
-                TodayDialog.SKIP -> skipTarget = null
-                TodayDialog.INJ_SITE -> injTarget = null
-                TodayDialog.POSTPONE -> postponeTarget = null
-                TodayDialog.MISSED_GUIDE -> missedGuideTarget = null
-            }
-        },
+        onStartInjection = { injTarget = it },
+        onCheckIn = vm::checkIn,
+        onCheckInYesterday = vm::checkInYesterday,
+        onClear = ::clearDialog,
     )
 
     // v1.0.65 B12：连续 3 天无核心记录 → 问原因；身体不适 / 住院 → 极简模式
@@ -289,16 +315,72 @@ fun TodayScreen(
     MinimalPromptDialog(vm = vm)
 }
 
-/** 四个弹层各自的打开目标（`null` = 关着）。收成一组，让 [TodayDialogs] 的形参停在 3 个。 */
+/**
+ * 五个弹层的宿主：渲染 + 「发热软提示 → 原打卡路径」的路由。
+ *
+ * v1.3.3（审查 B15 / T13）从 `TodayScreen` 抽出：根部要同时容纳列表骨架与弹层路由时越过
+ * detekt 的 `LongMethod`（80 行）/ `CyclomaticComplexMethod`（15）。状态仍在根部持有
+ * （写入点在卡片回调里，见 `TodayScreen` 类注释），这里只接值 + 三个打卡入口回调。
+ */
+@Composable
+private fun TodayDialogHost(
+    vm: TodayViewModel,
+    pending: TodayDialogTargets,
+    /** v1.1.1（MEDIUM-4）：根部那一份「今天」——顺延对话框据此算目标日，不再自己读系统时钟。 */
+    today: LocalDate,
+    /** 排定注射「仍然记录」后的第一段：开注射部位选择（写根部的 injTarget）。 */
+    onStartInjection: (TodayItem) -> Unit,
+    onCheckIn: (TodayItem) -> Unit,
+    onCheckInYesterday: (PendingDoses.Pending) -> Unit,
+    onClear: (TodayDialog) -> Unit,
+) {
+    // 注射打卡的第二段——「仍然记录」之后：排定的注射先选部位，按需的直接落库。
+    // 局部函数让 [TodayDialogs] 的 onFeverRecord 与 onCheckIn 路径共用同一段「排定 / 按需」
+    // 分支（两边各写一份迟早会漂移）。
+    fun recordInjection(item: TodayItem) {
+        if (item.med.route == "injection" && !item.isPrn) onStartInjection(item) else onCheckIn(item)
+    }
+
+    // v1.3.3（审查 B15 / T13）：发热软提示选「仍然记录」→ 回到该剂量原本的打卡路径；
+    // 选「取消」只关提示，不写任何东西（只提示、不阻断的「取消」侧）——清空统一走 onClear。
+    TodayDialogs(
+        vm = vm,
+        pending = pending,
+        today = today,
+        onClear = onClear,
+        onFeverRecord = { source ->
+            when (source) {
+                is FeverGateSource.Today -> if (source.item.isPrn) onCheckIn(source.item) else recordInjection(source.item)
+                is FeverGateSource.Yesterday -> onCheckInYesterday(source.pending)
+            }
+        },
+        onFeverCancel = { onClear(TodayDialog.FEVER) },
+    )
+}
+
+/** 五个弹层各自的打开目标（`null` = 关着）。收成一组，让 [TodayDialogs] 的形参停在 3 个。 */
 private data class TodayDialogTargets(
     val skip: TodayItem?,
     val injSite: TodayItem?,
     val postpone: TodayItem?,
     val missedGuide: TodayItem?,
+    /** v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示（今日卡 / 补记卡）。 */
+    val fever: FeverGateSource?,
 )
 
-/** 弹层标识：清空回调据此只清一个（比四个 `() -> Unit` 形参更省，也更难写错）。 */
-private enum class TodayDialog { SKIP, INJ_SITE, POSTPONE, MISSED_GUIDE }
+/** 弹层标识：清空回调据此只清一个（比五个 `() -> Unit` 形参更省，也更难写错）。 */
+private enum class TodayDialog { SKIP, INJ_SITE, POSTPONE, MISSED_GUIDE, FEVER }
+
+/**
+ * v1.3.3（审查 B15 / T13）：发热软提示的来源。
+ *
+ * 两个入口的「之后」不同：今日卡上排定的注射选「仍然记录」后还要选部位、按需注射直接落库；
+ * 昨日补记卡则回 [TodayViewModel.checkInYesterday]（按补记归属日）。
+ */
+private sealed interface FeverGateSource {
+    data class Today(val item: TodayItem) : FeverGateSource
+    data class Yesterday(val pending: PendingDoses.Pending) : FeverGateSource
+}
 
 /**
  * v1.0.84（批次 9）：进页 / 回前台各跟系统时钟对一次日期。
@@ -323,7 +405,7 @@ private fun RefreshDateOnResume(vm: TodayViewModel) {
 }
 
 /**
- * 卡片点击触发的四个弹层（跳过原因 / 注射部位 / 注射顺延 / 漏服指引）。
+ * 卡片点击触发的五个弹层（跳过原因 / 注射部位 / 注射顺延 / 漏服指引 / 注射前发热软提示）。
  *
  * v1.0.87（批次 12）从 `TodayScreen` 抽出：根部函数要同时容纳列表骨架与这四个弹层，
  * 会越过 detekt 的 `LongMethod`（80 行）。抽出后职责也更清楚——根部只管「屏上有哪几块」，
@@ -337,6 +419,9 @@ private fun TodayDialogs(
     /** v1.1.1（MEDIUM-4）：根部那一份「今天」——顺延对话框据此算目标日，不再自己读系统时钟。 */
     today: LocalDate,
     onClear: (TodayDialog) -> Unit,
+    /** v1.3.3（审查 B15 / T13）：发热软提示「仍然记录」→ 执行原打卡路径；「取消」→ 只关提示。 */
+    onFeverRecord: (FeverGateSource) -> Unit,
+    onFeverCancel: () -> Unit,
 ) {
     pending.skip?.let { target ->
         SkipDialog(
@@ -377,6 +462,54 @@ private fun TodayDialogs(
     pending.missedGuide?.let { target ->
         MissedDoseDialog(item = target, onDismiss = { onClear(TodayDialog.MISSED_GUIDE) })
     }
+
+    pending.fever?.let { source ->
+        FeverPromptDialog(
+            vm = vm,
+            source = source,
+            today = today,
+            onRecord = { onFeverRecord(source) },
+            onCancel = onFeverCancel,
+        )
+    }
+}
+
+/**
+ * v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示——只提示、不阻断。
+ *
+ * 体温是异步查的，打开弹层到查完之间不渲染任何内容；查完发现不该提示（体温未达阈值 /
+ * 无当日记录 / 药已删除）就**自动放行原打卡路径**，不能让用户对着一个「什么都没发生」的
+ * 空弹层以为打卡失败了。
+ */
+@Composable
+private fun FeverPromptDialog(
+    vm: TodayViewModel,
+    source: FeverGateSource,
+    today: LocalDate,
+    onRecord: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var prompt by remember(source) { mutableStateOf<InjectionFeverPrompt?>(null) }
+    LaunchedEffect(source) {
+        val result = when (source) {
+            is FeverGateSource.Today -> vm.injectionFeverPrompt(source.item.med, today)
+            is FeverGateSource.Yesterday -> vm.injectionFeverPrompt(source.pending.medId, source.pending.date)
+        }
+        prompt = result
+        if (result == null) onRecord()
+    }
+    val p = prompt ?: return
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.today_fever_gate_title)) },
+        text = { Text(stringResource(R.string.today_fever_gate_body, p.temperatureText)) },
+        confirmButton = {
+            TextButton(onClick = onRecord) { Text(stringResource(R.string.today_fever_gate_record)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 /**
@@ -478,13 +611,21 @@ private fun QuickEntryRow(
  * 「昨天」由**入参的今天**推导（[yesterdayIso]），不从 section 里再读一次系统时钟——
  * 那正是批次 9 修掉的「卡里按系统时钟的昨天算、标题按日期流的昨天显示」的缺口。
  */
-private fun LazyListScope.yesterdayPendingSection(vm: TodayViewModel, todayDate: LocalDate) {
-    item { YesterdayPendingCard(vm = vm, todayDate = todayDate) }
+private fun LazyListScope.yesterdayPendingSection(
+    vm: TodayViewModel,
+    todayDate: LocalDate,
+    onGate: (FeverGateSource) -> Unit,
+) {
+    item { YesterdayPendingCard(vm = vm, todayDate = todayDate, onGate = onGate) }
 }
 
 /** 补记卡本体：自己收 `yesterdayPending`（本批下移的六条流之一），无待补时整块不渲染。 */
 @Composable
-private fun YesterdayPendingCard(vm: TodayViewModel, todayDate: LocalDate) {
+private fun YesterdayPendingCard(
+    vm: TodayViewModel,
+    todayDate: LocalDate,
+    onGate: (FeverGateSource) -> Unit,
+) {
     val pending by vm.yesterdayPending.collectAsStateWithLifecycle()
     if (pending.isEmpty()) return
 
@@ -511,7 +652,7 @@ private fun YesterdayPendingCard(vm: TodayViewModel, todayDate: LocalDate) {
                     )
                 }
                 OutlinedButton(
-                    onClick = { vm.checkInYesterday(p) },
+                    onClick = { onGate(FeverGateSource.Yesterday(p)) },
                     modifier = Modifier.height(Size.touchMin),
                 ) {
                     Text(stringResource(R.string.today_yesterday_pending_mark))
@@ -1380,9 +1521,13 @@ private fun PostponeDialog(
  */
 @Composable
 private fun MissedDoseDialog(item: TodayItem, onDismiss: () -> Unit) {
-    val nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-    val late = MissedDose.minutesLate(item.slotTime, nowMinutes)
-    val guide = remember(item, late) { MissedDose.guidanceFor(item.med, late, item.isPrn) }
+    val context = LocalContext.current
+    val late = MissedDose.minutesLate(item.slotTime, LocalDateTime.now())
+    // v1.3.3（审查 A3 / D5）：补注窗口可配置（默认 48 小时），设置页改 prefs 后即时生效
+    val windowHours = remember { ReminderConfigRepository(context).missedInjectionWindowHours() }
+    val guide = remember(item, late, windowHours) {
+        MissedDose.guidanceFor(item.med, late, item.isPrn, injectionWindowHours = windowHours)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1417,7 +1562,7 @@ private fun MissedDoseDialog(item: TodayItem, onDismiss: () -> Unit) {
                     }
                     guide.steps.forEach { s ->
                         Text(
-                            "· " + resTextOf(s).replace("**", ""),
+                            "· " + resTextOf(s),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

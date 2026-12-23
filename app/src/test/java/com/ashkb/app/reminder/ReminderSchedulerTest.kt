@@ -281,6 +281,28 @@ class ReminderSchedulerTest {
         assertTrue(ReminderScheduler.isStrongEscalation(ReminderScheduler.MAX_ESCALATION + 1))
     }
 
+    // ---- v1.3.3（审查 A2）：闹钟迟到时升级链不再连发 ----
+
+    @Test
+    fun `升级链下一级以较晚者加步长——迟到 20 40 65 分钟都不立即触发`() {
+        val base = LocalDateTime.of(2026, 6, 15, 20, 0)
+        val step = ReminderScheduler.ESCALATION_STEP_MINUTES
+
+        // 准点触发：仍是原定 + 30
+        assertEquals(base.plusMinutes(step), ReminderScheduler.nextEscalationAt(base, base))
+
+        for (late in listOf(20L, 40L, 65L)) {
+            val now = base.plusMinutes(late)
+            val next = ReminderScheduler.nextEscalationAt(base, now)
+            assertEquals(
+                "迟到 $late 分钟：下一级应锚在 now + 步长，而不是已过去的原定时刻",
+                now.plusMinutes(step),
+                next,
+            )
+            assertTrue("迟到 $late 分钟：下一级必须晚于 now，不得立即触发（否则同一轮连弹多级）", next.isAfter(now))
+        }
+    }
+
     private companion object {
         /** 固定的「现在」：20:10——`pastSlot` 刚好过点，`futureSlot` 还没到点 */
         val NOW: LocalDateTime = LocalDateTime.of(2026, 6, 15, 20, 10)

@@ -81,6 +81,9 @@ class KbSeedVersionGateTest {
         // 去掉 Markdown `**`、✅/⚠️ 校对标记与内部标识（`checkup_items`、`profile.*`、`itx-00x` 等）。
         // 五个中英种子全部改文案，结构/受保护键/来源链接未动。
         14 to "6803699ce2d5ce2bfd8266a019a194de7af7bed5b8055d4dc69760b3ed5815a4",
+        // 15 = v1.3.4（审查报告 · T14 第二半）：新增三条显式「待问医生」条目（edu-ask-001/002/003），
+        // 中英各三条；只动 `kb_seed_edu.json`（中英），其余四对种子字节未变。
+        15 to "e446e7cfb9cbb9ccccc9289fd3206bb2fa86f3dd818acec387275abe43398336",
     )
 
     /** 单测工作目录是模块目录（`app/`），与 `MedicationInteractionChainTest` 同一约定。 */

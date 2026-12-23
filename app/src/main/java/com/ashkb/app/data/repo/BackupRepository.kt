@@ -421,12 +421,15 @@ class BackupRepository(
                     BackupEngine.RestoreMode.MERGE_TABLES -> context.getString(R.string.backup_restore_table_merge)
                 }
                 // 2. 覆盖写入 + 3. 双校验（事务内：失败即整体回滚，库保持恢复前状态）
-                val verify = BackupEngine.restore(supportDb(), decrypted.payload, mode)
+                val verify = BackupEngine.restore(context, supportDb(), decrypted.payload, mode)
                 // v1.3.2 独立审查 §4.1：双校验失败是**正常返回**（rowsOk=false，不抛异常），
                 // 不会进入下面的 catch。库虽然被 BackupEngine 整体回滚了，这里采纳的密钥却会
                 // 留在本地——「与恢复同生共死」的承诺在最常见的失败路径上恰好失效。
                 // 必须在返回前显式退回本次采纳的 key；没有采纳（adoptedVaultKey==null）时不碰。
                 if (!verify.rowsOk) rollbackAdoptedKey(adoptedVaultKey)
+                // v1.3.3（审查 A8）：恢复成功即开启 24 小时附件清理保护期——换机 / 恢复旧备份后，
+                // 备份之后新增的远端附件不该被判成孤儿删掉（详见 [AttachmentOrphanGrace]）。
+                if (verify.rowsOk) AttachmentOrphanGrace.markRestored(context)
                 log(LedgerType.RESTORE, verify.rowsOk, "restore", snapFile.name, verify.totalRows,
                     verify.rowsOk, context.getString(
                         R.string.backup_detail_prerestore, modeNote,
@@ -493,7 +496,7 @@ class BackupRepository(
                 BackupEngine.schemaVersion(copy), now)
             val decrypted = VaultCipher.decrypt(drillPass.toCharArray(), bytes)
             // 3. 副本上恢复写入 + 双校验
-            val verify = BackupEngine.restore(copy, decrypted.payload)
+            val verify = BackupEngine.restore(context, copy, decrypted.payload)
             // 4. 复核：副本重新导出与首次导出逐字节比对
             val after = BackupEngine.export(copy, now)
             val roundtripOk = before.payload == after.payload
@@ -913,6 +916,8 @@ class BackupRepository(
         val orphanTotal: Int,
         /** 本地文件已丢失、无从补传的数量 */
         val noLocal: Int,
+        /** v1.3.3（审查 A8）：本次因保护期跳过的远端孤儿数（恢复后 24 小时内不删） */
+        val orphanGrace: Boolean = false,
         val failed: Int,
         val detail: String,
     )
@@ -964,13 +969,17 @@ class BackupRepository(
         }
 
         // ② 清孤儿：远端有文件、本地无记录
+        // v1.3.3（审查 A8）：刚恢复过备份时 24 小时内不删——那批「孤儿」里可能有备份之后新增的真实附件。
         val orphans = plan.orphans.toList()
+        val orphanGrace = AttachmentOrphanGrace.inGrace(context)
         var orphanDeleted = 0
-        orphans.forEachIndexed { idx, path ->
-            onProgress(AttachmentSyncProgress(context.getString(R.string.backup_stage_attach_cleanup), idx, orphans.size, failed))
-            runCatching { client.deleteAttachment(path) }
-                .onSuccess { orphanDeleted++ }
-                .onFailure { failed++ }
+        if (!orphanGrace) {
+            orphans.forEachIndexed { idx, path ->
+                onProgress(AttachmentSyncProgress(context.getString(R.string.backup_stage_attach_cleanup), idx, orphans.size, failed))
+                runCatching { client.deleteAttachment(path) }
+                    .onSuccess { orphanDeleted++ }
+                    .onFailure { failed++ }
+            }
         }
 
         // ③ 收尾墓碑（远端已确认不在 → 物理删行）
@@ -982,10 +991,12 @@ class BackupRepository(
             orphanDeleted, orphans.size
         ) +
             if (noLocal > 0) context.getString(R.string.backup_detail_remote_local_missing, noLocal) else "" +
+            if (orphanGrace) context.getString(R.string.backup_detail_orphan_grace) else "" +
             if (failed > 0) context.getString(R.string.backup_detail_attach_failed, failed) else ""
         log(LedgerType.ATTACH, failed == 0, "webdav", null, uploaded, failed == 0,
             context.getString(R.string.backup_detail_remote_verify_prefix, detail))
-        AttachmentVerifyResult(remote.size, uploaded, missing.size, orphanDeleted, orphans.size, noLocal, failed, detail)
+        AttachmentVerifyResult(remote.size, uploaded, missing.size, orphanDeleted, orphans.size, noLocal,
+            orphanGrace, failed, detail)
     }
 
     /**

@@ -54,19 +54,27 @@ class ExerciseReminderSchedulerTest {
     )
 
     @Test
-    fun `今日有处方未完成 排 18-20-22 三个提醒`() {
+    fun `今日有处方未完成 排今日与次日各 18-20-22 三个提醒`() {
         ExerciseReminderScheduler.rescheduleAll(context, plan(), false, today, now)
         val times = alarmTimes()
+        val tomorrow = today.plusDays(1)
         assertEquals(
-            listOf(epoch(at(today, 18)), epoch(at(today, 20)), epoch(at(today, 22))),
+            listOf(
+                epoch(at(today, 18)), epoch(at(today, 20)), epoch(at(today, 22)),
+                epoch(at(tomorrow, 18)), epoch(at(tomorrow, 20)), epoch(at(tomorrow, 22)),
+            ),
             times.sorted(),
         )
     }
 
     @Test
-    fun `今日已完成 不排提醒`() {
+    fun `今日已完成 只跳过今日 仍排明日三个提醒`() {
         ExerciseReminderScheduler.rescheduleAll(context, plan(), true, today, now)
-        assertTrue("今日已 ExerciseLog 不应再提醒", alarmTimes().isEmpty())
+        val tomorrow = today.plusDays(1)
+        assertEquals(
+            listOf(epoch(at(tomorrow, 18)), epoch(at(tomorrow, 20)), epoch(at(tomorrow, 22))),
+            alarmTimes().sorted(),
+        )
     }
 
     @Test
@@ -83,14 +91,60 @@ class ExerciseReminderSchedulerTest {
 
     @Test
     fun `傍晚后调度 首个提醒已过点 排剩余升级重查`() {
-        // now = 19:00，18:00 已过点；只剩 20:00、22:00
+        // now = 19:00，今天 18:00 已过点，只剩今天的 20:00、22:00；明天整链 3 条
         val evening = LocalDateTime.of(2026, 6, 15, 19, 0)
+        val tomorrow = today.plusDays(1)
         ExerciseReminderScheduler.rescheduleAll(context, plan(), false, today, evening)
         val times = alarmTimes()
         assertEquals(
-            listOf(epoch(at(today, 20)), epoch(at(today, 22))),
+            listOf(
+                epoch(at(today, 20)), epoch(at(today, 22)),
+                epoch(at(tomorrow, 18)), epoch(at(tomorrow, 20)), epoch(at(tomorrow, 22)),
+            ),
             times.sorted(),
         )
+    }
+
+    // ---- v1.3.3（审查 A4）：运动提醒排 today + tomorrow ----
+
+    @Test
+    fun `23点50 产出明日全部槽位`() {
+        val lateNight = LocalDateTime.of(2026, 6, 15, 23, 50)
+        val tomorrow = today.plusDays(1)
+        assertEquals(
+            listOf(
+                ExerciseReminderScheduler.Slot(tomorrow, 0, at(tomorrow, 18)),
+                ExerciseReminderScheduler.Slot(tomorrow, 1, at(tomorrow, 20)),
+                ExerciseReminderScheduler.Slot(tomorrow, 2, at(tomorrow, 22)),
+            ),
+            ExerciseReminderScheduler.slotsFor(plan(), false, today, lateNight),
+        )
+    }
+
+    @Test
+    fun `次日凌晨 产出次日与后日全部槽位`() {
+        val tomorrow = today.plusDays(1)
+        val dayAfter = today.plusDays(2)
+        val afterMidnight = LocalDateTime.of(tomorrow, java.time.LocalTime.of(0, 10))
+        assertEquals(
+            listOf(
+                ExerciseReminderScheduler.Slot(tomorrow, 0, at(tomorrow, 18)),
+                ExerciseReminderScheduler.Slot(tomorrow, 1, at(tomorrow, 20)),
+                ExerciseReminderScheduler.Slot(tomorrow, 2, at(tomorrow, 22)),
+                ExerciseReminderScheduler.Slot(dayAfter, 0, at(dayAfter, 18)),
+                ExerciseReminderScheduler.Slot(dayAfter, 1, at(dayAfter, 20)),
+                ExerciseReminderScheduler.Slot(dayAfter, 2, at(dayAfter, 22)),
+            ),
+            ExerciseReminderScheduler.slotsFor(plan(), false, tomorrow, afterMidnight),
+        )
+    }
+
+    @Test
+    fun `cancelAllFuture 撤掉两天的链条`() {
+        ExerciseReminderScheduler.rescheduleAll(context, plan(), false, today, now)
+        assertEquals("前置：两天共 6 条", 6, alarmTimes().size)
+        ExerciseReminderScheduler.cancelAllFuture(context, today)
+        assertTrue("两天都应被撤掉", alarmTimes().isEmpty())
     }
 
     @Test

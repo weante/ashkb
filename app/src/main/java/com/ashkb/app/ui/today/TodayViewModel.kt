@@ -19,6 +19,8 @@ import com.ashkb.app.data.repo.TodayItem
 import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.DateProvider
+import com.ashkb.app.domain.InjectionFever
+import com.ashkb.app.domain.InjectionFeverPrompt
 import com.ashkb.app.domain.MinimalMode
 import com.ashkb.app.domain.PendingDoses
 import com.ashkb.app.reminder.NotificationHelper
@@ -317,6 +319,33 @@ class TodayViewModel(
             refreshYesterdayPending()
         }
     }
+
+    // ---- v1.3.3（审查 B15 / T13）：注射打卡前的发热软提示 ----
+
+    /**
+     * 解析一次「注射打卡前的发热软提示」。
+     *
+     * 今日页路径已经拿着 [Medication]（[TodayItem.med]），不必再查库；
+     * 补记卡路径只有 medId / medName，药单现查——查不到（药已被删）就按普通补记放行，
+     * 不能因为一条查不到的药把补记入口整个拦死。
+     *
+     * 返回 null = 直接放行（口服 / 无体温记录 / 体温未达阈值）。
+     */
+    suspend fun injectionFeverPrompt(med: Medication, date: LocalDate): InjectionFeverPrompt? =
+        if (med.route != InjectionFever.ROUTE_INJECTION) {
+            null
+        } else {
+            InjectionFeverPrompt.prompt(med.route, latestTemperatureOf(date))
+        }
+
+    /** 补记卡路径：Pending 只带 medId / medName，药单现查（查不到按普通补记放行）。 */
+    suspend fun injectionFeverPrompt(medId: String, date: LocalDate): InjectionFeverPrompt? {
+        val med = repo.medicationById(medId) ?: return null
+        return injectionFeverPrompt(med, date)
+    }
+
+    /** 当日最近一次体温读数（Room 挂起查询自行切 IO）。 */
+    private suspend fun latestTemperatureOf(date: LocalDate): Double? = healthRepo.latestTemperature(date.toString())
 
     // ---- v1.2.9：今日补剂（维护者 m02219 反馈：补剂提醒只能在「营养与骨健康」里打卡） ----
 

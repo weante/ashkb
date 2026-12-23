@@ -136,4 +136,85 @@ class MigrationPathProofTest {
             body.contains("`title`||char(10)||`summary`||char(10)||`payload`"),
         )
     }
+
+    /**
+     * v1.3.3（审查 A2）：21→22 的 start_date 回填是有内容语义的迁移，不只是加列。
+     * 存量补剂行（v21 还没有 start_date 列）升级后必须等于 created_at 的前 10 位（YYYY-MM-DD），
+     * 同时 frequency 规整为 DAILY、建出 planned_supplement_slots；少了任何一步，补剂排期就失锚。
+     */
+    @Test
+    fun `upgrade from v21 backfills supplements start_date and normalizes frequency`() {
+        val name = dbPath("backfill-supplements-21.db")
+        helper.createDatabase(name, 21).use { db ->
+            insertSupplementV21(db, "sup-lower", "daily", "2026-01-02T03:04:05.000")
+            insertSupplementV21(db, "sup-upper", "DAILY", "2025-12-01T08:00:00.000")
+        }
+
+        helper.runMigrationsAndValidate(name, ASHKB_DB_VERSION, true, *AppDatabase.ALL_MIGRATIONS).use { db ->
+            db.query("SELECT `id`,`frequency`,`start_date` FROM `supplements` ORDER BY `id`").use { c ->
+                assertTrue("升级后应仍能查到 v21 写入的存量补剂", c.moveToFirst())
+                val rows = mutableMapOf<String, Pair<String, String>>()
+                do {
+                    rows[c.getString(0)] = c.getString(1) to c.getString(2)
+                } while (c.moveToNext())
+                assertEquals("两行存量补剂都应保留", setOf("sup-lower", "sup-upper"), rows.keys)
+                assertEquals("小写 daily 必须规整为 DAILY", "DAILY" to "2026-01-02", rows["sup-lower"])
+                assertEquals("已是 DAILY 的保持，start_date 同样由 created_at 回填",
+                    "DAILY" to "2025-12-01", rows["sup-upper"])
+            }
+            db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='planned_supplement_slots'").use { c ->
+                assertTrue("21→22 必须建出 planned_supplement_slots 表", c.moveToFirst())
+            }
+        }
+    }
+
+    /**
+     * 源码守卫：MIGRATION_21_22 的 start_date 回填与 frequency 规整是承重的，
+     * 且 v1.3.5 起抽成 [AppDatabase.backfillSupplementSchedule] 供恢复链路共用（B1 / T19）。
+     * 删掉任一段或改掉表达式，本测试即失败。
+     */
+    @Test
+    fun `MIGRATION_21_22 still backfills start_date and normalizes frequency`() {
+        val source = listOf(
+            File("src/main/java/com/ashkb/app/data/db/AppDatabase.kt"),
+            File("app/src/main/java/com/ashkb/app/data/db/AppDatabase.kt"),
+        ).firstOrNull { it.isFile }
+            ?: throw AssertionError("找不到 AppDatabase.kt（工作目录=${File(".").absolutePath}）")
+
+        val text = source.readText()
+        val start = text.indexOf("MIGRATION_21_22")
+        assertTrue("AppDatabase.kt 里找不到 MIGRATION_21_22", start >= 0)
+        val helperStart = text.indexOf("internal fun backfillSupplementSchedule")
+        assertTrue("找不到 backfillSupplementSchedule", helperStart > start)
+        val body = text.substring(start, helperStart).replace(Regex("\\s+"), "")
+        assertTrue(
+            "MIGRATION_21_22 必须新增 start_date 列（NOT NULL DEFAULT ''）",
+            body.contains("ADDCOLUMN`start_date`TEXTNOTNULLDEFAULT''"),
+        )
+        assertTrue(
+            "MIGRATION_21_22 必须调用 backfillSupplementSchedule",
+            body.contains("backfillSupplementSchedule(db)"),
+        )
+        val helperBody = text.substring(helperStart).substringBefore("\n        }")
+            .replace(Regex("[\\s\"+]"), "")
+        assertTrue(
+            "回填 SQL 必须回填 start_date = substr(created_at,1,10) WHERE start_date IS NULL OR start_date = ''",
+            helperBody.contains("UPDATEsupplementsSETstart_date=substr(created_at,1,10)WHEREstart_dateISNULLORstart_date=''"),
+        )
+        assertTrue(
+            "回填 SQL 必须把 frequency 规整为 DAILY",
+            helperBody.contains("UPDATEsupplementsSETfrequency='DAILY'WHEREfrequency='daily'ORfrequencyISNULL"),
+        )
+    }
+
+    /** v21 时代的 supplements 行：还没有 weekly_weekday/weekly_weekday2/cycle_days/start_date 四列。 */
+    private fun insertSupplementV21(
+        db: androidx.sqlite.db.SupportSQLiteDatabase, id: String, frequency: String, createdAt: String,
+    ) {
+        db.execSQL(
+            "INSERT INTO `supplements` (`id`,`name`,`category`,`dose`,`frequency`,`prescribed`," +
+                "`is_archived`,`created_at`,`updated_at`) VALUES (?,?,?,?,?,?,?,?,?)",
+            arrayOf(id, "维生素 D", "vitamin", "1 粒/日", frequency, 0, 0, createdAt, createdAt),
+        )
+    }
 }

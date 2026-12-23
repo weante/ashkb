@@ -2,6 +2,7 @@ package com.ashkb.app.data.repo
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.ashkb.app.domain.MissedDose
 import com.ashkb.app.domain.SedentaryReminder
 
 /**
@@ -118,6 +119,23 @@ class ReminderConfigRepository(context: Context) {
     fun setMissedDoseAlertedDate(date: String) =
         prefs.edit().putString(KEY_MISSED_ALERT_DATE, date).apply()
 
+    // ---- v1.3.3（审查 A3 / D5）：注射漏服补注窗口可配置（默认 48 小时）----
+
+    /**
+     * 注射漏服「仍在常见补注窗口内」的时长（小时）。
+     *
+     * 医生口径未定，先留开关（用户可在提醒设置里选 24 / 48 / 72），默认 48 小时——
+     * 与 `domain.MissedDose.INJECTION_WINDOW_HOURS` 同值；存储值不在候选清单里时归一到默认，
+     * 与 [basdaiCycleDays] 的归一口径一致（不留界面上看不到的隐形值）。
+     */
+    fun missedInjectionWindowHours(): Long {
+        val stored = prefs.getLong(KEY_MISSED_INJ_WINDOW_HOURS, MissedDose.INJECTION_WINDOW_HOURS)
+        return if (stored in MISSED_INJ_WINDOW_CHOICES) stored else MissedDose.INJECTION_WINDOW_HOURS
+    }
+
+    fun setMissedInjectionWindowHours(hours: Long) =
+        prefs.edit().putLong(KEY_MISSED_INJ_WINDOW_HOURS, hours).apply()
+
     companion object {
         const val PREFS_NAME = "reminder_config"
 
@@ -152,6 +170,10 @@ class ReminderConfigRepository(context: Context) {
 
         // v1.2.22（F2）：末级强提醒是否显示药名与剂量（默认显示）
         const val KEY_STRONG_SHOW_MEDICATION = "strong_reminder_show_medication"
+
+        // v1.3.3（审查 A3 / D5）：注射漏服补注窗口（小时），默认 48
+        const val KEY_MISSED_INJ_WINDOW_HOURS = "missed_injection_window_hours"
+        val MISSED_INJ_WINDOW_CHOICES = listOf(24L, 48L, 72L)
 
         /**
          * 候选周期清单（天）：每日 / 每周 / 每月。

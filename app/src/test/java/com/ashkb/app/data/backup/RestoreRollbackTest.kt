@@ -38,7 +38,10 @@ class RestoreRollbackTest {
             val raw = db.openHelper.writableDatabase
             val exported = BackupEngine.export(raw, stamp)
 
-            val result = BackupEngine.restore(raw, exported.payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
+            val result = BackupEngine.restore(
+                RuntimeEnvironment.getApplication(), raw, exported.payload,
+                BackupEngine.RestoreMode.FULL_ROLLBACK,
+            )
 
             assertTrue("对照组的 rowsOk 必须为 true", result.rowsOk)
             assertTrue("对照组的 shaOk 必须为 true", result.shaOk)
@@ -54,7 +57,7 @@ class RestoreRollbackTest {
             val before = counts(db)
             val tampered = tamperOneRow(BackupEngine.export(raw, stamp).payload)
 
-            val result = BackupEngine.restore(raw, tampered, BackupEngine.RestoreMode.FULL_ROLLBACK)
+            val result = BackupEngine.restore(RuntimeEnvironment.getApplication(), raw, tampered, BackupEngine.RestoreMode.FULL_ROLLBACK)
 
             assertFalse("篡改后 rowsOk 必须为 false", result.rowsOk)
             assertFalse("篡改后 shaOk 必须为 false", result.shaOk)
@@ -74,7 +77,7 @@ class RestoreRollbackTest {
                 .toString()
 
             val error = runCatching {
-                BackupEngine.restore(raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
+                BackupEngine.restore(RuntimeEnvironment.getApplication(), raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
             }.exceptionOrNull()
 
             assertTrue("必须是 BackupException", error is BackupEngine.BackupException)
@@ -99,7 +102,7 @@ class RestoreRollbackTest {
             }.toString()
 
             val error = runCatching {
-                BackupEngine.restore(raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
+                BackupEngine.restore(RuntimeEnvironment.getApplication(), raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
             }.exceptionOrNull()
 
             assertTrue("必须是 BackupException", error is BackupEngine.BackupException)
@@ -128,7 +131,7 @@ class RestoreRollbackTest {
             }.toString()
 
             val error = runCatching {
-                BackupEngine.restore(raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
+                BackupEngine.restore(RuntimeEnvironment.getApplication(), raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
             }.exceptionOrNull()
 
             assertTrue("必须是 BackupException", error is BackupEngine.BackupException)
@@ -157,7 +160,7 @@ class RestoreRollbackTest {
             }.toString()
 
             val error = runCatching {
-                BackupEngine.restore(raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
+                BackupEngine.restore(RuntimeEnvironment.getApplication(), raw, payload, BackupEngine.RestoreMode.FULL_ROLLBACK)
             }.exceptionOrNull()
             val resId = (error as? BackupEngine.BackupException)?.resId
             assertTrue(
@@ -167,7 +170,72 @@ class RestoreRollbackTest {
         }
     }
 
+    /**
+     * v1.3.3（审查 A1）：恢复后必须回填 supplements.start_date（取 created_at 的日期部分）。
+     * 空串会让 ScheduleCalc 对「每月一次 / Q2W」解析不出锚点；已有值不得被覆盖。
+     */
+    @Test
+    fun `恢复后回填 supplements start_date（空串）`() {
+        withDb("restore-supplements-backfill.db") { db ->
+            val raw = db.openHelper.writableDatabase
+            insertSupplement(db, "sup-empty", "2026-01-02T03:04:05.000")
+            insertSupplement(db, "sup-kept", "2025-12-01T00:00:00.000")
+            raw.execSQL("UPDATE `supplements` SET `start_date` = '2025-12-24' WHERE `id` = 'sup-kept'")
+            val exported = BackupEngine.export(raw, stamp)
+            // 恢复前把库里的值改乱：证明恢复后的值确实来自备份 + 回填，而不是旧值残留
+            raw.execSQL("UPDATE `supplements` SET `start_date` = '2099-01-01' WHERE `id` = 'sup-empty'")
+            raw.execSQL("DELETE FROM `supplements` WHERE `id` = 'sup-kept'")
+
+            val result = BackupEngine.restore(
+                RuntimeEnvironment.getApplication(), raw, exported.payload,
+                BackupEngine.RestoreMode.FULL_ROLLBACK,
+            )
+
+            assertTrue("rowsOk：${result.rowDetails}", result.rowsOk)
+            assertTrue("shaOk：${result.rowDetails}", result.shaOk)
+            assertEquals("空串 start_date 必须回填为 created_at 的日期部分", "2026-01-02", startDateOf(db, "sup-empty"))
+            assertEquals("已有值不得被覆盖", "2025-12-24", startDateOf(db, "sup-kept"))
+        }
+    }
+
+    /**
+     * v1.3.5（审查 B1 / T19）：v21 时代的真实备份里没有 supplements.start_date 列。
+     * 用 [RestoreTempDatabase] 按 21.json 建库造一份真 v21 备份，恢复时走 21→22 迁移链
+     * （而非恢复路径手抄回填 SQL），start_date 必须由 created_at 回填，且 frequency 规整为 DAILY。
+     */
+    @Test
+    fun `v21 旧备份缺 start_date 列时恢复后由迁移链回填`() {
+        withDb("restore-supplements-legacy.db") { db ->
+            val ctx: Context = RuntimeEnvironment.getApplication()
+            val legacyPayload = RestoreMigrationChainTest.v21BackupWithSupplement(ctx, "sup-legacy", "2026-01-02T03:04:05.000")
+
+            val result = BackupEngine.restore(ctx, db.openHelper.writableDatabase, legacyPayload,
+                BackupEngine.RestoreMode.FULL_ROLLBACK)
+
+            assertTrue("v21 备份必须通过双校验：${result.rowDetails}", result.rowsOk)
+            assertTrue("v21 备份 shaOk：${result.rowDetails}", result.shaOk)
+            assertEquals("缺列时 start_date 由迁移链回填", "2026-01-02", startDateOf(db, "sup-legacy"))
+        }
+    }
+
     // ---------------- 测试基建 ----------------
+
+    /** 只填 NOT NULL 列；start_date 留空串，由恢复流程回填。 */
+    private fun insertSupplement(db: AppDatabase, id: String, createdAt: String) {
+        db.openHelper.writableDatabase.execSQL(
+            "INSERT INTO `supplements` (`id`,`name`,`category`,`dose`,`frequency`,`prescribed`," +
+                "`is_archived`,`created_at`,`updated_at`,`start_date`) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            arrayOf(id, "维生素 D", "vitamin", "1 粒/日", "daily", 0, 0, createdAt, createdAt, ""),
+        )
+    }
+
+    private fun startDateOf(db: AppDatabase, id: String): String =
+        db.openHelper.readableDatabase
+            .query("SELECT `start_date` FROM `supplements` WHERE `id` = ?", arrayOf(id))
+            .use { c ->
+                c.moveToFirst()
+                c.getString(0)
+            }
 
     private fun withDb(name: String, body: (AppDatabase) -> Unit) {
         val ctx: Context = RuntimeEnvironment.getApplication()

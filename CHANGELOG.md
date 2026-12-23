@@ -1,3 +1,46 @@
+## [v1.3.5] — 2026-12-24 · 审查修复批次收官：恢复改走临时库 + Room 迁移链
+
+承接 `ashkb-review-merged.md` 的 B1 / T19，把恢复路径从「当前库逐表覆盖 + 手抄回填 SQL」重构为「按备份 schema 建临时库 → 跑与老用户升级**同一条** Room 迁移链 → 原子写回主库」。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.4 / 137 → **1.3.5 / 138**，README、README.en、HANDOFF-STATUS 同步。
+
+- **根除 A1 复发链路（T19 / B1）**：新增 `RestoreTempDatabase`，按备份 `schema_version` 从打包的 `4.json`–`22.json` Room 导出 schema 建临时库，跑 `AppDatabase.ALL_MIGRATIONS` 升到当前版本，再由 `BackupEngine.restore` 写回主库。备份原文的双校验（行数 / SHA）留在迁移**之前**；写回后按规范化列名摘要逐表自证，任一不符整次回滚。原先手抄的三条回填 SQL（active→controlled、search_text、supplements.start_date）全部删除；`AppDatabase.backfillSupplementSchedule` 成为 `MIGRATION_21_22` 与恢复链路共用的唯一回填口径（同时兜住全新安装 v22 备份里 `start_date=''` 的情形）。
+- **`SELECT *` 陈旧列缓存防护**：`BackupEngine.readTable` 改为按 `PRAGMA table_info` 显式列名查询，避免迁移链大量 `ALTER TABLE` 之后部分 SQLite 实现继续返回旧列集；`canonicalTableSha` 按列名排序，兼容迁移库与 Room 新装库列序差异。
+- **端到端回归**：新增 `RestoreMigrationChainTest`（4.json–21.json 每版造真备份恢复到当前版本、三条历史回填、篡改旧备份零写入、临时库清理），`RestoreRollbackTest` / `MigrationPathProofTest` 同步更新。`verifySpecSync testDebugUnitTest detekt assembleRelease` → BUILD SUCCESSFUL，**1466 条 / 0 失败 / 1 跳过**，detekt 0。
+
+## [v1.3.4] — 2026-12-24 · 审查修复批次续：注射日发热软提示与待问医生显式条目
+
+承接 v1.3.3 合并审查顺延的两项：T13（注射日发热软提示，审查 B15）、T14 第二半（三条待问医生显式条目）。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.3 / 136 → **1.3.4 / 137**，README、README.en、HANDOFF-STATUS 同步。
+
+**临床指引**
+- **注射打卡前的发热软提示（T13 / B15）**：新增 `domain/InjectionFever.kt` 与 `HealthRepository.temperatureOn`（只看所选日期的体温读数，取最高值 ≥ 38.5℃）；今日卡 / 补记卡上的注射剂（含 PRN）打卡前先弹「发热软提示」，只提示不阻断，选「取消」不写打卡、选「仍然记录」回到原打卡路径（排定注射选部位 / PRN 直接记录）。提示状态放在根级 `TodayScreenStateScope`，保证弹层路由下仍可显示。新增 `InjectionFeverPromptTest`。
+- **三条显式「待问医生」条目（T14 第二半）**：`kb_seed_edu.json` 与 `en/kb_seed_edu.json` 各追加 `edu-ask-001`（生物制剂漏针补注窗口，App 默认 48h / 可设 24/48/72h）、`edu-ask-002`（生物制剂与活疫苗停药窗口，引自 ACR 2022 通用表格）、`edu-ask-003`（化验参考与预警阈值，ESR 20 / CRP 8 / 38.5℃ / BASDAI 4.0 为通用兜底）；全部 `SYS` 层级、明确「AI 整理 · 未经临床复核」、每条 3 条可直接照做的动作。种子总量 48 → 51，`KB_SEED_VERSION` 14 → 15（中英指纹同步登记）。新增 `DoctorQuestionSeedTest` 4 条守卫。
+
+## [v1.3.3] — 2026-12-24 · 审查修复批次：数据安全、提醒可靠性、临床指引与文档卫生
+
+把 `ashkb-review-merged.md` 的合并审查落地为代码：T01–T12、T14 第一半、T15–T17 已完成；T13 与 T14 第二半顺延到 v1.3.4；T18（通知药名，D1 保持明文）、T19（恢复改走临时库，大工程）不做。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.2 / 135 → **1.3.3 / 136**，README、README.en、HANDOFF-STATUS 同步。
+
+**数据安全**
+- 恢复旧备份时回填 `supplements.start_date`（空串会让每月 / Q2W 排程解析不出锚点），并给当前库 NOT NULL / 无默认值的列补位——旧备份缺列不再导致整次恢复失败（A1）。
+- `21→22` 迁移补升级实证（B2）；档案 JSON 导入后重建计划槽位（A7）。
+- 恢复成功后给远端附件清理开 24 小时保护期（`AttachmentOrphanGrace`），刚恢复时不会把备份之后新增的附件误判成孤儿删掉（A8）。
+- 报表 overview 在一个事务内读，读到同一快照（A9）；打卡不再整行覆盖 `Medication`，注射部位改走 `updateInjSite`、只改本次变动的列（A10）。
+- 备份轮换加最少保留份数：日期窗口之外无条件保留按文件名时间最新的 3 份（`WebDavClient.rotationKeep` / `MIN_ROTATION_KEEP`），时钟回拨或系统时间错误时不再把远端备份整批 DELETE（B3 / T17）；新增 `BackupRotationKeepTest` 5 条（含「远端 5 份、时钟回拨 1 年 → 仍留最近 3 份」）。
+
+**提醒可靠性**
+- 升级链下一级时刻改为 `max(原定, now) + 步长`（A2）。
+- `BootReceiver` 改为复用 `AshkbApplication.rescheduleAllChains` 的启动编排（A5）。
+- 运动提醒同时排 today + tomorrow（A4）。
+- 全屏强提醒写入完成后再关闭，协程改用 `lifecycleScope`（A6）；打卡成功后取消该槽位后续的升级重查闹钟与 snooze（B6）。
+
+**临床指引**
+- 漏服指引改为按完整时间戳计算（跨零点不再误判 / 静默消失），注射「超窗」分支可达（A3）。
+- 注射漏服补注窗口可配置（24 / 48 / 72 小时，默认 48，D5），设置页即时生效。
+- 知识库种子条目在列表与详情常驻「AI 整理 · 未经临床复核」标签，详情另补一句说明；个人条目不打此标签（T14 / D4）。
+
+**工程与发版**
+- `tools/verify-doc-hygiene.ps1`：存为带 BOM 的 UTF-8（PowerShell 5.1 可解析）；DB 版本从 `AppDatabase.kt` 的 `ASHKB_DB_VERSION` 读取（不再硬编码 22）；白名单去掉已删除的 `HANDOFF.md`；`KNOWN-GAPS.md` 入 inner 仓库，指针不再悬空（C16）。PS 5.1 与 pwsh 7 均 exit 0。
+- 新增测试：`BootReceiverTest`、`SlotCancelFutureTest`、`CheckInPartialUpdateTest`、`ReportOverviewSnapshotTest`、`AttachmentOrphanGraceTest`、`KbAiLabelGuardTest` 等。
+- 门禁：`verifySpecSync testDebugUnitTest detekt assembleRelease` → BUILD SUCCESSFUL，**182 类 / 1450 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0；`tools/verify-doc-hygiene.ps1` 在 PS 5.1 与 pwsh 7 均 PASS（0 violations）。
+
 ## [未发布] — 2026-12-03 · 时钟回拨后 BASDAI 残留闹钟不再跨重排存活（B-8 真机发现）
 
 不动版本号与库结构（仍 1.3.2 / 135）。来源：§7-B 第 8 条真机验收——改时钟 / 换时区触发 `ACTION_TIME_CHANGED` 整批重建，`BasdaiReminderScheduler.cancelAllFuture` 原实现只按「新算 dueDate」的 requestCode 取消（老 dueDate 残留由 `BasdaiReminderReceiver` 触发时验真丢弃），回拨窗口内会出现同一时刻两条 PendingIntent（真机实测 `12-04 20:00` 两条并存：旧 `(due=12-02, esc=2)` 与新 `(due=12-04, esc=0)`）。残留不会重复弹通知，但白留一次精确唤醒。

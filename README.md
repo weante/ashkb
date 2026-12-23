@@ -99,9 +99,8 @@ gradle testDebugUnitTest    # 单元测试
 
 ## 版本
 
-当前 `v1.3.2`（versionCode 135）。P0~P5 阶段开发完成，处于自用验证（dogfooding）阶段。
+当前 `v1.3.5`（versionCode 138）。P0~P5 阶段开发完成，处于自用验证（dogfooding）阶段。
 
 ## License
 
 [MIT](LICENSE) © 2026 ASHKB Dev
-

@@ -27,8 +27,8 @@ import org.junit.Test
  *  · `items`：药品列表的**内容**，而 `LazyListScope.item { }` / `items(...) { }` 只在列表作用域
  *    解析得到，`collectAsStateWithLifecycle` 又只在组合上下文可用——「既收 Flow 又往宿主列表
  *    发 item」的写法在 Compose 里编译不过（两条路都实测过，见 TodayScreen 的类注释）。
- * 四个弹层 target（skipTarget / injTarget / postponeTarget / missedGuideTarget）留在根级，
- * 但它们是 `remember` 槽位、**不是 Flow**；本用例单独把它们钉成「只能有这四个」。
+ * 五个弹层 target（skipTarget / injTarget / postponeTarget / missedGuideTarget /
+ * feverGate）留在根级，但它们是 `remember` 槽位、**不是 Flow**；本用例单独把它们钉成「只能有这五个」。
  * 其余六条（alerts / symptomRecorded / exerciseDone / minimalPrompt / yesterdayPending /
  * 派生值 yesterdayDate）一律下移到对应 section。
  *
@@ -39,6 +39,11 @@ import org.junit.Test
  *    换个写法混进来的流仍会被白名单抓到（名字是新的）。
  * ② 它证明的是「代码里怎么写的」，不是「运行时的重组范围」。运行时那一半由 Compose 自身的
  *    快照作用域保证：`collectAsStateWithLifecycle` 的读点在哪，重组就限定在哪。
+ *
+ * ### v1.3.3（审查 B15 / T13）为什么 feverGate 也必须留在根级
+ * 发热软提示的写入点同样是卡片回调（药品卡 onCheckIn / onPrnTaken、补记卡 onGate），
+ * 与四个弹层 target 同一理由：卡片在列表作用域上创建、`remember` 只能在组合上下文里调用，
+ * 两者无法同处一个函数。它是 `remember` 槽位、不是 Flow，不会自己发射。
  */
 class TodayScreenStateScopeTest {
 
@@ -129,7 +134,7 @@ class TodayScreenStateScopeTest {
         assertTrue("todayDate 喂给药品列表（漏服判定要求同一个「今天」）", body.contains("todayDate = todayDate"))
         assertTrue(
             "todayDate 喂给补记卡（「昨天」由它推导）",
-            body.contains("yesterdayPendingSection(vm = vm, todayDate = todayDate)"),
+            body.contains("yesterdayPendingSection(vm = vm, todayDate = todayDate, onGate = { feverGate = it })"),
         )
         assertTrue("items 喂给药品列表", body.contains("items = items,"))
         assertTrue("items 只用于 Hero 的两个计数", body.contains("pendingCount = items.count"))
@@ -156,14 +161,14 @@ class TodayScreenStateScopeTest {
     }
 
     /**
-     * 四个弹层 target 是**唯一**留在根级的输入状态，且必须只留这四个。
+     * 五个弹层 target 是**唯一**留在根级的输入状态，且必须只留这五个。
      *
      * 为什么它们下不去：写入点在卡片回调里（卡片在列表作用域上创建），而 `remember` 只能在
      * 组合上下文里调用——两者无法同处一个函数（详见 TodayScreen 类注释）。
      * 为什么仍然可接受：它们是 `remember` 槽位、**不是 Flow**，不会自己发射。
      */
     @Test
-    fun `根级只留四个弹层 target`() {
+    fun `根级只留五个弹层 target`() {
         val body = rootBody()
 
         // state 变量名 → TodayDialogTargets 里的字段名：两条链都要在根级正文里出现，
@@ -173,6 +178,7 @@ class TodayScreenStateScopeTest {
             "injTarget" to "injSite = injTarget",
             "postponeTarget" to "postpone = postponeTarget",
             "missedGuideTarget" to "missedGuide = missedGuideTarget",
+            "feverGate" to "fever = feverGate",
         )
         for ((state, passed) in wiring) {
             assertTrue("$state 必须留在根级（写入点在卡片回调里）", body.contains("var $state by remember"))
@@ -180,8 +186,8 @@ class TodayScreenStateScopeTest {
             assertTrue("$state 必须传进 TodayDialogs，否则对应弹层永远打不开", body.contains(passed))
         }
         assertEquals(
-            "根级 `mutableStateOf` 只能有这四个弹层 target（多出来的就是被顺手加回根级的状态）",
-            4,
+            "根级 `mutableStateOf` 只能有这五个弹层 target（多出来的就是被顺手加回根级的状态）",
+            5,
             Regex("""var \w+ by remember \{ mutableStateOf""").findAll(body).count(),
         )
     }

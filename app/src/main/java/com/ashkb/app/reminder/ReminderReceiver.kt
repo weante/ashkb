@@ -92,13 +92,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 NotificationHelper.postMedReminder(
                     context, medId, slotKey, slotTime, slotDate, med.name, med.dose, escalation, silent, strong
                 )
-                // v1.0.73（P1-2）：snooze 只补一次提醒，**不再向上链**（避免无限循环）
+                // v1.3.3（审查 A2）：下一级时刻 = max(原定, now) + 步长。
+                // 旧口径按「原定 + 步长」排：闹钟迟到时下一级已过去，立即触发、立即再排一级，
+                // 用户在几秒内被连弹 2–3 次强提醒（详见 ReminderScheduler.nextEscalationAt）。
                 if (!snooze && escalation < ReminderScheduler.MAX_ESCALATION) {
-                    val fire = runCatching { LocalDateTime.parse(fireIso) }
+                    val base = runCatching { LocalDateTime.parse(fireIso) }
                         .getOrDefault(LocalDateTime.now().plusMinutes(ReminderScheduler.ESCALATION_STEP_MINUTES))
                     ReminderScheduler.scheduleEscalation(
                         context, medId, slotKey, slotTime, slotDate,
-                        fire.plusMinutes(ReminderScheduler.ESCALATION_STEP_MINUTES), escalation + 1
+                        ReminderScheduler.nextEscalationAt(base, LocalDateTime.now()), escalation + 1
                     )
                 }
             } finally {

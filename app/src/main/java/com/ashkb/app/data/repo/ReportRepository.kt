@@ -1,6 +1,7 @@
 package com.ashkb.app.data.repo
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.ashkb.app.R
 import com.ashkb.app.data.db.AppDatabase
 import com.ashkb.app.data.entity.BasdaiRecord
@@ -109,6 +110,20 @@ class ReportRepository(private val context: Context) {
         val from = to.minusDays((days - 1).toLong())
         val f = from.toString(); val t = to.toString()
 
+        // v1.3.3（审查 A2）：整份报表在一个事务内读完——SQLite 在事务中读到的是同一快照，
+        // 否则概览里的完成度、补剂、运动、症状各自取数，中途一次打卡提交就会让
+        // 「主指标补剂 42%」与旁列「运动 3 次」出自两个不一致的世界。纯读事务开销可忽略。
+        db.withTransaction {
+            overviewSnapshot(days, f, t, planNow = LocalDateTime.now())
+        }
+    }
+
+    private suspend fun overviewSnapshot(
+        days: Int,
+        f: String,
+        t: String,
+        planNow: LocalDateTime,
+    ): Overview {
         val logDao = db.medicationLogDao()
         // v1.2.10（审查 §6.10）：**整行取一次**，用药侧的所有指标都从这一份记录算。
         // 旧写法是三条 `countScheduledBetweenStatus(f, t, 状态)` 字面量 SQL 再求和——分母只认
@@ -126,7 +141,6 @@ class ReportRepository(private val context: Context) {
 
         // v1.0.77（批次 3b）：**计划剂量口径**——与计划槽位快照逐条配对（键 date+med_id+slot_key）。
         // 先滤掉「今天还没到点」的槽位：否则每天早上的完成度都会因为今日未到点的剂量假性掉一截。
-        val planNow = LocalDateTime.now()
         val planned = db.plannedSlotDao().between(f, t).filter { AdherenceCalc.isDue(it, planNow) }
         val planDose = AdherenceCalc.doseCompletion(planned, medLogs)
 
@@ -171,7 +185,7 @@ class ReportRepository(private val context: Context) {
         val wLatest = weights.firstOrNull()
         val wDelta = if (weights.size >= 2) weights[0].weightKg - weights[1].weightKg else null
 
-        Overview(
+        return Overview(
             adherence = Adherence(
                 days = days,
                 medDone = done, medPartial = partial, medSkipped = skipped,

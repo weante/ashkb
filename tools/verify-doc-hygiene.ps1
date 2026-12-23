@@ -1,4 +1,4 @@
-# verify-doc-hygiene.ps1 — executable replacement for prose rules that agents kept
+﻿# verify-doc-hygiene.ps1 — executable replacement for prose rules that agents kept
 # restating in handoff/spec markdown. Pure PowerShell (no JDK/Gradle needed).
 # Exit 0 = clean; exit 1 = violations (listed).  Run: pwsh -File tools/verify-doc-hygiene.ps1
 param([string]$Repo = (Split-Path $PSScriptRoot -Parent))
@@ -9,11 +9,12 @@ $Repo = (Resolve-Path -LiteralPath $Repo).Path
 
 # archive/ 存的是被裁掉的原文与审计报告，不属于「工作树里的现行指示」，一律跳过。
 $skipDirs = @('_ablation','_pruned','archive','build-env','node_modules','.venv','.git','build')
+# 注意：白名单只列**现行存在**的 4 份允许出现版本号的文档。已删除的 HANDOFF.md 曾在这里，
+# 会让人误以为它还受保护；KNOWN-GAPS.md 原在 E:\ASHKB 根目录，现已随本脚本一并入 inner 仓库。
 $allowlist = @(
   'patient-health-app\README.md',
   'patient-health-app\README.en.md',
   'patient-health-app\CHANGELOG.md',
-  'patient-health-app\HANDOFF.md',
   'patient-health-app\HANDOFF-STATUS.md'
 )
 $md = Get-ChildItem -Path $Repo -Recurse -File -Filter *.md |
@@ -21,6 +22,21 @@ $md = Get-ChildItem -Path $Repo -Recurse -File -Filter *.md |
 $index = Get-ChildItem -Path $Repo -Recurse -File -Include *.kt,*.kts,*.xml,*.json |
   Where-Object { $rel = $_.FullName.Substring($Repo.Length+1); -not ($skipDirs | Where-Object { $rel -like "$_\*" }) }
 $violations = New-Object System.Collections.Generic.List[string]
+
+# 库版本号的**唯一来源**：AppDatabase.kt 的 ASHKB_DB_VERSION（不再手抄 22）。
+# 两种根目录布局都要能读到：CI checkout 的根就是模块根；本机默认 -Repo 指向 patient-health-app。
+$dbSource = Join-Path $Repo 'app\src\main\java\com\ashkb\app\data\db\AppDatabase.kt'
+if(-not (Test-Path -LiteralPath $dbSource)){
+  $dbSource = Join-Path $Repo 'patient-health-app\app\src\main\java\com\ashkb\app\data\db\AppDatabase.kt'
+}
+$dbVersion = $null
+if(Test-Path -LiteralPath $dbSource){
+  $dbText = Get-Content -LiteralPath $dbSource -Raw -Encoding UTF8
+  if($dbText -match 'ASHKB_DB_VERSION\s*=\s*(\d+)'){ $dbVersion = $matches[1] }
+}
+if($null -eq $dbVersion){
+  $violations.Add("DB_VERSION    cannot read ASHKB_DB_VERSION from AppDatabase.kt")
+}
 
 foreach($f in $md){
   $rel = $f.FullName.Substring($Repo.Length+1)
@@ -60,11 +76,12 @@ foreach($f in $md){
   }
   }
 
-  # C4 NO-STALE-DB-IN-HEADER: the first 10 lines must not claim a DB version other than 22.
+  # C4 NO-STALE-DB-IN-HEADER: the first 10 lines must not claim a DB version other than
+  # the one in AppDatabase.kt (ASHKB_DB_VERSION), read above — never a hard-coded literal.
   for($i=0;$i -lt [Math]::Min(10,$lines.Count);$i++){
     if($lines[$i] -match 'ASHKB_DB_VERSION`?\s*(?:=|为|仍)?\s*\*{0,2}(\d{1,3})\b'){
       $v = $matches[1]
-      if($v -ne '22'){ $violations.Add("STALE_DB      ${rel}:$($i+1)  header asserts DB v$v (code = 22)") }
+      if($null -eq $dbVersion -or $v -ne $dbVersion){ $violations.Add("STALE_DB      ${rel}:$($i+1)  header asserts DB v$v (code = $dbVersion)") }
     }
   }
 }
