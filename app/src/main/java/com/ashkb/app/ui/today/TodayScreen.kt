@@ -88,6 +88,8 @@ import com.ashkb.app.domain.PendingDoses
 import com.ashkb.app.domain.ResText
 import com.ashkb.app.domain.ScheduleCalc
 import com.ashkb.app.domain.SupplementLogStatus
+import com.ashkb.app.domain.SupplementTodayPlan
+import com.ashkb.app.domain.SupplementTodaySlot
 import com.ashkb.app.domain.TodayMedsEmpty
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.ui.components.AlertBanner
@@ -272,7 +274,8 @@ fun TodayScreen(
         // v1.2.9：今日补剂卡。维护者反馈（m02219）补剂提醒时刻只能在「健康 → 营养与骨健康」
         // 里打卡，首页看不到任何补剂入口。这里给一张自收流量的卡：数据面在 TodayViewModel
         // （不依赖营养页是否被创建过），状态文案复用 SupplementLogStatus（与营养页同一套口径）。
-        item { TodaySupplementCard(vm = vm, onOpenWellness = onOpenWellness) }
+        // v1.3.6：卡片按排期把每一剂画成一格（槽位级打卡），日历由根部 `todayDate` 传入
+        item { TodaySupplementCard(vm = vm, todayDate = todayDate, onOpenWellness = onOpenWellness) }
 
         item { Spacer(Modifier.height(Spacing.xxl)) }
     }
@@ -766,9 +769,10 @@ private fun MedsEmptyCard(
  * 却在首页找不到打卡处，自然会以为没生效。
  *
  * 口径与营养页**逐字共用**，不另写一套：
- *  · 今日状态判据 = [SupplementLogStatus.loggedToday]（同一天多行取 `recordedAt` 最大者）；
+ *  · 今日状态判据 = [SupplementLogStatus.loggedForSlot]（v1.3.6 起按槽位；同一天同一槽多行取
+ *    `recordedAt` 最大者，整日行兜底），格子划分 = [SupplementTodayPlan.slots]；
  *  · 状态文案 / 色调 = [SupplementLogStatus.labelRes] / [SupplementLogStatus.tone]；
- *  · 打卡写入 = `HealthRepository.checkInSupplement`，并按天重排提醒（见 `TodayViewModel`）。
+ *  · 打卡写入 = `HealthRepository.checkInSupplement`，并按槽位重排提醒（见 `TodayViewModel`）。
  *
  * 自收两条流（`supplements` / `supplementLogsToday`），与首页其余卡片同构：根部不再多收一次，
  * 打卡引起的重组就只落在本卡内部。
@@ -777,7 +781,7 @@ private fun MedsEmptyCard(
  * 而首页是每日打卡主场——对不吃补剂的人挂一张永远空的引导卡，是往每天的必经之路上塞噪音。
  */
 @Composable
-private fun TodaySupplementCard(vm: TodayViewModel, onOpenWellness: () -> Unit) {
+private fun TodaySupplementCard(vm: TodayViewModel, todayDate: LocalDate, onOpenWellness: () -> Unit) {
     val supplements by vm.supplements.collectAsStateWithLifecycle()
     val logs by vm.supplementLogsToday.collectAsStateWithLifecycle()
     if (supplements.isEmpty()) return
@@ -798,12 +802,12 @@ private fun TodaySupplementCard(vm: TodayViewModel, onOpenWellness: () -> Unit) 
                     name = sup.name,
                     dose = sup.dose,
                     times = SupplementReminderScheduler.parseTimes(sup.times),
-                    status = SupplementLogStatus.loggedToday(logs, sup.id),
+                    slots = SupplementTodayPlan.slots(sup, todayDate, logs),
                     actions = SupplementCheckInActions(
-                        onCheckIn = { vm.checkInSupplement(sup, AdherenceCalc.DONE) },
-                        onPartial = { vm.checkInSupplement(sup, AdherenceCalc.PARTIAL) },
-                        onSkip = { vm.checkInSupplement(sup, AdherenceCalc.SKIPPED) },
-                        onUndo = { vm.undoSupplementCheckIn(sup) },
+                        onCheckIn = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.DONE, slotKey) },
+                        onPartial = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, slotKey) },
+                        onSkip = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, slotKey) },
+                        onUndo = { slotKey -> vm.undoSupplementCheckIn(sup, slotKey) },
                     ),
                 )
             }
@@ -816,22 +820,22 @@ private fun TodaySupplementCard(vm: TodayViewModel, onOpenWellness: () -> Unit) 
  *
  * 与营养页的 `SupplementRowActions` 同构：**回调收进一个 data class**，让
  * `TodaySupplementRow` 的参数个数留在 detekt 的 `LongParameterList` 阈值（8）以内。
- * 加「部分」之前是 7 个参数（name / dose / times / status / onCheckIn / onSkip / onUndo），
- * 再补一个 onPartial 就正好踩线——收拢比放宽阈值好：阈值一放宽，下一个函数还会踩。
+ * v1.3.6 起每个回调带一个 `slotKey`（`null` = 整日格）：点的是哪一格的按钮，就记哪一格的账。
  */
 private data class SupplementCheckInActions(
-    val onCheckIn: () -> Unit,
-    val onPartial: () -> Unit,
-    val onSkip: () -> Unit,
-    val onUndo: () -> Unit,
+    val onCheckIn: (String?) -> Unit,
+    val onPartial: (String?) -> Unit,
+    val onSkip: (String?) -> Unit,
+    val onUndo: (String?) -> Unit,
 )
 
 /**
- * 补剂卡里的一行：名称 + 剂量 + 提醒时刻 + 今日状态 / 打卡按钮。
+ * 补剂卡里的一行：名称 + 剂量 + 提醒时刻 + 按排期拆出的每一格（状态 / 打卡按钮）。
  *
  * 时刻文案直接显示 [SupplementReminderScheduler.parseTimes] 的结果（JSON 数组口径，与提醒
  * 排程同一份解析）——用户设的提醒时刻必须在首页看得见，否则「设了没反应」的困惑依旧存在。
- * 未设时刻时显式显示「不提醒」而不是留空，让「到底设没设」一眼可辨。
+ * 排期里有时刻时，副标题只留剂量，时刻写在每一格的标签上（v1.3.6：两格各有各的时刻）；
+ * 未设时刻 / 按需 / 今天不排时退回整日格，副标题显式显示「不提醒」而不是留空。
  *
  * v1.2.11：未记录时给出 **三个** 入口（跳过 / 部分 / 已服），补齐数据层早已支持的 `partial` 态；
  * 三个按钮走 FlowRow 独占名称下方一行，避免把名称列压成零宽。
@@ -842,9 +846,10 @@ private fun TodaySupplementRow(
     name: String,
     dose: String,
     times: List<String>,
-    status: String?,
+    slots: List<SupplementTodaySlot>,
     actions: SupplementCheckInActions,
 ) {
+    val timed = slots.any { it.time != null }
     // v1.2.11：根改成 Column，把「名称行」与「动作行」分开。原因是补剂打卡补齐了三态
     // （已服 / 部分 / 跳过），三个按钮挤在名称右侧的 Row 里会把名称列压成零宽——这与
     // 营养页 `SupplementCardRow` 早已踩过的是同一个坑（见其 KDoc 的宽度推算）。
@@ -856,38 +861,72 @@ private fun TodaySupplementRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = name, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = supplementSubtitle(dose = dose, times = times),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (status != null) {
-                StatusChip(
-                    text = stringResource(SupplementLogStatus.labelRes(status)),
-                    tone = SupplementLogStatus.tone(status),
-                )
-                TextButton(onClick = actions.onUndo) {
-                    Text(stringResource(R.string.today_supplement_undo))
+                if (timed) {
+                    if (dose.isNotBlank()) {
+                        Text(
+                            text = dose,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = supplementSubtitle(dose = dose, times = times),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
+        // v1.3.6：一槽一格，各打各的（08:00 那一格记下/跳过不会连带 20:00）。
+        slots.forEach { slot ->
+            TodaySupplementSlotRow(slot = slot, actions = actions)
+        }
+    }
+}
+
+/**
+ * v1.3.6：补剂行里的一格——一个槽位（或整日兜底格）的状态 / 三个动作。
+ *
+ * 格子由 [SupplementTodayPlan.slots] 按 `ScheduleCalc.slotsFor` 划出：带时刻的槽位在动作行
+ * 前显示计划时刻；整日格（不提醒 / 按需 / 今天不排）没有时刻标签，与旧版单行一致。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TodaySupplementSlotRow(slot: SupplementTodaySlot, actions: SupplementCheckInActions) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().heightIn(min = Size.touchComfort),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (slot.time != null) {
+            Text(
+                text = slot.time,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = Spacing.xs),
+            )
+        }
+        val status = slot.status
         if (status == null) {
             // FlowRow 而不是 Row：窄屏 / 大字号下三个按钮整体折行，而不是把末尾那个挤出屏幕。
             // 文案复用 `med_history_status_partial`（「部分」），与药品历史、补剂详情弹层同源。
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                TextButton(onClick = actions.onSkip) {
-                    Text(stringResource(R.string.today_supplement_skip))
-                }
-                TextButton(onClick = actions.onPartial) {
-                    Text(stringResource(R.string.med_history_status_partial))
-                }
-                Button(onClick = actions.onCheckIn) {
-                    Text(stringResource(R.string.today_supplement_check_in))
-                }
+            TextButton(onClick = { actions.onSkip(slot.slotKey) }) {
+                Text(stringResource(R.string.today_supplement_skip))
+            }
+            TextButton(onClick = { actions.onPartial(slot.slotKey) }) {
+                Text(stringResource(R.string.med_history_status_partial))
+            }
+            Button(onClick = { actions.onCheckIn(slot.slotKey) }) {
+                Text(stringResource(R.string.today_supplement_check_in))
+            }
+        } else {
+            StatusChip(
+                text = stringResource(SupplementLogStatus.labelRes(status)),
+                tone = SupplementLogStatus.tone(status),
+            )
+            TextButton(onClick = { actions.onUndo(slot.slotKey) }) {
+                Text(stringResource(R.string.today_supplement_undo))
             }
         }
     }

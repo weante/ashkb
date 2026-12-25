@@ -58,26 +58,29 @@ class SupplementPartialEntryTest {
         val actions = source.substringAfter("private data class SupplementCheckInActions(", "")
             .substringBefore("\n)")
         assertTrue(
-            "SupplementCheckInActions 必须有 onPartial——否则首页产生不了 partial 记录",
-            actions.contains("val onPartial: () -> Unit"),
+            "SupplementCheckInActions 必须有 onPartial——否则首页产生不了 partial 记录（v1.3.6 起带槽位键）",
+            actions.contains("val onPartial: (String?) -> Unit"),
         )
-        val body = functionBody(source, "private fun TodaySupplementRow(")
+        val body = functionBody(source, "private fun TodaySupplementSlotRow(")
         assertTrue(
             "「部分」按钮的文案要复用 med_history_status_partial，" +
                 "与药品历史、补剂详情弹层同源（禁止另起一个同义词串）",
             body.contains("R.string.med_history_status_partial"),
         )
-        assertTrue("「部分」按钮必须真的接到 actions.onPartial", body.contains("onClick = actions.onPartial"))
+        assertTrue(
+            "「部分」按钮必须真的接到 actions.onPartial（并带上这一格的 slotKey）",
+            body.contains("onClick = { actions.onPartial(slot.slotKey) }"),
+        )
     }
 
     @Test
     fun `营养页补剂行提供部分入口`() {
         val body = functionBody(
             readSource("app/src/main/java/com/ashkb/app/ui/wellness/WellnessScreen.kt"),
-            "private fun SupplementCardRow(",
+            "private fun SupplementSlotActionRow(",
         )
         assertTrue(
-            "SupplementCardRow 必须有 onPartial 形参——否则营养页产生不了 partial 记录",
+            "SupplementSlotActionRow 必须有 onPartial 形参——否则营养页产生不了 partial 记录",
             body.contains("onPartial: () -> Unit"),
         )
         assertTrue(
@@ -91,14 +94,16 @@ class SupplementPartialEntryTest {
     fun `两处入口都真的写入 PARTIAL 状态`() {
         val today = readSource("app/src/main/java/com/ashkb/app/ui/today/TodayScreen.kt")
         assertTrue(
-            "首页必须把 onPartial 接到 checkInSupplement(sup, PARTIAL)",
-            today.contains("onPartial = { vm.checkInSupplement(sup, AdherenceCalc.PARTIAL) }"),
+            "首页必须把 onPartial 接到 checkInSupplement(sup, PARTIAL)，并带上槽位键",
+            today.contains(
+                "onPartial = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, slotKey) }",
+            ),
         )
         val wellness = readSource("app/src/main/java/com/ashkb/app/ui/wellness/WellnessScreen.kt")
         assertTrue(
-            "营养页必须把 onPartial 接到 checkInSupplement(sup, PARTIAL, null, null)",
+            "营养页必须把 onPartial 接到 checkInSupplement(sup, PARTIAL, null, null)，并带上槽位键",
             wellness.contains(
-                "onPartial = { vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, null, null) }",
+                "onPartial = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, null, null, slotKey) }",
             ),
         )
     }
@@ -107,9 +112,9 @@ class SupplementPartialEntryTest {
         // 名称列用 weight(1f) 吃掉剩余宽度；若三个按钮仍在同一个 Row 里与它并列，
         // 窄屏 / 大字号下名称会被压成零宽（营养页 v1.0.88 真机踩过，见其 KDoc）。
         val today = readSource("app/src/main/java/com/ashkb/app/ui/today/TodayScreen.kt")
-        val body = functionBody(today, "private fun TodaySupplementRow(")
+        val body = functionBody(today, "private fun TodaySupplementSlotRow(")
         assertTrue(
-            "TodaySupplementRow 的动作行必须用 FlowRow：窄屏下三个按钮整体折行，" +
+            "TodaySupplementSlotRow 的动作行必须用 FlowRow：窄屏下三个按钮整体折行，" +
                 "而不是把末尾那个挤出屏幕",
             body.contains("FlowRow("),
         )
@@ -119,7 +124,7 @@ class SupplementPartialEntryTest {
     fun `补剂状态文案与色调仍走唯一实现`() {
         // 三态一旦在 UI 各处自己写 when，文案/色调必然漂移（SupplementLogStatus 的 KDoc 已论证）。
         val today = readSource("app/src/main/java/com/ashkb/app/ui/today/TodayScreen.kt")
-        val body = functionBody(today, "private fun TodaySupplementRow(")
+        val body = functionBody(today, "private fun TodaySupplementSlotRow(")
         assertTrue(
             "已记录态的文字必须走 SupplementLogStatus.labelRes",
             body.contains("SupplementLogStatus.labelRes(status)"),

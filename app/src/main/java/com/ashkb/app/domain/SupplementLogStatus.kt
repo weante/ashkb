@@ -39,6 +39,38 @@ internal object SupplementLogStatus {
     }
 
     /**
+     * v1.3.6：**按槽位**判定这一格的今日状态（首页补剂卡与营养页档案行共用，见 [SupplementTodayPlan]）。
+     *
+     * 判据顺序：
+     *  1. 该槽位自己名下的记录（`slotKey == 该槽位`）→ 取 `recordedAt` 最大者，与 [loggedToday] 同口径；
+     *  2. 该槽位没有自己的记录时回退到「整日」记录（`slotKey == null`）——v1.3.1 之前写下的打卡与
+     *     没有排期时刻的补剂都落在整日口径上，`SupplementReminderScheduler.settledOf` 也把整日记录
+     *     当作整支补剂已结算。**显示必须与提醒撤防同口径**，否则会出现「卡片上还亮着打卡按钮、
+     *     提醒却已经撤掉」的矛盾；
+     *  3. 两者都没有 → `null`（这一格今天还没记录）。
+     *
+     * [slotKey] 为 `null` 时只认整日记录（没有排期时刻、按需服用的补剂走这条，与旧行为一致）。
+     */
+    fun loggedForSlot(logs: List<SupplementLog>, supId: String?, slotKey: String?): String? {
+        if (supId == null) return null
+        val mine = logs.asSequence()
+            .filter { it.supId == supId && it.status in AdherenceCalc.SETTLED_STATUSES }
+        mine.filter { it.slotKey == slotKey }.maxByOrNull { it.recordedAt }?.let { return it.status }
+        if (slotKey == null) return null
+        return mine.filter { it.slotKey == null }.maxByOrNull { it.recordedAt }?.status
+    }
+
+    /**
+     * v1.3.6：撤销某一格时，这一行记录要不要删。
+     *
+     *  · 槽位格（`slotKey != null`）：删该槽位自己的行，**也删整日行**——整日行按 [loggedForSlot]
+     *    是所有槽位的兜底记录，不删它的话这一格撤销后仍显示已结算；
+     *  · 整日格（`slotKey == null`）：只删整日行，别把其它槽位已记下的打卡一并抹掉。
+     */
+    fun undoCoversSlot(logSlotKey: String?, slotKey: String?): Boolean =
+        if (slotKey == null) logSlotKey == null else logSlotKey == null || logSlotKey == slotKey
+
+    /**
      * v1.1.1：**按「天 × 补剂」去重**——同一天同一补剂只保留 `recordedAt` 最大的那一行。
      *
      * 为什么报表侧需要它（HIGH-1 的后半段）：

@@ -50,11 +50,11 @@ class SupplementSkipWiringTest {
 
         assertTrue(
             "必须用 AdherenceCalc.DONE 而不是字面量 \"done\"（写错的状态词不会编译失败，只会静默丢出统计）",
-            src.contains("vm.checkInSupplement(sup, AdherenceCalc.DONE, null, null)"),
+            src.contains("vm.checkInSupplement(sup, AdherenceCalc.DONE, null, null, slotKey)"),
         )
         assertTrue(
             "必须用 AdherenceCalc.SKIPPED 而不是字面量",
-            src.contains("vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, null, null)"),
+            src.contains("vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, null, null, slotKey)"),
         )
         assertTrue(
             "跳过不该走任何表单 / 理由弹层（补剂没有「为什么没吃」这一问）",
@@ -85,8 +85,8 @@ class SupplementSkipWiringTest {
             wellnessVm.contains("if (status == AdherenceCalc.DONE)"),
         )
         assertTrue(
-            "卡片必须用共享判据算今日打卡态",
-            wellnessScreen.contains("SupplementLogStatus.loggedToday(supLogs, sup.id)"),
+            "卡片必须用共享判据按槽位算今日打卡态（v1.3.6 起：SupplementTodayPlan → loggedForSlot）",
+            wellnessScreen.contains("SupplementTodayPlan.slots(sup, today, supLogs)"),
         )
         assertTrue(
             "详情弹层的胶囊必须按记录状态取文案",

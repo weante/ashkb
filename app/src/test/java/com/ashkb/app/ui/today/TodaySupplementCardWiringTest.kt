@@ -57,12 +57,12 @@ class TodaySupplementCardWiringTest {
     @Test
     fun `补剂卡有打卡与跳过两个入口`() {
         assertTrue(
-            "补剂卡必须给「已服」打卡入口（调 vm.checkInSupplement 且状态为 DONE）",
-            screenSource.contains("vm.checkInSupplement(sup, AdherenceCalc.DONE)"),
+            "补剂卡必须给「已服」打卡入口（调 vm.checkInSupplement 且状态为 DONE；v1.3.6 起带槽位键）",
+            screenSource.contains("vm.checkInSupplement(sup, AdherenceCalc.DONE, slotKey)"),
         )
         assertTrue(
             "补剂卡必须给「跳过」入口（同样是合法结算，不该逼用户只能记已服）",
-            screenSource.contains("vm.checkInSupplement(sup, AdherenceCalc.SKIPPED)"),
+            screenSource.contains("vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, slotKey)"),
         )
         assertTrue(
             "补剂卡必须给撤销入口，否则误点后当天回不到未记录态",
@@ -87,8 +87,9 @@ class TodaySupplementCardWiringTest {
     @Test
     fun `补剂卡复用营养页的状态口径`() {
         assertTrue(
-            "今日状态必须走 SupplementLogStatus.loggedToday，不能在首页另写一套（同一天多行取 recordedAt 最大者的口径只该有一份）",
-            screenSource.contains("SupplementLogStatus.loggedToday"),
+            "今日状态必须由 SupplementTodayPlan.slots 按槽位判出（v1.3.6 起；它内部复用 SupplementLogStatus.loggedForSlot，" +
+                "不能在首页另写一套）",
+            screenSource.contains("SupplementTodayPlan.slots(sup, todayDate, logs)"),
         )
         assertTrue(
             "状态文案 / 色调必须复用 SupplementLogStatus 的 labelRes / tone",

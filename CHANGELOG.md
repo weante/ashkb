@@ -1,3 +1,20 @@
+## [v1.3.6] — 2026-12-26 · 补剂按槽位打卡 UI + 补齐五项风险区测试
+
+补上「补剂按槽位打卡的 UI」缺口（v1.3.1 起提醒已能按槽位撤防，但卡片仍只给整支补剂一个全天开关），并按用户点名的五个零覆盖风险区补测试。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.5 / 138 → **1.3.6 / 139**，README、README.en、HANDOFF-STATUS 同步。
+
+**补剂按槽位打卡（功能缺口）**
+- 新增 `domain/SupplementTodayPlan.kt`：`SupplementTodaySlot(slotKey, time, status)` + `slots(sup, date, logs)`，与 `ScheduleCalc.slotsFor` 同源——有排期时刻就一槽一格（按 key 去重），没有（不提醒 / 按需 / 今天不排）则退回唯一整日格（`slotKey = null`、`time = null`）。
+- `SupplementLogStatus` 新增 `loggedForSlot(logs, supId, slotKey)`（槽位自己的记录优先、取 `recordedAt` 最大者；没有则回退整日行；`slotKey = null` 只认整日行）与 `undoCoversSlot(logSlotKey, slotKey)`（撤销槽位格删本槽位行 + 整日行；撤销整日格只删整日行）。
+- `TodayScreen` 与 `WellnessScreen`：补剂卡按格子渲染——带时刻的格显示计划时刻 + 三按钮（跳过 / 部分 / 已服），已记录格显示状态胶囊 +「撤销」。`TodayViewModel.checkInSupplement(sup, status, slotKey = null)` 与 `WellnessViewModel.checkInSupplement(..., slotKey = null)` 把 `slotKey` / `scheduledTime` 写入记录，不再让仓库层按「离此刻最近」去猜；`undoSupplementCheckIn(sup, slotKey = null)` 只删这一格覆盖的行并重排提醒。整日格（`slotKey == null`）仍走仓库层就近绑定，与旧行为一致。
+- 测试：新增 `SupplementTodayPlanTest`（17 条：`loggedForSlot` / `undoCoversSlot` / `SupplementTodayPlan.slots`）；更新 `TodaySupplementCardWiringTest`、`SupplementPartialEntryTest`、`SupplementSkipWiringTest` 的静态断言到槽位级调用。
+
+**风险区测试（原覆盖为零）**
+- 新增 `RestoreFailureInjectionTest`（5 条）：用 SQLite 触发器在仓库自己的事务里注入真实约束错误——主库写回中途 ABORT → 整次回滚（行数 / canary 内容 / 原库 payload / 临时库清理全查）；写回后逐表摘要自证发现静默丢行 → 回滚；临时库写入阶段损坏 → 改写为 `backup_err_engine_write_failed` 且 cause 保留；`MERGE_TABLES` 写回失败同样整体回滚。
+- 新增 `CrossDeviceRestoreTest`（2 条）：设备 A 真实 v3 加密备份 → 设备 B 解密自校验并采纳密钥恢复 → 库里数据与附件密文可读、B 再备份仍在同一密钥域；B 已有另一把密钥时在任何写入前被拒（`backup_err_vault_key_mismatch`），库 / 密钥 / 快照都不变。
+- 其余三项核对为已有覆盖：`BackupWebdavConfigMigrationTest`（7 条）、`AttachmentCascadeDeleteTest`（4 条）、`DateProviderTest`（8 条）。
+- `KNOWN-GAPS.md`：删掉「补剂按槽位打卡 UI 尚未实现」与「覆盖为零的风险区」清单，改为风险区测试对照，并记下整日旧记录对槽位的兜底口径。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → 全绿；**188 个测试类 / 1490 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.5 为 1466 条；+24 = 补剂槽位 17 + 风险区 7），detekt 0。
+
 ## [v1.3.5] — 2026-12-24 · 审查修复批次收官：恢复改走临时库 + Room 迁移链
 
 承接 `ashkb-review-merged.md` 的 B1 / T19，把恢复路径从「当前库逐表覆盖 + 手抄回填 SQL」重构为「按备份 schema 建临时库 → 跑与老用户升级**同一条** Room 迁移链 → 原子写回主库」。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.4 / 137 → **1.3.5 / 138**，README、README.en、HANDOFF-STATUS 同步。

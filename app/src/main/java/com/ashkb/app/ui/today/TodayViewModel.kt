@@ -23,6 +23,9 @@ import com.ashkb.app.domain.InjectionFever
 import com.ashkb.app.domain.InjectionFeverPrompt
 import com.ashkb.app.domain.MinimalMode
 import com.ashkb.app.domain.PendingDoses
+import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.SupplementLogStatus
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.NotificationHelper
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.reminder.SupplementReminderScheduler
@@ -370,17 +373,23 @@ class TodayViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /**
-     * 今日补剂打卡 / 跳过。
+     * 今日补剂打卡 / 跳过（v1.3.6 起按槽位：`slotKey` 由卡片上的那一格给出）。
      *
      * 写库是同一条路径（`HealthRepository.checkInSupplement`，按「天 × 槽位」幂等），
      * **必须跟着重排补剂提醒**——打完卡要把那次结算的槽位从提醒里去掉。
      *
-     * v1.3.1（P1 修复）：撤防粒度从「整支补剂」改成「这一剂」。打卡本身仍然不带槽位，
-     * 绑定发生在仓库层（`HealthRepository.checkInSupplement` → `ScheduleCalc.nearestSlot`），
-     * 于是 07:30 提前打掉 08:00 那一剂后，20:00 的提醒照旧会响——这正是本次修掉的 P1。
+     * v1.3.1（P1 修复）：撤防粒度从「整支补剂」改成「这一剂」。v1.3.1 时打卡本身仍不带槽位，
+     * 绑定发生在仓库层（`HealthRepository.checkInSupplement` → `ScheduleCalc.nearestSlot`）；
+     * v1.3.6 起 UI 按排期把每一剂画成一格，点击哪一格就记哪一格（`slotKey` / `scheduledTime`），
+     * 不再靠「离此刻最近」去猜——同一时刻两剂并存时不再张冠李戴。`slotKey == null`（整日格：
+     * 不提醒 / 按需 / 今天不排）仍走仓库层的就近绑定，与旧行为一致。
+     *
      * 重排入口与营养页共用 [SupplementReminderScheduler.rescheduleAll]，参数一致。
      */
-    fun checkInSupplement(sup: Supplement, status: String) {
+    fun checkInSupplement(sup: Supplement, status: String, slotKey: String? = null) {
+        val slot = slotKey?.let { key ->
+            ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).firstOrNull { it.key == key }
+        }
         viewModelScope.launch {
             healthRepo.checkInSupplement(
                 SupplementLog(
@@ -394,10 +403,9 @@ class TodayViewModel(
                     supKey = sup.id,
                     supName = sup.name,
                     doseSnapshot = sup.dose,
-                    // 这一层不带槽位：绑定由仓库层按「离此刻最近」完成（v1.3.1 P1 修复，
-                    // 见 `HealthRepository.checkInSupplement` / `ScheduleCalc.nearestSlot`）
-                    scheduledTime = null,
-                    slotKey = null,
+                    // v1.3.6：记的就是卡片上点的那一格（槽位键 + 计划时刻）；整日格为 null
+                    scheduledTime = slot?.time,
+                    slotKey = slot?.key,
                     status = status,
                     reason = null,
                     takenAt = if (status == AdherenceCalc.DONE) nowIso() else null,
@@ -415,12 +423,18 @@ class TodayViewModel(
         }
     }
 
-    /** 撤销今日补剂打卡：删掉当天全部行，并把提醒重新排回来。 */
-    fun undoSupplementCheckIn(sup: Supplement) {
+    /**
+     * 撤销今日补剂打卡：**只删这一格**（该槽位自己的行 + 覆盖它的整日行；整日格则只删整日行），
+     * 并把提醒重新排回来。
+     *
+     * v1.3.6 起按槽位打卡：旧实现「删当天该补剂全部行」会把 20:00 已记下的那一格一起抹掉，
+     * 只撤销 08:00 那一格是做不到的。删除范围的口径在 [SupplementLogStatus.undoCoversSlot]。
+     */
+    fun undoSupplementCheckIn(sup: Supplement, slotKey: String? = null) {
         viewModelScope.launch {
             val today = date.toString()
             AppDatabase.get(app).supplementLogDao().byDate(today)
-                .filter { it.supId == sup.id }
+                .filter { it.supId == sup.id && SupplementLogStatus.undoCoversSlot(it.slotKey, slotKey) }
                 .forEach { healthRepo.deleteSupplementLog(it.id) }
             rescheduleSupplementReminders()
         }

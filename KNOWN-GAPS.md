@@ -11,14 +11,14 @@
 - U-03：`KbDetailDialog` 是独立 Window 的 Dialog，`sharedBounds` 无法跨窗口共享元素，因此该动效不做。
 - U-04：玻璃拟态要求「自绘 + 动画 + 模糊」三者叠加，该组合在当前实现下不可行，因此不做。
 - 复诊报告 PDF「严重偏离」阈值 `20%` 是**工程占位值**，需维护者/医学确认，不是医学结论。
-- 补剂按槽位打卡 UI 尚未实现。
+- 补剂按槽位打卡（v1.3.6）后，v1.3.1 之前写下的整日记录（`slot_key = NULL`）仍被每个槽位当作兜底状态显示（与提醒撤防同口径）；撤销某个槽位会一并删掉这条整日行，撤销整日格则只删整日行、不动各槽位自己的记录。
 
-## 覆盖为零的风险区（值得优先补测试）
-- `restore()` 的失败注入分支
-- `webdav_config` 明文凭据迁移
-- 跨设备恢复
-- 附件级联删除的磁盘分支
-- `DateProvider` start/stop 广播
+## 风险区测试（原「覆盖为零」，v1.3.6 已补齐）
+- `restore()` 的失败注入分支 → `RestoreFailureInjectionTest`（5 条：主库写到一半触发器中止整次回滚、写回后摘要自证失败回滚、临时库写入阶段损坏改写为 `backup_err_engine_write_failed`、`MERGE_TABLES` 写回失败回滚）
+- `webdav_config` 明文凭据迁移 → `BackupWebdavConfigMigrationTest`（7 条）
+- 跨设备恢复 → `CrossDeviceRestoreTest`（2 条：设备 A 备份 → 设备 B 解密自校验并采纳密钥恢复；B 已有另一把密钥时任何写入前拒绝）
+- 附件级联删除的磁盘分支 → `AttachmentCascadeDeleteTest`（4 条）
+- `DateProvider` start/stop 广播 → `DateProviderTest`（8 条）
 
 ## 发布流程（非代码知识）
 - 用 annotated tag + `gh` CLI；本机需代理 `127.0.0.1:7897` 且 HTTP/1.1。

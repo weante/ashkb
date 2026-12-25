@@ -20,6 +20,9 @@ import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.DateProvider
+import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.SupplementLogStatus
+import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
 import java.time.LocalDate
@@ -258,21 +261,32 @@ class WellnessViewModel(
      * （详情弹层于是把一次跳过描述成一次服用）。此前 `SupplementSkipWiringTest` 只扫
      * `WellnessScreen.kt` 与 `SupplementDetailSheet.kt`，**扫不到本文件**——写错了没有任何
      * 门会红。本批次把本文件也纳入该守卫的扫描范围，并把这里的字面量换成常量。
+     *
+     * v1.3.6：补剂打卡按槽位（`slotKey` 由卡片上的那一格给出；`null` = 整日格 / 无槽位）。
+     *
+     * 写库前把它换回该槽位的计划时刻（`scheduledTime`），与 `ScheduleCalc.slotsFor` 同源；
+     * 槽位键本身原样落库，不再让仓库层按「离此刻最近」去猜。`slotKey == null` 时仍不绑定
+     * （按需 / 不提醒的补剂本来就是整日一次）。
      */
-    fun checkInSupplement(supp: Supplement, status: String, reason: String?, notes: String?) {
+    fun checkInSupplement(supp: Supplement, status: String, reason: String?, notes: String?, slotKey: String? = null) {
+        val slot = slotKey?.let { key ->
+            ScheduleCalc.slotsFor(supp.toScheduleSpec(), date).firstOrNull { it.key == key }
+        }
         viewModelScope.launch {
             repo.checkInSupplement(
                 SupplementLog(
                     id = "", date = dateStr, recordedAt = nowIso(),
                     supId = supp.id, supKey = supp.id, supName = supp.name,
-                    doseSnapshot = supp.dose, status = status, reason = reason,
+                    doseSnapshot = supp.dose, scheduledTime = slot?.time, slotKey = slot?.key,
+                    status = status, reason = reason,
                     takenAt = if (status == AdherenceCalc.DONE) nowIso() else null,
                     notes = notes,
                 )
             )
             // v1.2.4：打卡后要把提醒重排一次。
-            // v1.3.1（P1 修复）：重排只撤**被结算的那一剂**——打卡在 `HealthRepository.checkInSupplement`
-            // 里绑定到最近的未结算槽位，其余时刻的闹钟照旧保留（以前是整天一起撤）。
+            // v1.3.1（P1 修复）：重排只撤**被结算的那一剂**——其余时刻的闹钟照旧保留（以前是整天一起撤）。
+            // v1.3.6：结算的是卡片上点的那一格（slotKey 已带）；仅整日格（slotKey == null）才由
+            // `HealthRepository.checkInSupplement` 按「离此刻最近」绑定。
             rescheduleSupplementReminders()
         }
     }
@@ -280,24 +294,19 @@ class WellnessViewModel(
     /**
      * v1.0.80（批次 6）：撤销今天的补剂打卡（误点）。
      *
-     * 删**当天该补剂的全部**打卡行而不是只删第一条：`supplement_logs` 的唯一索引含 `slot_key`，
-     * 而补剂打卡的 slot_key 恒为 NULL（SQLite 里 NULL 互不相等），所以连点几次就会留下几行——
-     * 只删一行的话，卡片上的「已服用」胶囊不会消失，用户会以为撤销没生效。
+     * v1.3.6：**按槽位撤销**（`slotKey` 为卡片上那一格；`null` = 整日格）。只删这一格覆盖到的行
+     * （该槽位自己的行 + 覆盖所有槽位的整日行；整日格则只删整日行），不再把同一天别的槽位
+     * 已记下的打卡一起抹掉——`SupplementLogStatus.undoCoversSlot` 是这条口径的唯一实现。
      *
-     * v1.0.87（批次 12）：**对「已服」与「跳过」一视同仁**——按 `supId` 过滤、不按状态过滤，
-     * 两种状态都会回到「今天还没记录」的未记录态。这里刻意不加状态条件：同一天先跳过、后
-     * 补记已服（或反过来）会留下两行，只删其中一种的话卡片上那个胶囊仍挂着——正是批次 6
-     * 修掉的那个症状；「撤销今天的打卡」在用户眼里就是「今天这条补剂回到没记录」。
+     * 为什么还要连整日行一起删：`loggedForSlot` 把 `slotKey == null` 的行当作该补剂所有槽位的
+     * 兜底记录（与提醒撤防同口径）；不删它的话撤销后胶囊仍然挂着，用户会以为撤销没生效。
      *
-     * v1.1.1：上面那句「连点几次就会留下几行」描述的写入行为**已在写侧修掉**
-     * （`SupplementLogDao.find` 改用 NULL 安全的 `IS`，连点不再追加行），本方法保留"删当天全部行"
-     * 的语义不变——用户库里在 v1.1.1 之前留下的重复行仍需被一次撤销清干净，而且"先跳过再补记"
-     * 依然会产生两行。
+     * 删除会触发 `supplementLogsToday` 流重组：卡片按新状态立刻回到「未记录」那三按钮。
      */
-    fun undoSupplementCheckIn(supp: Supplement) {
+    fun undoSupplementCheckIn(supp: Supplement, slotKey: String? = null) {
         viewModelScope.launch {
             supplementLogsToday.value
-                .filter { it.supId == supp.id }
+                .filter { it.supId == supp.id && SupplementLogStatus.undoCoversSlot(it.slotKey, slotKey) }
                 .forEach { repo.deleteSupplementLog(it.id) }
             // v1.2.4：撤销打卡 → 该补剂今天又「没记过」了，剩余时刻的提醒要重新排上
             rescheduleSupplementReminders()

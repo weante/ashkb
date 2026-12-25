@@ -69,6 +69,8 @@ import com.ashkb.app.domain.Labels
 import com.ashkb.app.domain.ScheduleCalc
 import com.ashkb.app.domain.SupplementLimits
 import com.ashkb.app.domain.SupplementLogStatus
+import com.ashkb.app.domain.SupplementTodayPlan
+import com.ashkb.app.domain.SupplementTodaySlot
 import com.ashkb.app.domain.SupplementTiming
 import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.SupplementReminderScheduler
@@ -477,6 +479,8 @@ private fun SupplementArchiveCard(
 ) {
     val supplements by vm.supplements.collectAsStateWithLifecycle()
     val supLogs by vm.supplementLogsToday.collectAsStateWithLifecycle()
+    // v1.3.6：补剂打卡按槽位——卡片按「今天」把每条补剂的排期拆成格子，再逐格配状态 / 动作。
+    val today by vm.todayFlow.collectAsStateWithLifecycle()
     // v1.0.38（B11）：在用药单——补剂错开提醒与合并时间表的数据源
     val medications by vm.medications.collectAsStateWithLifecycle()
 
@@ -499,8 +503,8 @@ private fun SupplementArchiveCard(
             DividerList(supplements, key = { it.id }) { sup ->
                 SupplementCardRow(
                     sup = sup,
-                    // 打卡态集合一次性算好：避免每行对全部 supLogs 做 O(N·M) 线性扫描
-                    todayStatus = SupplementLogStatus.loggedToday(supLogs, sup.id),
+                    // v1.3.6：格子 = 排期槽位；每格状态由 `SupplementTodayPlan.slots` 按槽位算好
+                    slots = SupplementTodayPlan.slots(sup, today, supLogs),
                     // 三个「档案类动作」：把这一行的 sup 交回根部持有的目标
                     // （与拆分前 `SupplementRowActions(onOpenDetail = { detailSup = sup }, …)` 等价）
                     actions = SupplementRowActions(
@@ -508,10 +512,11 @@ private fun SupplementArchiveCard(
                         onEdit = { onEdit(sup) },
                         onDelete = { onDelete(sup) },
                     ),
-                    onCheckIn = { vm.checkInSupplement(sup, AdherenceCalc.DONE, null, null) },
-                    onPartial = { vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, null, null) },
-                    onSkip = { vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, null, null) },
-                    onUndo = { vm.undoSupplementCheckIn(sup) },
+                    // v1.3.6：打卡 / 撤销带上这一格的 `slotKey`（整日格为 null）
+                    onCheckIn = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.DONE, null, null, slotKey) },
+                    onPartial = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.PARTIAL, null, null, slotKey) },
+                    onSkip = { slotKey -> vm.checkInSupplement(sup, AdherenceCalc.SKIPPED, null, null, slotKey) },
+                    onUndo = { slotKey -> vm.undoSupplementCheckIn(sup, slotKey) },
                     // v1.3.1（C6-05）：取消「撤销打卡」时也要重排一次闹钟。
                     // 打卡时按槽位撤了那一剂的闹钟（P1 修复），用户在这里点「取消」时
                     // 数据库没变、闹钟却还停在「已撤下」——不补一次对齐，这一声提醒就会
@@ -789,12 +794,12 @@ private fun SupplementLimitWarning(sup: Supplement) {
 @Composable
 private fun SupplementCardRow(
     sup: Supplement,
-    todayStatus: String?,
+    slots: List<SupplementTodaySlot>,
     actions: SupplementRowActions,
-    onCheckIn: () -> Unit,
-    onPartial: () -> Unit,
-    onSkip: () -> Unit,
-    onUndo: () -> Unit,
+    onCheckIn: (String?) -> Unit,
+    onPartial: (String?) -> Unit,
+    onSkip: (String?) -> Unit,
+    onUndo: (String?) -> Unit,
     // v1.3.1（C6-05）：「撤销打卡」确认框被「取消」时的回调——用来把补剂提醒闹钟
     // 对齐回数据库当前应有的状态。默认值 null ＝不需要对齐（旧行为）。
     // 之所以给默认值而不是必填：detekt 的 LongParameterList 阈值是 8（且不计默认参数），
@@ -831,56 +836,25 @@ private fun SupplementCardRow(
             )
             SupplementLimitWarning(sup)
         }
-        // 动作行：独占名称下方的一行。用 FlowRow 而不是 Row——见上方 KDoc 的宽度推算，
-        // 窄屏 / 大字号下它会整体折行，而 Row 只会把末尾按钮挤出屏幕。
+        // v1.3.6：按槽位打卡——排期把这条补剂拆成若干格（如 08:00 / 20:00，或一个整日格），
+        // 每一格单独一行动作，各自记录、各自撤销，互不连坐。
+        slots.forEach { slot ->
+            SupplementSlotActionRow(
+                slot = slot,
+                undoConfirmTitle = stringResource(R.string.nutrition_supplement_undo_confirm, sup.name),
+                onCheckIn = { onCheckIn(slot.slotKey) },
+                onPartial = { onPartial(slot.slotKey) },
+                onSkip = { onSkip(slot.slotKey) },
+                onUndo = { onUndo(slot.slotKey) },
+                onCancelUndo = onCancelUndo,
+            )
+        }
+        // 档案类动作（编辑 / 删除）与「今天吃没吃」无关，一条补剂只出现一次。
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
-            when (todayStatus) {
-                // 已服 / 跳过都由 SupplementLogStatus 映射（文案与色调与详情弹层同源）；
-                // 跳过用**中性色**：与药品卡（`medStatusOf`）一致——不是错误，不该报警
-                AdherenceCalc.SKIPPED -> SupplementStatusSlot(
-                    status = todayStatus,
-                    icon = Icons.Rounded.RemoveCircleOutline,
-                )
-                // v1.0.89（批次 14）：两个按钮直接作为 FlowRow 的项（不再套一层 Row），
-                // 窄屏上可以各自折行，而不是被当成一个整体一起挤出去。
-                // v1.2.11：补齐「部分」——数据层 `AdherenceCalc.SETTLED_STATUSES` 与
-                // `SupplementLogStatus` 一直认三态，此前 UI 只给 done/skipped 两个入口。
-                null -> {
-                    TextButton(onClick = onCheckIn, modifier = Modifier.heightIn(min = Size.touchMin)) {
-                        Text(stringResource(R.string.exercise_checkin_short))
-                    }
-                    TextButton(onClick = onPartial, modifier = Modifier.heightIn(min = Size.touchMin)) {
-                        Text(stringResource(R.string.med_history_status_partial))
-                    }
-                    TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = Size.touchMin)) {
-                        Text(stringResource(R.string.med_skip))
-                    }
-                }
-                else -> SupplementStatusSlot(status = todayStatus, icon = Icons.Rounded.CheckCircle)
-            }
-            // v1.0.80（批次 6）：撤销误点的打卡——此前点错了就再也回不到「今天还没吃」，
-            // 「已服用」胶囊会一直挂着（而它与补剂本身的删除入口长得一样危险）。
-            // v1.0.87（批次 12）：对「已服」与「跳过」用同一个入口与同一句文案——撤销就是把今天的
-            // 记录整个抹掉回到未记录态，两种状态在这里没有区别，分成两句话只会让用户多读一行。
-            if (todayStatus != null) {
-                DestructiveAction(
-                    label = stringResource(R.string.nutrition_supplement_undo),
-                    confirmTitle = stringResource(R.string.nutrition_supplement_undo_confirm, sup.name),
-                    confirmBody = stringResource(R.string.nutrition_supplement_undo_note),
-                    onConfirm = onUndo,
-                    // v1.0.89（批次 14）：与其它动作等高，折行时才不会与胶囊错位
-                    modifier = Modifier.heightIn(min = Size.touchMin),
-                    // v1.3.1（C6-05）：「取消」也要把闹钟对齐回数据库当前的状态。
-                    // 打卡的那一刻就把该时刻的闹钟撤下了（P1 修复按槽位撤防），
-                    // 用户在这里点「取消」时数据库没变，但闹钟还停在「已撤下」——
-                    // 不对齐就会一直缺这一声提醒，直到下一次别的写操作顺手排回来。
-                    onCancel = onCancelUndo,
-                )
-            }
             // v1.0.89（批次 14）：此前「编辑」没有高度下限（TextButton 默认 40dp，低于触达区
             // 下限 48dp），补齐后动作行各项等高。
             TextButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = Size.touchMin)) {
@@ -894,6 +868,82 @@ private fun SupplementCardRow(
                 onClick = actions.onDelete,
                 modifier = Modifier.heightIn(min = Size.touchMin),
             ) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/**
+ * v1.3.6：补剂档案卡里**一格**（一个排期槽位，或按需 / 不提醒的整日格）的打卡动作行。
+ *
+ * 用 FlowRow 而不是 Row：`槽位时刻 + 三个按钮` 或 `时刻 + 状态胶囊 + 撤销` 在窄屏 / 大字号下
+ * 都放不进一行，FlowRow 会把末尾项整体折到下一行（见 [SupplementCardRow] 的宽度推算）。
+ * 未记录时给出三个入口（已服 / 部分 / 跳过）；已记录时是状态胶囊 + 撤销（带确认框）。
+ * 跳过用中性色，与药品卡一致——不是错误，不该报警。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SupplementSlotActionRow(
+    slot: SupplementTodaySlot,
+    undoConfirmTitle: String,
+    onCheckIn: () -> Unit,
+    onPartial: () -> Unit,
+    onSkip: () -> Unit,
+    onUndo: () -> Unit,
+    onCancelUndo: (() -> Unit)? = null,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        if (slot.time != null) {
+            Box(
+                modifier = Modifier.heightIn(min = Size.touchMin),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = slot.time,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val status = slot.status
+        when (status) {
+            // 已服 / 跳过都由 SupplementLogStatus 映射（文案与色调与详情弹层同源）
+            AdherenceCalc.SKIPPED -> SupplementStatusSlot(
+                status = status,
+                icon = Icons.Rounded.RemoveCircleOutline,
+            )
+            // v1.2.11：补齐「部分」——数据层 `AdherenceCalc.SETTLED_STATUSES` 与
+            // `SupplementLogStatus` 一直认三态，此前 UI 只给 done/skipped 两个入口。
+            null -> {
+                TextButton(onClick = onCheckIn, modifier = Modifier.heightIn(min = Size.touchMin)) {
+                    Text(stringResource(R.string.exercise_checkin_short))
+                }
+                TextButton(onClick = onPartial, modifier = Modifier.heightIn(min = Size.touchMin)) {
+                    Text(stringResource(R.string.med_history_status_partial))
+                }
+                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = Size.touchMin)) {
+                    Text(stringResource(R.string.med_skip))
+                }
+            }
+            else -> SupplementStatusSlot(status = status, icon = Icons.Rounded.CheckCircle)
+        }
+        // v1.0.80（批次 6）：撤销误点的打卡——点错了要能回到「这一格还没记」。
+        if (status != null) {
+            DestructiveAction(
+                label = stringResource(R.string.nutrition_supplement_undo),
+                confirmTitle = undoConfirmTitle,
+                confirmBody = stringResource(R.string.nutrition_supplement_undo_note),
+                onConfirm = onUndo,
+                modifier = Modifier.heightIn(min = Size.touchMin),
+                // v1.3.1（C6-05）：「取消」也要把闹钟对齐回数据库当前的状态。
+                // 打卡的那一刻就把该时刻的闹钟撤下了（P1 修复按槽位撤防），
+                // 用户在这里点「取消」时数据库没变，但闹钟还停在「已撤下」——
+                // 不对齐就会一直缺这一声提醒，直到下一次别的写操作顺手排回来。
+                onCancel = onCancelUndo,
+            )
         }
     }
 }
