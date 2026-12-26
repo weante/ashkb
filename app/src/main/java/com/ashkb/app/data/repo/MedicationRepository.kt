@@ -196,7 +196,9 @@ class MedicationRepository(private val context: Context) {
      */
     suspend fun interactionsFor(med: Medication): List<KbEntry> {
         val entries = kbDao.interactions()
-        val existing = medDao.listActive()
+        // 编辑模式下 `med` 是改过还没落库的草稿，而药单快照里还留着这一支的**旧值**：
+        // 不剔除的话，改药名 / 改类别后旧键与新键同时参与匹配，会报出只对旧药成立的相互作用。
+        val existing = medDao.listActive().filter { it.id != med.id }
         val supplements = supplementDao.listActive()
         val tokens = tokensOf(existing, supplements) + tokensOfMedication(med)
         return entries
@@ -290,7 +292,10 @@ class MedicationRepository(private val context: Context) {
                 items.add(TodayItem(med, slot.key, slot.time, label, log))
             }
         }
-        return items.sortedWith(compareBy({ !it.done && !it.skipped }, { it.slotTime ?: "99:99" }))
+        // B10：待办区 = 还没被处理过的槽位。`partial`（部分服用）在 TodayItem 里与
+        // `done` / `skipped` 同属已结算（isSettled），用 isSettled 而不是 `!done && !skipped`，
+        // 否则「部分服用」的槽位会排到未记录槽位前面，看着像还没处理的一条待办。
+        return items.sortedWith(compareBy({ it.isSettled }, { it.slotTime ?: "99:99" }))
     }
 
     // ---- 打卡写入（幂等：date+medId+slotKey 唯一。按需药的 slot_key 为 NULL，SQL 里 `= NULL` 恒不成立，

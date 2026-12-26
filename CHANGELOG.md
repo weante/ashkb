@@ -1,3 +1,15 @@
+## [v1.3.7] — 2026-12-26 · 「便宜且用户可感知」一批：B9 / B10 / B12 / B13 / B16
+
+承接审查 B 档里成本低、用户能直接感知的五项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.6 / 139 → **1.3.7 / 140**，README、README.en、HANDOFF-STATUS 同步。
+
+- **B9 排期时刻解析（`ScheduleCalc.parseTimes`）**：只有 `JSONArray(raw)` 整体不是合法 JSON 才退化为空；合法数组逐元素取值，某个元素不是字符串（数字 / 布尔 / 对象 / null）只丢那一个，同组其余合法 `HH:mm` 不再被一起吞掉。`SupplementTimingTest` 补「非字符串元素只丢自己 不连坐同组合法时刻」。
+- **B10 今日清单排序（`MedicationRepository.buildTodayItems`）**：待办区判定由 `!done && !skipped` 改为 `it.isSettled`——「部分服用」也算已结算，不再排到未记录槽位前面。新增 `TodaySettledSortTest`。
+- **B12 趋势图阈值「含等于」（`TrendChart` / `ReportScreen` / `LabTrend`）**：`TrendChart` 新增 `thresholdInclusive = false` 参数，滑动摘要里的「超阈值 n/N 次」按 `>=` 计数（默认仍严格大于）。报告大图与各页同口径：BASDAI ≥ 4.0、疼痛 ≥ 7、收缩压 ≥ 140 传 `thresholdInclusive = true`；化验序列按 `refHighInclusive` 传递——`refHighInclusive = true`（参考范围上限闭合，等于上限仍正常）时不算超，`refHighInclusive = false` 时等于上限即算超，与 `LabBoundary` 判读一致。`LabTrend` 新增 `refHighInclusive`（取提供最新参考值那一行的口径）与 `thresholdInclusive`。新增 `LabTrendThresholdInclusiveTest`、`TrendThresholdInclusiveWiringTest`，`TrendChartAxisTest` 补含等于 / 无阈值两条摘要断言。
+- **B13 PDF 长值折行（`ReportPdfWriter.kv`）**：值列按实际字宽（`PW - M - valueX`）折行——首行与标签同行，续行对齐值列，每行都走 `ensure()` 可跨页；保留值里的强制 `\n`；空值与旧版一样画一个空行。折行逻辑抽成纯函数 `wrapPdfText(value, maxWidth, widthOf)`。新增 `ReportPdfWriterWrapTest`。
+- **B16 药物相互作用**：审查所说「新增药不查相互作用」不成立——新增与编辑走同一个入口（`onPrimary → vm.interactionsFor(draft)`）。但顺手修了一个真问题：编辑时草稿与药单快照里同一支药的**旧值**并存，旧键会一起参与匹配；`MedicationRepository.interactionsFor` 现在从快照里剔除 `id == med.id` 的那条。`MedicationInteractionChainTest` 补「编辑某支药时旧快照不参与相互作用核对」。
+- `config/detekt/baseline.xml`：`TrendChart` 加了参数后签名变化，仅同步其 2 条既有 `LongMethod` / `CyclomaticComplexMethod` 豁免文本，未新增豁免。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → 全绿。
+
 ## [v1.3.6] — 2026-12-26 · 补剂按槽位打卡 UI + 补齐五项风险区测试
 
 补上「补剂按槽位打卡的 UI」缺口（v1.3.1 起提醒已能按槽位撤防，但卡片仍只给整支补剂一个全天开关），并按用户点名的五个零覆盖风险区补测试。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.5 / 138 → **1.3.6 / 139**，README、README.en、HANDOFF-STATUS 同步。

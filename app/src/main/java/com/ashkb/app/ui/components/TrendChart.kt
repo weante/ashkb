@@ -83,6 +83,11 @@ private const val MAX_TICK_INTERVALS = 5
  *
  * 另保留原有能力：虚线网格、圆头折线 + 渐变填充、首/中/尾三个日期刻度、拖动读数气泡、
  * TalkBack 文本摘要、入场动画只对新数据播一次。
+ *
+ * v1.3.7（B12）：`thresholdInclusive` = 阈值是否「含等于」。临床判读多数是「≥ 阈值即异常」
+ * （BASDAI ≥ 4.0 高活动度、疼痛 ≥ 7 重度、收缩压 ≥ 140 偏高），而化验单的「≤ 上限正常」
+ * 则相反（> 上限才算超）。摘要里的「超阈值 n/N 次」必须与各页判读同口径，故由调用方按序列传
+ * （默认沿用严格大于）。
  */
 @Composable
 fun TrendChart(
@@ -91,6 +96,7 @@ fun TrendChart(
     label: String,
     modifier: Modifier = Modifier,
     threshold: Float? = null,
+    thresholdInclusive: Boolean = false,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     if (points.isEmpty()) {
@@ -150,7 +156,9 @@ fun TrendChart(
     val maxIntervals = (plotHeightPx / (tickHeightPx + tickGapPx))
         .toInt().coerceIn(2, MAX_TICK_INTERVALS)
 
-    val summary = remember(points, threshold) { summarizeValues(points, threshold) }
+    val summary = remember(points, threshold, thresholdInclusive) {
+        summarizeValues(points, threshold, thresholdInclusive)
+    }
     val scale = remember(points, threshold, maxIntervals) {
         niceScale(points.map { it.value }, threshold, maxIntervals)
     }
@@ -509,18 +517,31 @@ internal data class TrendSummary(
     val avg: Float,
     /** 末值 − 首值；单点时 null */
     val delta: Float?,
-    /** 严格大于阈值的点数；无阈值时为 0 */
+    /** 超阈值的点数：默认严格大于；[summarizeValues] 的 `thresholdInclusive` 为 true 时含等于。无阈值时为 0 */
     val overCount: Int,
     val total: Int,
 )
 
-internal fun summarizeValues(points: List<TrendPoint>, threshold: Float?): TrendSummary {
+/**
+ * 读数摘要（纯函数）。
+ *
+ * [thresholdInclusive]：true 时等于阈值也算「超」（≥）；默认 false 复用旧口径（>）。
+ * 之所以由调用方指定而不是写死：同一张图上「超阈值」必须与判读雷达同义——
+ * BASDAI 4.0 在别处标「高活动度」、这里却只算 3/4 次会自相矛盾。
+ */
+internal fun summarizeValues(
+    points: List<TrendPoint>,
+    threshold: Float?,
+    thresholdInclusive: Boolean = false,
+): TrendSummary {
     val vals = points.map { it.value }
     return TrendSummary(
         last = vals.last(),
         avg = vals.average().toFloat(),
         delta = if (vals.size > 1) vals.last() - vals.first() else null,
-        overCount = threshold?.let { th -> vals.count { it > th } } ?: 0,
+        overCount = threshold?.let { th ->
+            vals.count { if (thresholdInclusive) it >= th else it > th }
+        } ?: 0,
         total = vals.size,
     )
 }

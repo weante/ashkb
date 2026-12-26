@@ -49,9 +49,13 @@ object ScheduleCalc {
      */
     fun parseTimes(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
-        return runCatching {
-            JSONArray(raw).let { arr -> (0 until arr.length()).map { arr.getString(it) } }
-        }.getOrDefault(emptyList()).filter { TIME_PATTERN.matches(it) }
+        val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        // 逐元素取值：数组本身是合法 JSON 时，某个元素不是字符串（数字 / 布尔 / 对象 / null）
+        // 只丢那一个元素。原先 `arr.getString(it)` 抛出的 JSONException 被外层 runCatching
+        // 吞掉，整组时刻一起退化成空——与本函数「脏数据一律丢弃而不是抛异常」的 KDoc 相反，
+        // 而且会让同一天里其余合法时刻的提醒一并消失。
+        return (0 until arr.length())
+            .mapNotNull { (arr.opt(it) as? String)?.takeIf(TIME_PATTERN::matches) }
     }
 
     /** 解析 take_times JSON → List<"HH:mm">，空安全；过滤非法时刻（如 25:99——防 LocalTime.parse 崩溃） */

@@ -635,4 +635,36 @@ class MedicationInteractionChainTest {
         assertTrue(DrugInteractionKeys.drugOf("").isEmpty())
         assertTrue(DrugInteractionKeys.drugOf("   ").isEmpty())
     }
+
+    /**
+     * 编辑某支药时，核对只按**草稿的新值**算，不能把库里这一支的旧快照也算进去。
+     *
+     * 旧行为：`interactionsFor` 把 `medDao.listActive()` 整个当「其它在用药品」，
+     * 编辑时这支药自己还在库里 → 旧名/旧类别（如 JAK 抑制剂 upadacitinib）与新草稿的
+     * 键一起参与匹配。用户把药改成另一种之后，第二步核对仍弹出旧药才有的警告（假阳性）。
+     */
+    @Test
+    fun `编辑某支药时旧快照不参与相互作用核对`() {
+        seedItx()
+        val original = med("瑞福", "upadacitinib", MedClass.JAK, brand = "瑞福")
+        io { repo.saveMedication(original) }
+        assertTrue(
+            "基线：库里这支 JAK 药本身确实命中活疫苗提示 itx-010",
+            hitsOf(original).contains("itx-010"),
+        )
+
+        // 用户在编辑页把它改成一款普通药（同一 id）：草稿的键里已没有 JAK / upadacitinib
+        val draft = original.copy(
+            name = "碳酸钙片",
+            brandName = null,
+            nameKey = "calciumcarbonate",
+            medClass = MedClass.OTHER.name,
+        )
+        val hits = hitsOf(draft)
+        assertFalse(
+            "编辑草稿已经是碳酸钙，不该再报旧药（JAK 抑制剂）才有的 itx-010——实际 $hits",
+            hits.contains("itx-010"),
+        )
+        assertEquals("库里仍是旧快照，但核对只认草稿：除自身外没有别的在用药", emptyList<String>(), hits)
+    }
 }

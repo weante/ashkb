@@ -656,6 +656,7 @@ private fun TrendCharts(t: ReportRepository.Trends) {
             unit = "",
             points = basdaiPoints,
             threshold = ClinicalThresholds.BASDAI_HIGH,
+            thresholdInclusive = true,
             accent = cs.primary,
             emptyText = noDataText,
         ),
@@ -670,6 +671,7 @@ private fun TrendCharts(t: ReportRepository.Trends) {
             unit = "/10",
             points = painPoints,
             threshold = ClinicalThresholds.PAIN_SEVERE.toFloat(),
+            thresholdInclusive = true,
             accent = cs.secondary,
             emptyText = noDataText,
         ),
@@ -685,6 +687,7 @@ private fun TrendCharts(t: ReportRepository.Trends) {
             unit = " mmHg",
             points = bpPoints,
             threshold = ClinicalThresholds.BP_HIGH_SYS.toFloat(),
+            thresholdInclusive = true,
             accent = cs.tertiary,
             emptyText = noDataText,
         ),
@@ -702,6 +705,7 @@ private fun TrendCharts(t: ReportRepository.Trends) {
             sheetTitle = "${stringResource(lab.indicator.labelRes)} ${lab.indicator.abbr}",
             points = lab.points.map { TrendPoint(it.date, it.value) },
             threshold = lab.threshold,
+            thresholdInclusive = lab.thresholdInclusive,
             accent = cs.tertiary,
             emptyText = noLabText,
             caveat = if (lab.points.isEmpty()) {
@@ -791,6 +795,7 @@ private fun TrendCharts(t: ReportRepository.Trends) {
                     unit = s.unit,
                     label = s.sheetTitle,
                     threshold = s.threshold,
+                    thresholdInclusive = s.thresholdInclusive,
                     accent = s.accent,
                 )
                 // V-3（外部 UI 审查）：图上只有拖动手势能读到单个点，读屏用户听不到、
@@ -816,6 +821,11 @@ private data class MiniSeries(
     val caveat: String? = null,
     /** 展开成大图时的标题（格子窄，这里可以带英文缩写）。默认与格子标题相同。 */
     val sheetTitle: String = title,
+    /**
+     * 「超阈值」是否含等于：与各序列的判读口径同源（临床阈值 ≥，化验单按参考范围的包含性）。
+     * 默认 false 仅为兼容旧调用；带阈值的四个声明都显式传入。
+     */
+    val thresholdInclusive: Boolean = false,
 )
 
 /** 单格：包一层浅容器（小多图靠边界彼此区分），点开进入大图。 */

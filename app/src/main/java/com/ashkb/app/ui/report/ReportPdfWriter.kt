@@ -141,8 +141,16 @@ object ReportPdfWriter {
             ensure(16f)
             val p = if (warn) warnPaint else textPaint
             canvas!!.drawText(label, M, y + 10f, boldPaint)
-            canvas!!.drawText(value, M + 110f, y + 10f, p)
-            y += 16f
+            // B13：值按实际字宽折行。原先整串一次性画在值列里，过敏史／诊断这类长文本
+            // 会直接冲出右页边（甚至冲出纸面）——PDF 上既看不到后半截也打印不出来。
+            // 首行与标签同行，后续行续排在值列（不重复标签），每行都走 ensure() 可跨页。
+            val valueX = M + 110f
+            val rows = wrapPdfText(value, PW - M - valueX) { s -> p.measureText(s) }
+            rows.forEachIndexed { i, row ->
+                if (i > 0) ensure(16f)
+                canvas!!.drawText(row, valueX, y + 10f, p)
+                y += 16f
+            }
         }
 
         fun line(text: String, warn: Boolean = false) {
@@ -872,4 +880,30 @@ object ReportPdfWriter {
         "PRN" -> context.getString(R.string.pdf_freq_prn)
         else -> k
     }
+}
+
+/**
+ * B13：把 kv() 的值折成不超过 maxWidth 的行（保留值里的强制换行 `\n`）。
+ *
+ * 纯函数 + 注入测宽（生产传 `Paint::measureText`，单测用假的等宽度量）：
+ * 每段贪心按字符累加，直到再加一个字符就超宽；单个字符本身比 maxWidth 还宽时
+ * 也至少取这一个字符（否则会原地打转死循环）。空段落产出一个空行——与原实现
+ * 「空值照画一行、y 前进 16」的排版一致。
+ */
+internal fun wrapPdfText(value: String, maxWidth: Float, widthOf: (String) -> Float): List<String> {
+    val rows = mutableListOf<String>()
+    for (paragraph in value.split('\n')) {
+        if (paragraph.isEmpty()) {
+            rows.add("")
+            continue
+        }
+        var start = 0
+        while (start < paragraph.length) {
+            var end = start + 1
+            while (end < paragraph.length && widthOf(paragraph.substring(start, end + 1)) <= maxWidth) end++
+            rows.add(paragraph.substring(start, end))
+            start = end
+        }
+    }
+    return rows
 }

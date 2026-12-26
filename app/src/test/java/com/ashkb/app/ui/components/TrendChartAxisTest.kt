@@ -139,6 +139,28 @@ class TrendChartAxisTest {
         assertEquals(1, summarizeValues(listOf(pt("d", 4.01f)), 4.0f).overCount)
     }
 
+    // ---- B12：临床阈值用「≥」口径时，摘要里的超阈值次数必须跟着算等于 ----
+
+    @Test
+    fun `inclusive threshold counts the value equal to threshold`() {
+        val points = listOf(pt("d1", 4.0f), pt("d2", 3.99f), pt("d3", 5f))
+
+        // 默认（旧口径）仍严格大于：4.0 不算
+        assertEquals(1, summarizeValues(points, 4.0f).overCount)
+        // 临床口径：BASDAI 4.0 在别处就判「高活动度」，这里也必须计入
+        assertEquals(2, summarizeValues(points, 4.0f, thresholdInclusive = true).overCount)
+        assertEquals(3, summarizeValues(points, 4.0f, thresholdInclusive = true).total)
+        // 其余摘要字段不受包含性影响
+        val wide = summarizeValues(points, 4.0f, thresholdInclusive = true)
+        assertEquals(5f, wide.last, 1e-6f)
+        assertEquals(1f, wide.delta!!, 1e-6f)
+    }
+
+    @Test
+    fun `inclusive flag without a threshold never counts anything`() {
+        assertEquals(0, summarizeValues(listOf(pt("d", 4.0f)), null, thresholdInclusive = true).overCount)
+    }
+
     // ---- nearestIndex：拖动命中必须与日期定位一致（v1.0.46 修复的缺陷）----
 
     /**

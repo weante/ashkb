@@ -65,6 +65,20 @@ class SupplementTimingTest {
         assertEquals(listOf("08:00"), ScheduleCalc.parseTimes("""["08:00","25:99"]"""))
     }
 
+    /**
+     * B9：数组里有一个非字符串元素时，**只丢那一个元素**，其余合法时刻照常返回。
+     * 旧实现对每个元素调 `getString`：第一个非字符串元素就抛 JSONException，被外层
+     * runCatching 吞掉 → 整组退化成空，同一组里的 "08:00" 也随之消失（全天提醒静默丢失）。
+     */
+    @Test
+    fun `非字符串元素只丢自己 不连坐同组合法时刻`() {
+        val raw = """["08:00", 123, true, null, {"a":1}, ["09:00"], "07:30", "23:59"]"""
+        assertEquals(listOf("08:00", "07:30", "23:59"), ScheduleCalc.parseTimes(raw))
+        // 全是非字符串元素：合法 JSON、无合法时刻 → 空表（而不是抛）
+        assertTrue(ScheduleCalc.parseTimes("""[1, 2, 3]""").isEmpty())
+        assertTrue(ScheduleCalc.parseTimes("""[null]""").isEmpty())
+    }
+
     @Test
     fun `mineral and chelating detection`() {
         assertTrue(SupplementTiming.isMineral("CALCIUM"))

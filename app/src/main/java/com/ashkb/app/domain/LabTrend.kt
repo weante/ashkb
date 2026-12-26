@@ -33,10 +33,24 @@ data class LabTrend(
     val refHigh: Float? = null,
     val unitMismatch: Int = 0,
     val unitAssumed: Int = 0,
+    /**
+     * [refHigh] 这条参考上限是否包含边界：true（报告写「≤ 上限」）时超上限是严格 `>`；
+     * false（报告写「< 上限」）时超上限是 `≥`。与 [LabBoundary.judge] 的 highInclusive 同义。
+     */
+    val refHighInclusive: Boolean = true,
 ) {
     /** 画阈值线用的参考上限：优先化验单自带值，其次指标兜底值。 */
     val threshold: Float
         get() = refHigh ?: indicator.defaultRefHigh
+
+    /**
+     * 趋势摘要里的「超阈值」是否含等于——必须与化验结果的判读同口径：
+     * 自带上限包含边界（≤ 上限正常）时等于上限仍正常，严格 `>` 才算超；
+     * 写成「< 上限」时等于上限已越界，所以含等于。
+     * 用指标兜底值时化验单没有给出包含性，沿用严格大于（旧口径）。
+     */
+    val thresholdInclusive: Boolean
+        get() = refHigh != null && !refHighInclusive
 
     val isEmpty: Boolean get() = points.isEmpty()
 
@@ -81,6 +95,8 @@ object LabTrends {
         // 只记**被采纳**的行（单位认不出的行不画点，它的参考上限自然也不该拿来画阈值线）。
         // v1.1.1：此前这里只存整行、取 refHigh 时原样 `.toFloat()`，与数据点差一个 factor。
         val latestRefByDate = LinkedHashMap<String, Pair<String, Float?>>()
+        // date -> 该日被采纳行的参考上限是否包含边界（与 latestRefByDate 同步更新）。
+        val refInclusiveByDate = LinkedHashMap<String, Boolean>()
 
         for (row in rows) {
             if (!indicator.matches(row.testName)) continue
@@ -115,10 +131,13 @@ object LabTrends {
             val prev = latestRefByDate[row.date]
             if (prev == null || row.recordedAt > prev.first) {
                 latestRefByDate[row.date] = row.recordedAt to convertedRef
+                refInclusiveByDate[row.date] = row.refHighInclusive
             }
         }
 
         val orderedDates = byDate.keys.sorted()
+        // 阈值线取「范围内最新一条非空 refHigh」；它来自哪一天，包含性也必须取那一天的行。
+        val refDate = orderedDates.lastOrNull { latestRefByDate[it]?.second != null }
         return LabTrend(
             indicator = indicator,
             // 同一天多个不同值都画出来（升序），一个不丢
@@ -127,7 +146,8 @@ object LabTrends {
             // 残余（明说）：跨单位变更的序列仍只有**一条**阈值线（取范围内最新一条非空值），
             // 早于那次变更的点会与这条线不同源。要按点各自成线需要把阈值下移到每个点上，
             // 属于图表语义改动，本批次不动。
-            refHigh = orderedDates.mapNotNull { latestRefByDate[it]?.second }.lastOrNull(),
+            refHigh = refDate?.let { latestRefByDate.getValue(it).second },
+            refHighInclusive = refDate?.let { refInclusiveByDate[it] } ?: true,
             unitMismatch = unitMismatch,
             unitAssumed = unitAssumed,
         )
