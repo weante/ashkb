@@ -27,6 +27,7 @@ import com.ashkb.app.reminder.ReminderHealth
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.reminder.SedentaryReminderScheduler
 import com.ashkb.app.reminder.SupplementReminderScheduler
+import com.ashkb.app.ui.WriteFailures
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -74,6 +75,8 @@ class AshkbApplication : Application() {
         super.onCreate()
         // v1.0.40：先装崩溃留档（本地文件 + Logcat）——任何未捕获异常都留痕，便于定位
         CrashLogger.install(this)
+        // v1.3.8（审查 B5）：写操作护栏的兜底提示需要 application context（见 ui/WriteGuard.kt）。
+        WriteFailures.init(this)
         NotificationHelper.ensureChannels(this)
         // v1.0.86（批次 11）：日期变更广播「注册即生效」——注册动作在 onCreate 同步完成，
         // 不等启动期那批 IO（下面 appScope.launch 里的例行工作），否则冷启动恰好跨零点时，
@@ -381,7 +384,13 @@ class AshkbApplication : Application() {
           * （`edu-ask-001` 注射漏服补注窗口 / `edu-ask-002` 活疫苗停药窗口 / `edu-ask-003` 化验与预警阈值），
           * 中英各三条；SYS 层级、未经临床复核，见 `kb_seed_edu.json`。
           */
-         internal const val KB_SEED_VERSION = 15
+         /**
+          * 16 = v1.3.8（审查报告 B17/B19）：`emr-002` 删去「药物暂停状态（medication_changes：pause）快捷登记」的空头承诺
+          * （应用只写 stop / schedule_change，没有 pause 登记入口）；`itx-010` 补上 ACR 2022 Table 5 的 JAK 抑制剂窗口
+          * （接种前 1 周、接种后 4 周）——JAK 药单经 `biologic` 家族键命中本条，原标题只写了 TNF 的「1 个给药间隔」；
+          * 标题 / 摘要 / action 同步改为「TNF 抑制剂 1 个给药间隔、JAK 抑制剂 1 周、接种后均 4 周」。中英同步。
+          */
+        internal const val KB_SEED_VERSION = 16
 
         private const val PREFS = "app_prefs"
         private const val KEY_SEED_VERSION = "kb_seed_version"

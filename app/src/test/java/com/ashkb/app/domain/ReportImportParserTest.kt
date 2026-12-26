@@ -147,6 +147,48 @@ class ReportImportParserTest {
         )
     }
 
+    // ---- v1.3.8（B18）：表头列序与模板不同时按列名取数 ----
+
+    @Test
+    fun parseLab_headerWithSwappedColumns() {
+        val text = """
+            日期: 2026-08-02
+            项目, 单位, 结果, 参考范围, 标记
+            血沉(ESR), mm/h, 15, 0-20, 正常
+            C-反应蛋白(CRP), mg/L, 10.8, 0-8, 偏高
+        """.trimIndent()
+        val result = ReportImportParser.parseLab(text)!!
+        assertEquals(2, result.rows.size)
+        val esr = result.rows[0]
+        assertEquals("血沉(ESR)", esr.testName)
+        assertEquals(15.0, esr.value!!, 0.001)
+        assertEquals("mm/h", esr.unit)
+        assertEquals(0.0, esr.refLow!!, 0.001)
+        assertEquals(20.0, esr.refHigh!!, 0.001)
+        assertEquals("normal", esr.abnormal)
+        assertEquals("high", result.rows[1].abnormal)
+        assertEquals(10.8, result.rows[1].value!!, 0.001)
+        assertEquals("mg/L", result.rows[1].unit)
+    }
+
+    @Test
+    fun parseLab_englishHeaderWithoutUnitColumn() {
+        val text = """
+            Date: 2026-08-02
+            Test, Result, Reference Range, Flag
+            ESR, 15, 0-20, Normal
+            CRP, 10.8, 0-8, High
+        """.trimIndent()
+        val result = ReportImportParser.parseLab(text)!!
+        assertEquals(2, result.rows.size)
+        assertNull(result.rows[0].unit)
+        assertEquals("ESR", result.rows[0].testName)
+        assertEquals(15.0, result.rows[0].value!!, 0.001)
+        assertEquals(20.0, result.rows[0].refHigh!!, 0.001)
+        assertEquals("normal", result.rows[0].abnormal)
+        assertEquals("high", result.rows[1].abnormal)
+    }
+
     @Test
     fun parseImaging_skippedLines() {
         // 首个键值行之前的噪声行进 skippedLines；键行之后视为多行字段值，不计入

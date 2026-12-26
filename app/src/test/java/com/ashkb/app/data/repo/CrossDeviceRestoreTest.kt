@@ -189,6 +189,22 @@ class CrossDeviceRestoreTest {
         assertNull("前置：设备 B 原本没有恢复台账记录", ledgerBefore)
     }
 
+    @Test
+    fun `自校验拒绝 manifest 与 tables 表清单不一致的备份`() = runBlocking(Dispatchers.IO) {
+        val db = freshDb("selfcheck-manifest.db")
+        val key = store().getOrCreate()!!
+        // v1.3.8（B11）：tables 多了一张 manifest 里没有的表——行数与 SHA 都无从校验。
+        // 旧实现只遍历 manifest 的键，照样报「文件完整」；恢复却会把它 copyTable 进主库。
+        val payload = """{"format":"ashkb-full","schema_version":22,"tables":{"kb_entries":[]},"manifest":{}}"""
+        val bytes = VaultCipher.encryptV3(key, PASSWORD, null, payload, 22, STAMP)
+
+        val e = runCatching { repo(store(), db).decryptAndSelfCheck(bytes, PASSWORD) }.exceptionOrNull()
+
+        val be = e as? BackupEngine.BackupException
+        assertNotNull("表清单不一致必须被拒，实际：$e", be)
+        assertEquals(R.string.backup_err_selfcheck_manifest, be!!.resId)
+    }
+
     // ---------------- 测试基建 ----------------
 
     private fun vaultPrefs() = context.getSharedPreferences("vault_config", Context.MODE_PRIVATE)

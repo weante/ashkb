@@ -101,8 +101,8 @@ class SupplementUndoCancelWiringTest {
             body.contains("rescheduleSupplementReminders()"),
         )
         assertTrue(
-            "必须切到 viewModelScope（suspend 重排不能阻塞点击回调）",
-            body.contains("viewModelScope.launch"),
+            "必须切到 viewModelScope（suspend 重排不能阻塞点击回调；v1.3.8 起统一经 launchWrite）",
+            body.contains("launchWrite(") || body.contains("viewModelScope.launch"),
         )
     }
 }

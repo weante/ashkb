@@ -17,6 +17,9 @@
     <string name="backup_err_schema_newer">The backup schema is newer than this app version; update the app first</string>
     <string name="backup_err_selfcheck_rows">File self-check failed: %1$s has %2$d rows but the manifest says %3$d</string>
     <string name="backup_err_selfcheck_sha">File self-check failed: %1$s SHA-256 mismatch (the file may be corrupted)</string>
+    <string name="backup_err_selfcheck_manifest">File self-check failed: the table list does not match the manifest (the file may be corrupted)</string>
+    <string name="backup_err_profile_json_field">Profile JSON field %1$s has an unrecognized value "%2$s"; the import was cancelled (nothing on this device was changed)</string>
+    <string name="backup_err_profile_json_med_name">Medication #%1$d in the profile JSON has no name; the import was cancelled (nothing on this device was changed)</string>
     <string name="backup_restore_full_rollback">Full rollback</string>
     <string name="backup_restore_table_merge">Table-by-table merge</string>
     <string name="backup_detail_prerestore">Pre-restore snapshot retained; %1$s; dual row-count + SHA verification %2$s</string>

@@ -17,6 +17,9 @@
     <string name="backup_err_schema_newer">备份 schema 高于当前 APP 版本，请先升级</string>
     <string name="backup_err_selfcheck_rows">文件自校验失败：%1$s 行数 %2$d ≠ manifest %3$d</string>
     <string name="backup_err_selfcheck_sha">文件自校验失败：%1$s SHA-256 不匹配（文件可能损坏）</string>
+    <string name="backup_err_selfcheck_manifest">文件自校验失败：数据表清单与 manifest 不一致（文件可能损坏）</string>
+    <string name="backup_err_profile_json_field">档案 JSON 字段 %1$s 的值「%2$s」无法识别，导入已取消（本机数据未改动）</string>
+    <string name="backup_err_profile_json_med_name">档案 JSON 的第 %1$d 支药缺少名称（name），导入已取消（本机数据未改动）</string>
     <string name="backup_restore_full_rollback">完整回滚</string>
     <string name="backup_restore_table_merge">按表合并</string>
     <string name="backup_detail_prerestore">pre-restore 快照已留存；%1$s；行数+SHA 双校验%2$s</string>

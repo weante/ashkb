@@ -396,13 +396,10 @@ class BackupViewModel(
         _restoreResult.value = null
         wipeRestorePassword()
         restorePassword = password.toCharArray()
-        // 审核卡 C1-03：本函数在 viewModelScope（Main.immediate）里被调用；整库明文最大 64 MiB，
-        // 在主线程上重新解析一遍会直接 ANR。行数统计改到 Default 线程。
-        val rows = withContext(Dispatchers.Default) {
-            val payload = org.json.JSONObject(d.payload)
-            payload.getJSONObject("manifest").keys().asSequence().map { k ->
-                payload.getJSONObject("tables").getJSONArray(k).length() }.sum()
-        }
+        // 审核卡 C1-03：本函数在 viewModelScope（Main.immediate）里被调用；整库明文最大 64 MiB。
+        // v1.3.8（B11）：总行数由 decryptAndSelfCheck 的自校验循环顺手累加（d.totalRows），
+        // 不再在主线程上二次解析整份 JSON（旧实现只是挪到 Default，仍又把整棵树解析了一遍）。
+        val rows = d.totalRows
         info(app.getString(
             R.string.vm_restore_verify_ok,
             d.schemaVersion, d.createdAt.take(19), rows,
@@ -573,12 +570,16 @@ class BackupViewModel(
             _busy.value = true
             try {
                 val json = repo.exportProfileJson()
-                val f = File(File(app.filesDir, "exports"),
-                    "ashkb-profile-${java.time.LocalDate.now()}.json")
-                f.parentFile?.mkdirs()
-                f.writeText(json)
+                // v1.3.8（B8）：写文件放到 IO 线程——主线程只负责收结果与拉起分享面板。
+                val (f, size) = withContext(Dispatchers.IO) {
+                    val file = File(File(app.filesDir, "exports"),
+                        "ashkb-profile-${java.time.LocalDate.now()}.json")
+                    file.parentFile?.mkdirs()
+                    file.writeText(json)
+                    file to file.length()
+                }
                 repo.logExportJson(f.name, 0)
-                info(app.getString(R.string.vm_profile_export_done, f.length()))
+                info(app.getString(R.string.vm_profile_export_done, size))
                 onShare(shareFile(f, "application/json"))
             } catch (e: Exception) {
                 fail(app.getString(R.string.vm_profile_export_failed, errText(e)))

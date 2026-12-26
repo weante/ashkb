@@ -1,3 +1,21 @@
+## [v1.3.8] — 2026-12-27 · 「便宜且用户可感知」第二批：B5 / B8 / B11 / B17 / B18 / B19
+
+接着上一批（v1.3.7）做审查 B 档里成本低、用户可感知的六项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.7 / 140 → **1.3.8 / 141**，README、README.en、HANDOFF-STATUS 同步。
+
+- **B5 ViewModel 写操作统一异常护栏**：新增 `ui/WriteGuard.kt`——`ViewModel.launchWrite(label) { … }` 把写协程包进 `try/catch`：`CancellationException` 原样抛出，其余异常 `CrashLogger.recordNonFatal(ctx, "write:$label", e)` 留一条非致命日志，并经 `GlobalMessages` 弹新文案 `vm_write_failed`（「操作没有保存成功，请重试。」/ 英文同名），界面不再被 DB / IO 异常打崩。`AshkbApplication.onCreate` 调 `WriteFailures.init(this)`；各 ViewModel 的写库 `viewModelScope.launch` 改用 `launchWrite("XxxViewModel.方法")`（读流与已在内部 `try/catch` 并给出专门文案的长流程保持原样，`BackupViewModel` 经白名单豁免）。`MeViewModel.saveMedication` 改为**先把药写进库再取消旧闹钟**——保存失败时旧闹钟还在，不再「药没保存、提醒先没了」。新增 `WriteGuardTest`（5 条：抛普通异常不崩溃并提示 / 取消异常不被吞 / 全仓 ViewModel 写操作都已改用 launchWrite（含白名单反向断言）/ saveMedication 先写库后取消闹钟 / 中英文案存在）。
+- **B8 主线程 IO**：`BackupViewModel.exportProfileJson` 的 `writeText` 与 `file.length()` 连同文件创建一起挪进 `withContext(Dispatchers.IO)`；`KnowledgeViewModel.exportUserEntries` 的序列化、计数、建文件、写文件整段进 IO；`BackupViewModel` 核验页的总行数改用 `DecryptedFile.totalRows`——由 `decryptAndSelfCheck` 的自校验循环顺手累加，删掉「再解析一遍整棵 JSON 树」的第二次遍历。
+- **B11 档案 JSON 导入边界**（`BackupRepository`）：
+  - `pickText` / `pickInt` / `pickDouble` / `pickBool` 遇显式 JSON `null` 不再落成字面量 `"null"`（v2 当空、v1 保旧值，与缺键同义）；`display_name` / `diagnosis` / `hla_b27` 改走 `pickText`，缺键不再抛裸 `JSONException`（前两者落空串，`hla_b27` 缺省 `unknown`）。
+  - 枚举字段白名单 `canonicalChoice`（大小写不敏感、落 canonical 名）：`disease_stage`（`stable/controlled/flare/unknown`，旧 `active`→`controlled`）、`ui_mode`（`normal/minimal`）、药品 `med_class`（`MedClass` 全部枚举）、`route`（`oral/injection`）、`frequency`（`MedFrequency` 全部枚举）。非法值 → `backup_err_profile_json_field`（带字段名与值），导入取消、本机数据不动；空 / 缺键才用默认值（`unknown` / `normal` / `OTHER` / `oral` / `DAILY`）。
+  - 药品缺 `name` → 可读提示 `backup_err_profile_json_med_name`（第 N 支），整次导入事务回滚；`name_key` 显式 null / 空白回退为小写药名。
+  - `decryptAndSelfCheck` 现在要求 `manifest` 与 `tables` 的表清单**一一对应**（旧实现只遍历 manifest，tables 里多出的表既不校验行数也不校验 SHA、恢复时却会被写进主库）→ 不一致报 `backup_err_selfcheck_manifest`。
+  - 新增中英文案 4 条（`vm_write_failed` + 上述 `backup_err_*` 3 条）；`BackupProfileJsonTest` 补 5 条、`CrossDeviceRestoreTest` 补 1 条（表清单不一致被拒）、`ReportImportParserTest` 补 2 条（见下）。
+- **B18 化验报告按表头列名取数**（`ReportImportParser.parseLab`）：识别带「项目 + 结果」两列的表头行（中英别名，大小写 / 空白归一），按列名定位 name / value / unit / ref / mark，列序与模板不同不再错位（如「项目, 单位, 结果, 参考范围」）；没有表头时退回旧的按列位口径。新增 `parseLab_headerWithSwappedColumns`、`parseLab_englishHeaderWithoutUnitColumn`。
+- **B17 知识库空头承诺**（`kb_seed_emr.json` / `en` 的 `emr-002`）：删去「药物暂停状态（medication_changes：pause，source=hospital）」与 app_link 里的 `medication_changes(pause)`——应用只写 `stop` / `schedule_change`，没有 `pause` 登记入口（`emergency_events` 登记、阈值联动、注射日发热提示真实存在，保留）。行动步骤改为「就诊后登记本次紧急事件（日期、是否就诊、医院与经过）」，中英同步。
+- **B19 JAK 抑制剂命中 `itx-010` 的窗口文案**（`kb_seed_itx.json` / `en`）：JAK 药单经 `biologic` 家族键命中本条（v1.1.3 有意保留），旧文案只写 TNF 的「接种前暂停 1 个给药间隔、接种后 4 周」。现标题 / 摘要 / 适用场景 / effect / mechanism / action 覆盖两类药：TNF 抑制剂接种前暂停 1 个给药间隔、JAK 抑制剂暂停 1 周、接种后均暂停 4 周；evidence 补一行 ACR 2022 Table 5（JAK inhibitors：before 1 week / after 4 weeks）；effect 注明 FDA 标签是阿达木单抗（TNF）。匹配逻辑与 `itx-002` / `itx-015` 边界未动。`KB_SEED_VERSION` 15→16，`KbSeedVersionGateTest` 指纹表登记 16（新指纹覆盖中英 5 对种子）。
+- `KNOWN-GAPS.md`：补 B11 白名单与 B17/B19 文案裁决的口径说明。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**193 个测试类 / 1520 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、lint 0、verifySpecSync 通过。两处既有测试随本轮改动同步：`MedicationInteractionChainTest` 里「旧实现的失效路径」证据测试——B19 给 itx-010 补上「JAK」文案后，旧 LIKE 路径（键含 medClass.name `JAK`）在改前种子上零命中、现在会偶然命中 itx-010，断言如实钉住当前结果并注明缘由（新实现的 JAK 判据另有用例，未动）；`SupplementUndoCancelWiringTest` 接受 `launchWrite(...)` 作为 viewModelScope 的启动方式（WriteGuard 统一入口）。
+
 ## [v1.3.7] — 2026-12-26 · 「便宜且用户可感知」一批：B9 / B10 / B12 / B13 / B16
 
 承接审查 B 档里成本低、用户能直接感知的五项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.6 / 139 → **1.3.7 / 140**，README、README.en、HANDOFF-STATUS 同步。

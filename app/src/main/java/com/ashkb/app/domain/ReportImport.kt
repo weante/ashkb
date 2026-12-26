@@ -81,14 +81,20 @@ object ReportImportParser {
         var note: String? = null
         val rows = mutableListOf<LabImportRow>()
         val skipped = mutableListOf<String>()
+        var columns: Map<String, Int>? = null
         for (line in lines) {
             val l = norm(line)
+            val header = headerColumnsOf(l)
             when {
                 l.startsWith("日期") || l.startsWith("Date") -> date = afterColon(l)
                 l.startsWith("医院") || l.startsWith("Hospital") -> hospital = afterColon(l)
                 l.startsWith("备注") || l.startsWith("Note") -> note = afterColon(l)
+                header != null -> {
+                    columns = header
+                    skipped.add(line)
+                }
                 else -> {
-                    val row = parseLabRow(l)
+                    val row = parseLabRow(l, columns)
                     if (row != null) rows.add(row) else skipped.add(line)
                 }
             }
@@ -107,17 +113,49 @@ object ReportImportParser {
     private fun isHeaderLikeName(name: String): Boolean =
         name in HEADER_WORDS || HEADER_PREFIXES.any { name.startsWith(it) }
 
-    private fun parseLabRow(line: String): LabImportRow? {
+    /**
+     * v1.3.8（B18）：表头列名 → 列键；别名统一小写、去空白后比较。
+     * AI 照报告照片抄写时列序常与模板不同（如「项目, 单位, 结果, 参考范围」），旧解析器按列位硬取会把单位当结果。
+     */
+    private val COLUMN_ALIASES: Map<String, List<String>> = linkedMapOf(
+        "name" to listOf("项目", "指标", "名称", "检测项目", "检验项目", "检查项目", "item", "test", "testname", "name", "parameter", "analyte"),
+        "value" to listOf("结果", "检测结果", "检验结果", "测定结果", "result", "results", "value"),
+        "unit" to listOf("单位", "unit", "units"),
+        "ref" to listOf("参考范围", "参考区间", "参考值", "referencerange", "reference", "refrange", "normalrange", "range"),
+        "mark" to listOf("标记", "提示", "异常", "标志", "flag", "mark", "marker", "abnormal", "status", "indicator"),
+    )
+
+    private fun columnKeyOf(cell: String): String? {
+        val c = cell.lowercase().replace(" ", "").replace("　", "")
+        return COLUMN_ALIASES.entries.firstOrNull { (_, aliases) -> aliases.any { it == c } }?.key
+    }
+
+    /**
+     * v1.3.8（B18）：识别表头行并返回各列下标。要求同时认出「项目」与「结果」两列才算表头，
+     * 避免数据行里出现的「结果」之类字眼被误判成表头。
+     */
+    private fun headerColumnsOf(line: String): Map<String, Int>? {
+        val cells = FIELD_SPLIT.split(norm(line)).map { it.trim() }
+        if (cells.size < 2) return null
+        val columns = mutableMapOf<String, Int>()
+        cells.forEachIndexed { idx, cell -> columnKeyOf(cell)?.let { key -> if (key !in columns) columns[key] = idx } }
+        if ("name" !in columns || "value" !in columns) return null
+        return columns
+    }
+
+    private fun parseLabRow(line: String, columns: Map<String, Int>? = null): LabImportRow? {
         val parts = FIELD_SPLIT.split(norm(line)).map { it.trim() }
-        if (parts.size < 2) return null
-        val name = parts[0]
+        if (columns == null && parts.size < 2) return null
+        fun cell(key: String, legacyIndex: Int): String? =
+            if (columns != null) columns[key]?.let { parts.getOrNull(it) } else parts.getOrNull(legacyIndex)
+        val name = cell("name", 0).orEmpty().trim()
         // 指标名与结果都为空、或明显是表头/说明/项目符号的行跳过（AI 可能复读模板说明）
         if (name.isBlank() || isHeaderLikeName(name)) return null
-        val valueText = parts[1]
+        val valueText = cell("value", 1).orEmpty().trim()
         if (valueText.isBlank() || valueText == "结果" || valueText == "Result") return null
-        val unit = parts.getOrNull(2)?.takeIf { it.isNotBlank() }
-        val ref = parts.getOrNull(3)?.takeIf { it.isNotBlank() && it != "参考范围" && it != "Reference range" }
-        val mark = parts.getOrNull(4)?.takeIf { it.isNotBlank() }
+        val unit = cell("unit", 2)?.trim()?.takeIf { it.isNotBlank() }
+        val ref = cell("ref", 3)?.trim()?.takeIf { it.isNotBlank() && it != "参考范围" && it != "Reference range" }
+        val mark = cell("mark", 4)?.trim()?.takeIf { it.isNotBlank() }
         val (refLow, refHigh) = parseRange(ref)
         // v1.2.11（缺陷工单 A06）：`<` / `>` 是**严格**边界（值本身算越界），`≤` / `≥` 包含边界。
         // 只判上界那一侧的前缀：`parseRange` 已经把「有下界无上界」和「有上界无下界」分开了。

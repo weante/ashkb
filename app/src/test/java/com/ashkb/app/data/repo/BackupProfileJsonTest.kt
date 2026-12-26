@@ -56,7 +56,7 @@ class BackupProfileJsonTest {
         name = "柳氮磺吡啶",
         brandName = "维柳芬",
         nameKey = "sulfasalazine",
-        medClass = "DMARD",
+        medClass = "CSDMARD",
         riskTags = """["immunosuppressant","photosensitivity"]""",
         route = "oral",
         dose = "500 mg",
@@ -183,7 +183,7 @@ class BackupProfileJsonTest {
               "format_version": 2,
               "profile": {"display_name": "新名", "diagnosis": "新诊断"},
               "medications": [
-                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "DMARD", "route": "oral",
+                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "CSDMARD", "route": "oral",
                  "dose": "10 mg", "frequency": "WEEKLY", "start_date": "2026-10-01"},
                 {"name_key": "broken", "med_class": "OTHER"}
               ]
@@ -225,7 +225,7 @@ class BackupProfileJsonTest {
               "format": "ashkb-profile",
               "profile": {"display_name": "曾庆城", "diagnosis": "强直性脊柱炎"},
               "medications": [
-                {"name": "柳氮磺吡啶", "name_key": "sulfasalazine", "med_class": "DMARD",
+                {"name": "柳氮磺吡啶", "name_key": "sulfasalazine", "med_class": "CSDMARD",
                  "route": "oral", "dose": "500 mg", "frequency": "DAILY", "start_date": "2026-10-01"}
               ]
             }
@@ -265,7 +265,7 @@ class BackupProfileJsonTest {
               "format_version": 2,
               "profile": {"display_name": "曾庆城", "diagnosis": "强直性脊柱炎"},
               "medications": [
-                {"name": "柳氮磺吡啶", "name_key": "sulfasalazine", "med_class": "DMARD",
+                {"name": "柳氮磺吡啶", "name_key": "sulfasalazine", "med_class": "CSDMARD",
                  "route": "oral", "dose": "500 mg", "frequency": "DAILY", "start_date": "2026-10-01"}
               ]
             }
@@ -281,5 +281,156 @@ class BackupProfileJsonTest {
             "v2 文件缺 risk_tags 仍按「保原值」处理——用户清掉的风险标签被复活了",
             io { db.medicationDao().activeByNameKey("sulfasalazine") }!!.riskTags,
         )
+    }
+
+    // ---- 4. v1.3.8（B11）：非法枚举 / 显式 null / 缺药名 ----
+
+    private fun seedOriginalProfile() = io {
+        db.profileDao().upsert(
+            Profile(
+                id = 1, displayName = "原名", diagnosis = "原诊断",
+                diseaseStage = "stable", uiMode = "normal",
+                createdAt = "2026-09-01T00:00:00", updatedAt = "2026-09-01T00:00:00",
+            ),
+        )
+    }
+
+    @Test
+    fun `档案枚举字段非法时整次导入被拒且本机不变`() {
+        seedOriginalProfile()
+        val json = """
+            {
+              "format": "ashkb-profile",
+              "format_version": 2,
+              "profile": {"display_name": "新名", "diagnosis": "新诊断", "disease_stage": "super_flare"},
+              "medications": [
+                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "CSDMARD", "frequency": "WEEKLY"}
+              ]
+            }
+        """.trimIndent()
+        val msg = try {
+            io { repo.importProfileJson(json) }
+            fail("非法 disease_stage 必须让整次导入失败")
+            ""
+        } catch (e: Exception) {
+            e.message.orEmpty()
+        }
+
+        assertTrue("提示里要说清是哪个字段、什么值：$msg", msg.contains("disease_stage") && msg.contains("super_flare"))
+        assertEquals("档案被写进了半完成状态", "原名", io { db.profileDao().get() }!!.displayName)
+        assertNull("合法药品也不该留下", io { db.medicationDao().activeByNameKey("methotrexate") })
+    }
+
+    @Test
+    fun `药品枚举字段非法时整批回滚`() {
+        seedOriginalProfile()
+        val json = """
+            {
+              "format": "ashkb-profile",
+              "format_version": 2,
+              "profile": {"display_name": "新名", "diagnosis": "新诊断"},
+              "medications": [
+                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "CSDMARD", "frequency": "WEEKLY"},
+                {"name": "来氟米特", "name_key": "leflunomide", "med_class": "DMARD", "frequency": "DAILY"}
+              ]
+            }
+        """.trimIndent()
+        val msg = try {
+            io { repo.importProfileJson(json) }
+            fail("非法 med_class 必须让整次导入失败")
+            ""
+        } catch (e: Exception) {
+            e.message.orEmpty()
+        }
+
+        assertTrue("提示里要说清是哪个字段、什么值：$msg", msg.contains("med_class") && msg.contains("DMARD"))
+        assertEquals("第一支合法药与档案应一起回滚", "原名", io { db.profileDao().get() }!!.displayName)
+        assertNull(io { db.medicationDao().activeByNameKey("methotrexate") })
+        assertNull(io { db.medicationDao().activeByNameKey("leflunomide") })
+    }
+
+    @Test
+    fun `显式 JSON null 不会被写成字符串 null`() {
+        val json = """
+            {
+              "format": "ashkb-profile",
+              "format_version": 2,
+              "profile": {"display_name": "新名", "diagnosis": "新诊断", "hla_b27": null, "comorbidities": null,
+                          "emergency_note": null, "weight_target_low": null},
+              "medications": [
+                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "CSDMARD",
+                 "route": null, "brand_name": null, "dose": null, "frequency": null, "risk_tags": null,
+                 "take_times": null, "notes": null}
+              ]
+            }
+        """.trimIndent()
+        io { repo.importProfileJson(json) }
+
+        val p = io { db.profileDao().get() }!!
+        assertNull(p.comorbidities)
+        assertNull(p.emergencyNote)
+        assertEquals("unknown", p.hlaB27)
+        assertEquals("新名", p.displayName)
+        val m = io { db.medicationDao().activeByNameKey("methotrexate") }!!
+        assertNull("显式 null 的 risk_tags 变成了字面量 null", m.riskTags)
+        assertNull(m.takeTimes)
+        assertNull("显式 null 的 brand_name 变成了字面量 null", m.brandName)
+        assertEquals("", m.dose)
+        assertNull(m.notes)
+        assertEquals("oral", m.route)
+        assertEquals("DAILY", m.frequency)
+    }
+
+    @Test
+    fun `枚举值大小写与空白归一化后落库`() {
+        val json = """
+            {
+              "format": "ashkb-profile",
+              "format_version": 2,
+              "profile": {"display_name": "新名", "diagnosis": "新诊断", "disease_stage": " Controlled ", "ui_mode": "MINIMAL"},
+              "medications": [
+                {"name": "甲氨蝶呤", "name_key": "methotrexate", "med_class": "csdmard",
+                 "route": "ORAL", "frequency": "weekly", "start_date": "2026-10-01"}
+              ]
+            }
+        """.trimIndent()
+        io { repo.importProfileJson(json) }
+
+        val p = io { db.profileDao().get() }!!
+        assertEquals("controlled", p.diseaseStage)
+        assertEquals("minimal", p.uiMode)
+        val m = io { db.medicationDao().activeByNameKey("methotrexate") }!!
+        assertEquals("CSDMARD", m.medClass)
+        assertEquals("oral", m.route)
+        assertEquals("WEEKLY", m.frequency)
+    }
+
+    @Test
+    fun `缺药品名时给出可读提示并整体回滚`() {
+        seedOriginalProfile()
+        val json = """
+            {
+              "format": "ashkb-profile",
+              "format_version": 2,
+              "profile": {"display_name": "新名", "diagnosis": "新诊断"},
+              "medications": [
+                {"name_key": "broken", "med_class": "OTHER"}
+              ]
+            }
+        """.trimIndent()
+        val msg = try {
+            io { repo.importProfileJson(json) }
+            fail("缺药品名必须让整次导入失败")
+            ""
+        } catch (e: Exception) {
+            e.message.orEmpty()
+        }
+
+        assertTrue(
+            "提示应是可读的说明而不是裸 JSONException（现在是：$msg）",
+            (msg.contains("缺少名称") || msg.contains("has no name")) &&
+                !msg.contains("No value for name"),
+        )
+        assertEquals("原名", io { db.profileDao().get() }!!.displayName)
     }
 }

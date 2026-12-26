@@ -52,14 +52,14 @@
         "Measure and record body temperature (vitals) — ≥38.5 automatically brings up this card",
         "Biologic therapy users: contact your treating physician before the next injection date (whether to delay is the doctor's decision — do not self-administer the next dose, and do not decide on your own to stop permanently)",
         "Review exposure history over the past 2 weeks (colds / infection in family members / travel) and tell your doctor",
-        "After the visit: log emergency_events + medication pause status (medication_changes: pause, source=hospital)"
+        "After the visit: log this emergency event (date, whether you saw a doctor, hospital, and what happened)"
       ],
       "red_flag": [
         "Persistent high fever / chills / confusion — seek immediate medical care at the emergency department (ED)",
         "Signs of infection during biologic therapy may be partly masked (immunosuppressed state, so symptoms may not match infection severity) — judge conservatively",
         "FDA/EMA position: treatment should be stopped if serious infection or sepsis develops (Enbrel: should be discontinued if a patient develops a serious infection or sepsis) — the decision to stop rests with the doctor"
       ],
-      "app_link": "threshold linkage (edu-th-001); itx-002 black box linkage; injection card fever-day prompt; medication_changes(pause) quick logging"
+      "app_link": "threshold linkage (edu-th-001); itx-002 black box linkage; injection card fever-day prompt"
     }
   },
   {

@@ -16,7 +16,10 @@ import com.ashkb.app.data.entity.BackupLedger
 import com.ashkb.app.data.entity.CheckupAttachment
 import com.ashkb.app.data.entity.LedgerStatus
 import com.ashkb.app.data.entity.LedgerType
+import com.ashkb.app.data.entity.MedClass
+import com.ashkb.app.data.entity.MedFrequency
 import com.ashkb.app.domain.AttachmentPath
+import com.ashkb.app.domain.MinimalMode
 import com.ashkb.app.domain.RecoveryCode
 import com.ashkb.app.domain.RestoreGate
 import com.ashkb.app.domain.ScheduleCalc
@@ -102,6 +105,13 @@ class BackupRepository(
      */
     private companion object {
         const val PROFILE_JSON_VERSION = 2
+
+        /** v1.3.8（B11）：档案 JSON 导入的字符串枚举白名单（大小写不敏感，落库取 canonical 名）。 */
+        val MED_CLASSES = MedClass.entries.map { it.name }.toSet()
+        val MED_ROUTES = setOf("oral", "injection")
+        val MED_FREQUENCIES = MedFrequency.entries.map { it.name }.toSet()
+        val UI_MODES = setOf(MinimalMode.MODE_NORMAL, MinimalMode.MODE_MINIMAL)
+        val DISEASE_STAGES = setOf("stable", "controlled", "flare", "unknown")
     }
     private fun nowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
@@ -310,6 +320,8 @@ class BackupRepository(
         val schemaVersion: Int,
         val createdAt: String,
         val vaultKey: ByteArray? = null,
+        /** v1.3.8（B11）：自校验时顺手累加的总行数，UI 不必再解析一遍整棵 JSON 树。 */
+        val totalRows: Int = 0,
     )
 
     /** 旁路解密 + 文件自校验（协议 §6 第 1/3 步：不动主库）。 */
@@ -333,7 +345,17 @@ class BackupRepository(
             // 文件内自校验：payload 行重新序列化后与 manifest 比对
             val manifest = root.getJSONObject("manifest")
             val tables = root.getJSONObject("tables")
-            for (t in manifest.keys().asSequence().toList()) {
+            // v1.3.8（B11）：manifest 与 tables 的表清单必须一一对应。旧实现只遍历 manifest——
+            // tables 里多出来的表既不校验行数也不校验 SHA，还原时却会被 copyTable 写进库。
+            val manifestKeys = manifest.keys().asSequence().toSet()
+            val tableKeys = tables.keys().asSequence().toSet()
+            if (manifestKeys != tableKeys)
+                throw BackupEngine.BackupException(
+                    context.getString(R.string.backup_err_selfcheck_manifest),
+                    resId = R.string.backup_err_selfcheck_manifest,
+                )
+            var totalRows = 0
+            for (t in manifestKeys) {
                 val rows = mutableListOf<String>()
                 val arr = tables.getJSONArray(t)
                 for (i in 0 until arr.length()) rows.add(arr.getJSONObject(i).toString())
@@ -345,9 +367,10 @@ class BackupRepository(
                 val sha = BackupEngine.sha256Hex(rows.sorted().joinToString("\n").toByteArray())
                 if (sha != m.getString("sha256"))
                     throw BackupEngine.BackupException(context.getString(R.string.backup_err_selfcheck_sha, t))
+                totalRows += rows.size
             }
             // v1.2.7（批次 14 / R5）：vault key 随对象带走，**不在这里采纳**（见 [restore]）
-            DecryptedFile(d.payload, d.schemaVersion, d.createdAt, d.vaultKey)
+            DecryptedFile(d.payload, d.schemaVersion, d.createdAt, d.vaultKey, totalRows)
         }
 
     /**
@@ -660,17 +683,23 @@ class BackupRepository(
         // 中途抛异常（某支药缺 `name`、磁盘满、进程被杀）就留下「档案已换、药单只写了一半」
         // 的半完成状态，而用户看到的是导入失败——他会再导入一次，于是药单里出现重复。
         // 工单要求「任一药品非法则全部回滚」，事务是唯一能做到这件事的手段。
+        // v1.3.8（B11）：展示字段 / hla_b27 也走 pickText——旧代码 getString 遇缺键或显式 null 直接抛，
+        // optString 遇显式 null 则得到字面量 "null"。枚举类字段一律先过白名单（见 [canonicalChoice]）。
+        val displayName = pickText(po, "display_name", isV2, existing?.displayName).orEmpty()
+        val diagnosis = pickText(po, "diagnosis", isV2, existing?.diagnosis).orEmpty()
+        // R1：旧档案 JSON 的 active 归一化为 controlled（与迁移 v7→v8 同义）；其余值必须命中白名单。
+        val stageRaw = pickText(po, "disease_stage", isV2, existing?.diseaseStage)?.let {
+            if (it == "active") "controlled" else it
+        }
         val profile = (existing ?: com.ashkb.app.data.entity.Profile(
-            id = 1, displayName = po.getString("display_name"), diagnosis = po.getString("diagnosis"),
+            id = 1, displayName = displayName, diagnosis = diagnosis,
             createdAt = nowIso(), updatedAt = nowIso(),
         )).copy(
-            displayName = po.getString("display_name"),
-            diagnosis = po.getString("diagnosis"),
+            displayName = displayName,
+            diagnosis = diagnosis,
             diagnoseYear = pickInt(po, "diagnose_year", isV2, existing?.diagnoseYear),
-            hlaB27 = po.optString("hla_b27", existing?.hlaB27 ?: "unknown"),
-            // R1：旧档案 JSON 的 active 归一化为 controlled（与迁移 v7→v8 同义；其余未识别值原样透传，引擎按 flare 保守处理）
-            diseaseStage = po.optString("disease_stage", existing?.diseaseStage ?: "unknown")
-                .let { if (it == "active") "controlled" else it },
+            hlaB27 = pickText(po, "hla_b27", isV2, existing?.hlaB27) ?: "unknown",
+            diseaseStage = canonicalChoice(context, "disease_stage", stageRaw, DISEASE_STAGES, "unknown")!!,
             // v1.2.10（§5-HIGH-4）：颈椎门控的唯一输入，缺键必须保原值——写默认 null 等于
             // 「导入一次旧档案就把颈椎黑榜重新打开」（ExerciseEngine.cervicalInvolved 只认 moderate/severe）
             // v1.2.11（A04）：v2 文件里缺键就是「用户清空了它」，必须写 null。
@@ -684,7 +713,7 @@ class BackupRepository(
             emergencyBloodType = pickText(po, "emergency_blood_type", isV2, existing?.emergencyBloodType),
             emergencyMedSummary = pickText(po, "emergency_med_summary", isV2, existing?.emergencyMedSummary),
             emergencyNote = pickText(po, "emergency_note", isV2, existing?.emergencyNote),
-            uiMode = pickText(po, "ui_mode", isV2, existing?.uiMode) ?: "normal",
+            uiMode = canonicalChoice(context, "ui_mode", pickText(po, "ui_mode", isV2, existing?.uiMode), UI_MODES, "normal")!!,
             minimalSince = pickText(po, "minimal_since", isV2, existing?.minimalSince),
             // 体重目标是 Double?：不能用 optString（"72.5" 变字符串再解析会引入第二条解析路径），
             // 用 has() 判存在 + getDouble，语义与上面的 ifBlank 兜底一致
@@ -697,7 +726,7 @@ class BackupRepository(
             root.optJSONArray("medications")?.let { arr ->
                 val now = nowIso()
                 for (i in 0 until arr.length()) {
-                    upsertImportedMedication(arr.getJSONObject(i), now, isV2)
+                    upsertImportedMedication(arr.getJSONObject(i), now, isV2, i + 1)
                     medCount++
                 }
             }
@@ -730,15 +759,18 @@ class BackupRepository(
      * 十几个字段一叠就把 `importProfileJson` / `upsertImportedMedication` 顶过复杂度阈值 15，
      * 而这两个函数本身是「字段清单」不是「算法」——复杂度该落在判据函数里，不在清单里。
      */
-    private fun pickText(o: JSONObject, key: String, isV2: Boolean, old: String?): String? =
-        o.optString(key).ifBlank { if (isV2) null else old }
+    private fun pickText(o: JSONObject, key: String, isV2: Boolean, old: String?): String? {
+        // v1.3.8（B11）：显式 null（JSONObject.NULL）按「键存在但值为空」处理，旧代码 optString 会得到字面量 "null"
+        if (!o.has(key) || o.isNull(key)) return if (isV2) null else old
+        return o.optString(key).ifBlank { if (isV2) null else old }
+    }
 
     /** 同 [pickText]，用于可空浮点（体重目标这类）。 */
     private fun pickDouble(o: JSONObject, key: String, isV2: Boolean, old: Double?): Double? =
-        if (o.has(key)) o.getDouble(key) else if (isV2) null else old
+        if (o.has(key) && !o.isNull(key)) o.getDouble(key) else if (isV2) null else old
     /** 同 [pickText]，用于可空整数（`weekly_weekday` 这类）。 */
     private fun pickInt(o: JSONObject, key: String, isV2: Boolean, old: Int?): Int? =
-        if (o.has(key)) o.getInt(key) else if (isV2) null else old
+        if (o.has(key) && !o.isNull(key)) o.getInt(key) else if (isV2) null else old
 
     /**
      * 同 [pickText]，用于**非空** Boolean（`checkDoctorTold` / `checkLeafletRead`）。
@@ -747,20 +779,30 @@ class BackupRepository(
      * （否则「导入一次旧档案」会把两条 R03 待办打回未勾选）；v2 文件缺键才是 false。
      */
     private fun pickBool(o: JSONObject, key: String, isV2: Boolean, old: Boolean?): Boolean =
-        if (o.has(key)) o.getBoolean(key) else if (isV2) false else old ?: false
-    private suspend fun upsertImportedMedication(m: JSONObject, now: String, isV2: Boolean) {
-        val nameKey = m.optString("name_key", m.getString("name").lowercase())
+        if (o.has(key) && !o.isNull(key)) o.getBoolean(key) else if (isV2) false else old ?: false
+
+
+
+    private suspend fun upsertImportedMedication(m: JSONObject, now: String, isV2: Boolean, index: Int) {
+        // v1.3.8（B11）：缺药品名不再抛裸 JSONException，给用户可读的违规说明（事务整体回滚，本机数据不动）
+        val rawName = optionalText(m, "name").orEmpty().trim()
+        if (rawName.isEmpty()) throw BackupEngine.BackupException(
+            context.getString(R.string.backup_err_profile_json_med_name, index),
+            resId = R.string.backup_err_profile_json_med_name,
+            resArgs = listOf(index),
+        )
+        val nameKey = optionalText(m, "name_key")?.ifBlank { null } ?: rawName.lowercase()
         val existing = db.medicationDao().activeByNameKey(nameKey)
         db.medicationDao().upsert(
             com.ashkb.app.data.entity.Medication(
                 id = existing?.id ?: Ids.new("med"),
-                name = m.getString("name"),
-                brandName = m.optString("brand_name").ifBlank { null },
+                name = rawName,
+                brandName = optionalText(m, "brand_name")?.ifBlank { null },
                 nameKey = nameKey,
-                medClass = m.optString("med_class", "OTHER"),
-                route = m.optString("route", "oral"),
-                dose = m.optString("dose", ""),
-                frequency = m.optString("frequency", "DAILY"),
+                medClass = canonicalChoice(context, "med_class", optionalText(m, "med_class"), MED_CLASSES, "OTHER")!!,
+                route = canonicalChoice(context, "route", optionalText(m, "route"), MED_ROUTES, "oral")!!,
+                dose = optionalText(m, "dose").orEmpty(),
+                frequency = canonicalChoice(context, "frequency", optionalText(m, "frequency"), MED_FREQUENCIES, "DAILY")!!,
                 // v1.2.11（A04）：v2 文件里这些键缺席即「空」，v1 文件里缺席是「那一代没有这列」。
                 // 同名字药在 v1 导入时不能因为新字段缺失就把本机已有的风险标签/减量计划清掉。
                 // 判据全部收进 [pickText] / [pickInt]，这里只剩「键名 + 兜底值」两张清单。
@@ -777,7 +819,7 @@ class BackupRepository(
                 endDate = pickText(m, "end_date", isV2, existing?.endDate),
                 // v1.2.10（审查 M1）：导入侧也要钳——这份 JSON 可能来自手改、来自更早的版本、
                 // 或来自一台表单不设下界的设备。`0` 落库后这支药会从今日卡与所有提醒里消失。
-                injCycleDays = if (m.has("inj_cycle_days")) {
+                injCycleDays = if (m.has("inj_cycle_days") && !m.isNull("inj_cycle_days")) {
                     ScheduleCalc.clampCycleDays(m.getInt("inj_cycle_days"))
                 } else {
                     null
@@ -1028,3 +1070,29 @@ class BackupRepository(
         )
     }
 }
+
+/**
+ * v1.3.8（B11）：字符串枚举字段白名单校验（大小写不敏感，落库用 canonical 名）。
+ * 非法值（手改 JSON、别的版本、拼写错误）不再原样入库——那些值在界面 / 引擎里会被静默当成别的含义。
+ * 放在类外是因为 BackupRepository 的函数数已触到 detekt `TooManyFunctions` 阈值（40）；本函数是纯判据、不碰实例状态。
+ */
+private fun canonicalChoice(
+    context: Context,
+    field: String,
+    raw: String?,
+    allowed: Set<String>,
+    fallback: String?,
+): String? {
+    val value = raw?.trim()
+    if (value.isNullOrEmpty()) return fallback
+    return allowed.firstOrNull { it.equals(value, ignoreCase = true) }
+        ?: throw BackupEngine.BackupException(
+            context.getString(R.string.backup_err_profile_json_field, field, value),
+            resId = R.string.backup_err_profile_json_field,
+            resArgs = listOf(field, value),
+        )
+}
+
+/** v1.3.8（B11）：读一个可选字符串键；缺键或 JSON null 都返回 null（不把 null 变成字面量 "null"）。 */
+private fun optionalText(o: JSONObject, key: String): String? =
+    if (!o.has(key) || o.isNull(key)) null else o.optString(key)

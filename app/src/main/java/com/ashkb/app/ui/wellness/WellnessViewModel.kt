@@ -25,6 +25,7 @@ import com.ashkb.app.domain.SupplementLogStatus
 import com.ashkb.app.domain.toScheduleSpec
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +113,7 @@ class WellnessViewModel(
         heartRate: Int?,
         notes: String?,
     ) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.saveVitals") {
             repo.saveVitals(
                 Vitals(
                     id = "", date = dateStr, recordedAt = nowIso(),
@@ -125,22 +126,22 @@ class WellnessViewModel(
 
     /** U4 删除今日体征（误录） */
     fun deleteVitalsToday() {
-        viewModelScope.launch { vitalsToday.value?.let { repo.deleteVitals(it.id) } }
+        launchWrite("WellnessViewModel.deleteVitalsToday") { vitalsToday.value?.let { repo.deleteVitals(it.id) } }
     }
 
     // ---- 体重 ----
     fun saveWeight(weightKg: Double, notes: String?) {
-        viewModelScope.launch { repo.saveWeight(dateStr, weightKg, notes) }
+        launchWrite("WellnessViewModel.saveWeight") { repo.saveWeight(dateStr, weightKg, notes) }
     }
 
     /** U4 删除单条体重记录（误录） */
     fun deleteWeight(id: String) {
-        viewModelScope.launch { repo.deleteWeight(id) }
+        launchWrite("WellnessViewModel.deleteWeight") { repo.deleteWeight(id) }
     }
 
     // ---- 身体指标 ----
     fun saveBodyMeasure(heightCm: Double?, waistCm: Double?, hipCm: Double?, bmi: Double?, notes: String?) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.saveBodyMeasure") {
             repo.saveBodyMeasure(
                 BodyMeasure(
                     id = "", date = dateStr, recordedAt = nowIso(),
@@ -153,7 +154,7 @@ class WellnessViewModel(
 
     /** U4 删除最新一条身体指标（误录） */
     fun deleteBodyMeasureLatest() {
-        viewModelScope.launch { bodyMeasureLatest.value?.let { repo.deleteBodyMeasure(it.id) } }
+        launchWrite("WellnessViewModel.deleteBodyMeasureLatest") { bodyMeasureLatest.value?.let { repo.deleteBodyMeasure(it.id) } }
     }
 
     // ---- 补剂 ----
@@ -197,18 +198,18 @@ class WellnessViewModel(
      * 幂等：重排本身是「全撤再按当前状态排」，重复调用不产生副作用。
      */
     fun rescheduleSupplementAlarms() {
-        viewModelScope.launch { rescheduleSupplementReminders() }
+        launchWrite("WellnessViewModel.rescheduleSupplementAlarms") { rescheduleSupplementReminders() }
     }
 
     fun saveSupplement(supp: Supplement) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.saveSupplement") {
             repo.saveSupplement(supp)
             rescheduleSupplementReminders()
         }
     }
 
     fun archiveSupplement(id: String) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.archiveSupplement") {
             repo.archiveSupplement(id)
             rescheduleSupplementReminders()
         }
@@ -221,7 +222,7 @@ class WellnessViewModel(
      * 理由与确认框报数口径见 `domain/SupplementDeletion`。
      */
     fun deleteSupplement(id: String) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.deleteSupplement") {
             repo.deleteSupplement(id)
             rescheduleSupplementReminders()
         }
@@ -251,7 +252,7 @@ class WellnessViewModel(
 
     /** 补记历史服用第二步：提交勾选结果，写入记录。 */
     fun backfillSupplementLogs(sup: Supplement, from: LocalDate, to: LocalDate, entries: List<SupplementBackfill.Entry>) {
-        viewModelScope.launch { repo.backfillSupplementLogs(sup, from, to, entries) }
+        launchWrite("WellnessViewModel.backfillSupplementLogs") { repo.backfillSupplementLogs(sup, from, to, entries) }
     }
 
     /**
@@ -272,7 +273,7 @@ class WellnessViewModel(
         val slot = slotKey?.let { key ->
             ScheduleCalc.slotsFor(supp.toScheduleSpec(), date).firstOrNull { it.key == key }
         }
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.checkInSupplement") {
             repo.checkInSupplement(
                 SupplementLog(
                     id = "", date = dateStr, recordedAt = nowIso(),
@@ -304,7 +305,7 @@ class WellnessViewModel(
      * 删除会触发 `supplementLogsToday` 流重组：卡片按新状态立刻回到「未记录」那三按钮。
      */
     fun undoSupplementCheckIn(supp: Supplement, slotKey: String? = null) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.undoSupplementCheckIn") {
             supplementLogsToday.value
                 .filter { it.supId == supp.id && SupplementLogStatus.undoCoversSlot(it.slotKey, slotKey) }
                 .forEach { repo.deleteSupplementLog(it.id) }
@@ -323,7 +324,7 @@ class WellnessViewModel(
      * 无派生数据：补剂打卡不参与排程与警报，删完不需要重排提醒或重算警报。
      */
     fun deleteSupplementLog(id: String) {
-        viewModelScope.launch {
+        launchWrite("WellnessViewModel.deleteSupplementLog") {
             repo.deleteSupplementLog(id)
             // v1.2.4：删掉的是「某一天」的记录，只有删到今天的才影响提醒——重排是幂等的，不必再判
             rescheduleSupplementReminders()
@@ -332,21 +333,21 @@ class WellnessViewModel(
 
     // ---- 饮食画像 ----
     fun saveDietProfile(profile: DietProfile) {
-        viewModelScope.launch { repo.saveDietProfile(profile) }
+        launchWrite("WellnessViewModel.saveDietProfile") { repo.saveDietProfile(profile) }
     }
 
     /** U4 清除饮食画像（回到未设置态） */
     fun deleteDietProfile() {
-        viewModelScope.launch { repo.deleteDietProfile() }
+        launchWrite("WellnessViewModel.deleteDietProfile") { repo.deleteDietProfile() }
     }
 
     // ---- 忌口清单 ----
     fun saveFoodAvoid(item: FoodAvoidItem) {
-        viewModelScope.launch { repo.saveFoodAvoid(item) }
+        launchWrite("WellnessViewModel.saveFoodAvoid") { repo.saveFoodAvoid(item) }
     }
 
     fun deleteFoodAvoid(id: String) {
-        viewModelScope.launch { repo.deleteFoodAvoid(id) }
+        launchWrite("WellnessViewModel.deleteFoodAvoid") { repo.deleteFoodAvoid(id) }
     }
 
     companion object {

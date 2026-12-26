@@ -21,6 +21,7 @@ import com.ashkb.app.domain.LifestylePrescription
 import com.ashkb.app.domain.MorningWarmup
 import com.ashkb.app.reminder.ExerciseReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +122,7 @@ class ExerciseViewModel(
 
     /** M4 打卡：写入当日 exercise_logs（exc 快照字段齐备，可自持） */
     fun checkIn(card: ExerciseEngine.ExerciseCard, durationMin: Int?, intensity: String?, notes: String?) {
-        viewModelScope.launch {
+        launchWrite("ExerciseViewModel.checkIn") {
             repo.checkInExercise(
                 ExerciseLog(
                     id = Ids.new("elog"), date = date.toString(), recordedAt = nowIso(),
@@ -165,7 +166,7 @@ class ExerciseViewModel(
      * 改完仍走一次提醒重排：完成度口径与提醒同源，保持在同一条收尾路径上（幂等，代价只有几条闹钟读写）。
      */
     fun updateLog(log: ExerciseLog, durationMin: Int?, intensity: String?, notes: String?) {
-        viewModelScope.launch {
+        launchWrite("ExerciseViewModel.updateLog") {
             repo.checkInExercise(
                 log.copy(durationMin = durationMin, intensity = intensity, notes = notes)
             )
@@ -181,7 +182,7 @@ class ExerciseViewModel(
      * 用户今天再也收不到提醒，而他刚刚才把那条误录的打卡删掉。
      */
     fun deleteLog(log: ExerciseLog) {
-        viewModelScope.launch {
+        launchWrite("ExerciseViewModel.deleteLog") {
             repo.deleteExerciseLog(log.id)
             rescheduleExerciseReminders()
         }
@@ -194,7 +195,7 @@ class ExerciseViewModel(
         isMuscleSoreness: Boolean?,
         note: String?,
     ) {
-        viewModelScope.launch {
+        launchWrite("ExerciseViewModel.saveFeedback") {
             repo.saveExerciseFeedback(logId, painChange, stiffnessChange, isMuscleSoreness, note)
             feedbackRefresh.value += 1
         }
@@ -202,7 +203,7 @@ class ExerciseViewModel(
 
     /** v10（B2）：运动处方里点开的运动知识条目也能写个人备注（与知识库同一列） */
     fun saveKbNote(id: String, note: String?) {
-        viewModelScope.launch { repo.saveKbNote(id, note) }
+        launchWrite("ExerciseViewModel.saveKbNote") { repo.saveKbNote(id, note) }
     }
 
     companion object {

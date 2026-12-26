@@ -84,6 +84,9 @@ class KbSeedVersionGateTest {
         // 15 = v1.3.4（审查报告 · T14 第二半）：新增三条显式「待问医生」条目（edu-ask-001/002/003），
         // 中英各三条；只动 `kb_seed_edu.json`（中英），其余四对种子字节未变。
         15 to "e446e7cfb9cbb9ccccc9289fd3206bb2fa86f3dd818acec387275abe43398336",
+        // 16 = v1.3.8（审查报告 B17/B19）：`emr-002` 删去没有入口的「medication_changes(pause) 快捷登记」；
+        // `itx-010` 补 ACR 2022 Table 5 的 JAK 抑制剂窗口（前 1 周 / 后 4 周），中英同步；只动 itx、emr 两份。
+        16 to "581ee5b6c5881663b260e4481e79e0652b5b28435476d8cac8055804b23fb76c",
     )
 
     /** 单测工作目录是模块目录（`app/`），与 `MedicationInteractionChainTest` 同一约定。 */

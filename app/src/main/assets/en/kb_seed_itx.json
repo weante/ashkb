@@ -288,10 +288,10 @@
   {
     "id": "itx-010",
     "category": "interaction",
-    "title": "Avoid live vaccines during biologic therapy: hold 1 dosing interval before vaccination, then hold 4 weeks after",
-    "summary": "Live vaccines are contraindicated during TNF inhibitor therapy; the ACR 2022 vaccination guideline gives an explicit time window (hold 1 dosing interval before vaccination / hold 4 weeks after) — the vaccination plan must be coordinated with your treating physician.",
+    "title": "Avoid live vaccines during biologic or JAK inhibitor therapy: hold 1 dosing interval before vaccination for TNF inhibitors, 1 week for JAK inhibitors, and 4 weeks after vaccination for both",
+    "summary": "Live vaccines are contraindicated during TNF inhibitor and JAK inhibitor therapy; the ACR 2022 vaccination guideline gives different hold windows by drug class: TNF inhibitors hold 1 dosing interval before and 4 weeks after vaccination; JAK inhibitors hold 1 week before and 4 weeks after — the vaccination plan must be coordinated with your treating physician.",
     "severity_level": "high",
-    "applicable_scene": "When a user on a TNF inhibitor (biologic class) adds a vaccine plan (live vaccine entered in vaccine_records); physician confirmation checkbox logic",
+    "applicable_scene": "When a user on a TNF inhibitor or JAK inhibitor (biologic class) adds a vaccine plan (live vaccine entered in vaccine_records); physician confirmation checkbox logic",
     "source_name": "2022 ACR vaccination guideline (PMC10291822); FDA adalimumab label (2024) (all evidence quotations in this entry come from this source: https://pmc.ncbi.nlm.nih.gov/articles/PMC10291822/)",
     "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10291822/",
     "source_tier": "S1",
@@ -302,17 +302,18 @@
       "drug_a": "tnf_inhibitor",
       "drug_b": "live_vaccine",
       "risk_level": "high",
-      "effect": "Live vaccines (attenuated strains) can cause disseminated infection under immunosuppression; FDA label: Live vaccines: Avoid use",
-      "mechanism": "TNF blockade weakens immune containment of attenuated live pathogens",
+      "effect": "Live vaccines (attenuated strains) can cause disseminated infection under immunosuppression; FDA label (adalimumab, a TNF inhibitor): Live vaccines: Avoid use",
+      "mechanism": "TNF blockade or JAK inhibition weakens immune containment of attenuated live pathogens",
       "evidence": [
         "ACR 2022: bDMARDs (including etanercept, adalimumab, certolizumab, golimumab, infliximab) Hold before live attenuated virus vaccine administration: 1 dosing interval; Hold after: 4 weeks.",
+        "ACR 2022 Table 5: JAK inhibitors — hold before live attenuated virus vaccine administration: 1 week; hold after: 4 weeks.",
         "FDA adalimumab label: Live vaccines: Avoid use with Adalimumab-aaty (5.10, 7.3).",
         "2015 review: One thing that is definite is that live vaccines are contraindicated during treatment with these agents."
       ],
       "action": [
-        "Add a live vaccine record → if the medication list contains a biologic: this entry is shown and physician confirmation is required first",
+        "Add a live vaccine record → if the medication list contains a biologic (TNF inhibitor or JAK inhibitor): this entry is shown and physician confirmation is required first",
         "Non-live vaccines (inactivated / recombinant) are not restricted by this entry (ACR: may be given as usual)",
-        "Vaccination timing window prompt: last injection → wait 1 dosing interval → vaccinate → resume injections 4 weeks later"
+        "Vaccination timing window prompt: TNF inhibitors — last injection → wait 1 dosing interval → vaccinate → resume 4 weeks later; JAK inhibitors — hold 1 week before vaccination → vaccinate → resume 4 weeks later (confirm with your physician)"
       ],
       "app_link": "vaccine_records entry validation (live × biologic active → mandatory doctor_confirm); checkup_items vaccine item; vaccine topic on the follow-up preparation page"
     }

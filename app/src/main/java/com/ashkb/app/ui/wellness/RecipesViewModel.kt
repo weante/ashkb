@@ -1,5 +1,6 @@
 package com.ashkb.app.ui.wellness
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import com.ashkb.app.AshkbApplication
 import com.ashkb.app.data.repo.RecipeRepository
 import com.ashkb.app.data.repo.RecipeRepository.RecipeView
+import com.ashkb.app.ui.launchWrite
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +22,7 @@ import kotlinx.coroutines.launch
  * 所以这里只做三件事：暴露列表流、持有标签筛选态、转发写操作（收藏 / 保存 / 删除）。
  * 写库后由 `observeAll()` 回流刷新，界面不维护本地副本（避免收藏态与库不一致）。
  */
-class RecipesViewModel(private val repo: RecipeRepository) : ViewModel() {
+class RecipesViewModel(private val app: Context, private val repo: RecipeRepository) : ViewModel() {
 
     /** 全部食谱（已解析标签与出处；收藏置顶由仓储 SQL 保证） */
     val recipes: StateFlow<List<RecipeView>> = repo.observeAll()
@@ -38,7 +40,7 @@ class RecipesViewModel(private val repo: RecipeRepository) : ViewModel() {
 
     /** 收藏 / 取消收藏（种子与自建食谱通用） */
     fun toggleFavorite(view: RecipeView) {
-        viewModelScope.launch { repo.setFavorite(view.recipe.id, !view.recipe.isFavorite) }
+        launchWrite("RecipesViewModel.toggleFavorite") { repo.setFavorite(view.recipe.id, !view.recipe.isFavorite) }
     }
 
     /**
@@ -53,18 +55,18 @@ class RecipesViewModel(private val repo: RecipeRepository) : ViewModel() {
         steps: String,
         notes: String?,
     ) {
-        viewModelScope.launch { repo.save(id, title, tags, ingredients, steps, notes) }
+        launchWrite("RecipesViewModel.save") { repo.save(id, title, tags, ingredients, steps, notes) }
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { repo.delete(id) }
+        launchWrite("RecipesViewModel.delete") { repo.delete(id) }
     }
 
     companion object {
         val Factory: ViewModelProvider.Factory = androidx.lifecycle.viewmodel.viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AshkbApplication
-                RecipesViewModel(app.recipeRepository)
+                RecipesViewModel(app, app.recipeRepository)
             }
         }
     }

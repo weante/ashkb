@@ -1,5 +1,6 @@
 package com.ashkb.app.ui.me
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.MedicationBackfill
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
+class MeViewModel(private val app: Context, private val repo: MedicationRepository) : ViewModel() {
 
     val profile: StateFlow<Profile?> =
         repo.observeProfile().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -33,7 +35,7 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
     val meds: StateFlow<List<Medication>> =
         repo.observeMedications().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun saveProfile(p: Profile) = viewModelScope.launch { repo.saveProfile(p) }
+    fun saveProfile(p: Profile) = launchWrite("MeViewModel.saveProfile") { repo.saveProfile(p) }
 
     /**
      * 保存药品（新增 / 编辑）并重排提醒。
@@ -46,19 +48,25 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
      * 它会继续在每天早上 8 点响，而那条药已经改成晚上了（幽灵提醒，且用户完全无从解释）。
      * 与 `stopMedication` 同款做法（那里也是先单独取消该药全部闹钟再重排）。
      */
-    fun saveMedication(context: android.content.Context, med: Medication) = viewModelScope.launch {
+    fun saveMedication(context: android.content.Context, med: Medication) =
+        launchWrite("MeViewModel.saveMedication") {
         // C05（缺陷工单）：取消 / 重排都是「药 × 槽 × 3 次 binder」量级的 AlarmManager 调用，
         // 整段放 IO——保存药单是热路径，在主线程上会卡到可感知甚至 ANR。
         withContext(Dispatchers.IO) {
             val before = repo.medicationById(med.id)
-            if (before != null) ReminderScheduler.cancelAllFuture(context, listOf(before))
+            // v1.3.8（审查 B5）：**先落库、再取消旧闹钟**。原顺序（先取消旧闹钟再保存）一旦
+            // `saveMedication` 抛异常（磁盘满 / 约束冲突），旧时刻的闹钟已经被取消、新药又没写进去
+            // ——用户看到保存失败，连原来那条药的提醒也一起没了。现在保存失败时旧闹钟原样保留。
+            // 保存成功后再按「改动前」的药单取消一次：槽位键是服药时刻，改成新时刻后
+            // 用新药单只能算出新时刻的 request code（见上方 v1.0.80 注释），旧时刻必须用旧快照取消。
             repo.saveMedication(med)
+            if (before != null) ReminderScheduler.cancelAllFuture(context, listOf(before))
             rescheduleReminders(context)
         }
     }
 
     fun stopMedication(context: android.content.Context, med: Medication, reason: String, note: String?) =
-        viewModelScope.launch {
+        launchWrite("MeViewModel.stopMedication") {
             // C05（缺陷工单）：同上，取消 + 重排整段放 IO。
             withContext(Dispatchers.IO) {
                 repo.stopMedication(med, reason, note)
@@ -116,14 +124,14 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
 
     /** v1.0.49：手动修正某条用药记录（药单「用药记录」弹层里改） */
     fun updateLog(log: MedicationLog, status: String, reason: String?, injSite: String?, notes: String?) =
-        viewModelScope.launch { repo.updateLog(log, status, reason, injSite, notes) }
+        launchWrite("MeViewModel.updateLog") { repo.updateLog(log, status, reason, injSite, notes) }
     /** 补记历史用药第一步：该药在区间内按排期缺失的槛位（供补记弹层展示勾选项）。 */
     suspend fun backfillCandidates(med: Medication, from: LocalDate, to: LocalDate): List<MedicationBackfill.Candidate> =
         repo.candidatesForBackfill(med, from, to)
 
     /** 补记历史用药第二步：提交勾选结果，写入记录并补齐该区间的计划快照。 */
     fun backfillLogs(med: Medication, from: LocalDate, to: LocalDate, entries: List<MedicationBackfill.Entry>) {
-        viewModelScope.launch { repo.backfillLogs(med, from, to, entries) }
+        launchWrite("MeViewModel.backfillLogs") { repo.backfillLogs(med, from, to, entries) }
     }
 
     /** v1.0.48：已停用药品（含停药原因 / 生效日 / 备注），药单底部「已停用药品」折叠区 */
@@ -138,7 +146,7 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
      * （返回 null），故这里无需再判一次。
      */
     fun deleteArchivedMedication(id: String) {
-        viewModelScope.launch { repo.deleteArchivedMedication(id) }
+        launchWrite("MeViewModel.deleteArchivedMedication") { repo.deleteArchivedMedication(id) }
     }
 
     /** R03：新增药核对清单查询（suspend 由 UI 协程调用） */
@@ -148,7 +156,7 @@ class MeViewModel(private val repo: MedicationRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = androidx.lifecycle.viewmodel.viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AshkbApplication
-                MeViewModel(app.medicationRepository)
+                MeViewModel(app, app.medicationRepository)
             }
         }
     }

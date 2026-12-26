@@ -14,6 +14,7 @@ import com.ashkb.app.domain.ExercisePlanProgress
 import com.ashkb.app.domain.ExercisePlanTemplates
 import com.ashkb.app.reminder.ExerciseReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
@@ -102,12 +103,12 @@ class ExercisePlansViewModel(
 
     /** 幂等种入 4 / 8 / 12 周模板；结果留存供页面常驻提示。 */
     fun seed() {
-        viewModelScope.launch { seeded.value = repo.seedExercisePlans() }
+        launchWrite("ExercisePlansViewModel.seed") { seeded.value = repo.seedExercisePlans() }
     }
 
     /** 启用计划：周次从今天起算（仓储内先全部停用，故同时只有一个在用）。 */
     fun activate(id: String) {
-        viewModelScope.launch {
+        launchWrite("ExercisePlansViewModel.activate") {
             repo.activateExercisePlan(id, LocalDate.now().toString())
             logsRefresh.value += 1
             // v1.0.59 B5：启用新计划后即时重排运动提醒
@@ -117,7 +118,7 @@ class ExercisePlansViewModel(
 
     /** 停用计划：保留历史起点，便于再次启用时重新起算。 */
     fun deactivate(id: String) {
-        viewModelScope.launch {
+        launchWrite("ExercisePlansViewModel.deactivate") {
             repo.deactivateExercisePlan(id)
             logsRefresh.value += 1
             // v1.0.59 B5：停用后无 active plan → 清掉所有未来运动提醒

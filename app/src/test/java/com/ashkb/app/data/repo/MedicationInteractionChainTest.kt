@@ -516,15 +516,18 @@ class MedicationInteractionChainTest {
     fun `旧实现的失效路径被逐条钉死`() {
         seedItx()
 
-        // ① JAK：旧实现零命中
+        // ① JAK：旧实现（v1.1.1 及以前）在改前种子上零命中（报告 §2.3①）。
+        // v1.3.8（B19）给 itx-010 补上 JAK 抑制剂的文案后，payload 里第一次出现「JAK」，
+        // 旧 LIKE 的键里恰好有 medClass.name（"JAK"）→ 现在会「碰巧」摸到 itx-010。
+        // 这是文案变更的副作用，不是旧路径被修好了；这里如实钉住当前种子下的结果。
         assertEquals(
-            "旧实现对乌帕替尼应当命中 0 条（报告 §2.3①）",
-            emptyList<String>(),
+            "旧 LIKE 在 v1.3.8 种子上只会借「JAK」文案偶然命中 itx-010（报告 §2.3① 的零命中成立于改前种子）",
+            listOf("itx-010"),
             legacyLikeMatching("upadacitinib", MedClass.JAK),
         )
         assertEquals(
-            "旧实现对托法替布应当命中 0 条",
-            emptyList<String>(),
+            "旧 LIKE 对托法替布同样只偶然命中 itx-010",
+            listOf("itx-010"),
             legacyLikeMatching("tofacitinib", MedClass.JAK),
         )
 

@@ -17,8 +17,10 @@ import com.ashkb.app.domain.KbSearch
 import com.ashkb.app.domain.KbUserEntry
 import com.ashkb.app.domain.Lifestyle
 import com.ashkb.app.ui.GlobalMessages
+import com.ashkb.app.ui.launchWrite
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** K 模块分类（与种子五类对应） */
 val KB_CATEGORIES: List<Pair<String?, Int>> = listOf(
@@ -130,12 +133,12 @@ class KnowledgeViewModel(
 
     /** v10（B2）：写入个人备注（空白即清除）。只动 user_note，种子内容不受影响。 */
     fun saveNote(id: String, note: String?) {
-        viewModelScope.launch { repo.saveKbNote(id, note) }
+        launchWrite("KnowledgeViewModel.saveNote") { repo.saveKbNote(id, note) }
     }
 
     fun refreshReviewCheck() {
         val today = date.value.toString()
-        viewModelScope.launch { repo.checkReviewDue(today) }
+        launchWrite("KnowledgeViewModel.refreshReviewCheck") { repo.checkReviewDue(today) }
     }
 
     // ---- v1.2.16：个人条目（知识库编辑器 / 导入导出） ----
@@ -145,7 +148,7 @@ class KnowledgeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun createUserEntry(draft: KbUserEntry.Draft, onDone: (Boolean) -> Unit = {}) {
-        viewModelScope.launch {
+        launchWrite("KnowledgeViewModel.createUserEntry") {
             val result = runCatching { repo.createKbUserEntry(draft, date.value.toString()) }
             if (result.isSuccess) {
                 GlobalMessages.post(app.getString(R.string.kb_user_saved))
@@ -159,7 +162,7 @@ class KnowledgeViewModel(
     }
 
     fun updateUserEntry(draft: KbUserEntry.Draft, onDone: (Boolean) -> Unit = {}) {
-        viewModelScope.launch {
+        launchWrite("KnowledgeViewModel.updateUserEntry") {
             val result = runCatching { repo.updateKbUserEntry(draft, date.value.toString()) }
             val ok = result.getOrDefault(false)
             if (ok) {
@@ -174,7 +177,7 @@ class KnowledgeViewModel(
     }
 
     fun deleteUserEntry(id: String, onDone: (Boolean) -> Unit = {}) {
-        viewModelScope.launch {
+        launchWrite("KnowledgeViewModel.deleteUserEntry") {
             val ok = runCatching { repo.deleteKbUserEntry(id) }.getOrDefault(false)
             GlobalMessages.post(
                 app.getString(if (ok) R.string.kb_user_deleted else R.string.kb_user_delete_failed),
@@ -192,12 +195,15 @@ class KnowledgeViewModel(
     fun exportUserEntries(onShare: (Intent) -> Unit) {
         viewModelScope.launch {
             runCatching {
-                val json = repo.exportKbUserJson()
-                val count = repo.listKbUserEntries().size
-                val file = File(File(app.filesDir, "exports"), "ashkb-kb-user-${LocalDate.now()}.json")
-                file.parentFile?.mkdirs()
-                file.writeText(json)
-                count to file
+                // v1.3.8（B8）：序列化 + 写文件都是 IO，不能占着主线程做（条目多时是 MB 级 JSON）。
+                withContext(Dispatchers.IO) {
+                    val json = repo.exportKbUserJson()
+                    val count = repo.listKbUserEntries().size
+                    val file = File(File(app.filesDir, "exports"), "ashkb-kb-user-${LocalDate.now()}.json")
+                    file.parentFile?.mkdirs()
+                    file.writeText(json)
+                    count to file
+                }
             }.onSuccess { (count, file) ->
                 if (count == 0) {
                     GlobalMessages.post(app.getString(R.string.kb_user_export_empty))

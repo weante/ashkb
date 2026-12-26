@@ -288,10 +288,10 @@
   {
     "id": "itx-010",
     "category": "interaction",
-    "title": "生物制剂治疗期间避免活疫苗：接种前需暂停 1 个给药间隔、接种后继续暂停 4 周",
-    "summary": "TNF 抑制剂治疗期间活疫苗禁忌；ACR 2022 疫苗指南给出明确时间窗（接种前 Hold 1 dosing interval / 接种后 Hold 4 weeks）——接种计划须与主治医生协调。",
+    "title": "生物制剂 / JAK 抑制剂治疗期间避免活疫苗：TNF 抑制剂接种前暂停 1 个给药间隔、JAK 抑制剂暂停 1 周，接种后均暂停 4 周",
+    "summary": "TNF 抑制剂与 JAK 抑制剂治疗期间活疫苗禁忌；ACR 2022 疫苗指南的停药时间窗按药物类别不同：TNF 抑制剂接种前 Hold 1 dosing interval、JAK 抑制剂接种前 Hold 1 week；接种后均 Hold 4 weeks——接种计划须与主治医生协调。",
     "severity_level": "high",
-    "applicable_scene": "medications 含 TNF 抑制剂（生物制剂类）用户新增疫苗计划时（vaccine_records 录入活疫苗）；医生确认复选框逻辑",
+    "applicable_scene": "medications 含 TNF 抑制剂或 JAK 抑制剂（同属生物制剂类）用户新增疫苗计划时（vaccine_records 录入活疫苗）；医生确认复选框逻辑",
     "source_name": "2022 ACR 疫苗指南（PMC10291822）；FDA 阿达木单抗说明书（2024）（本条各条 evidence 引文均出自此来源：https://pmc.ncbi.nlm.nih.gov/articles/PMC10291822/）",
     "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10291822/",
     "source_tier": "S1",
@@ -302,17 +302,18 @@
       "drug_a": "tnf_inhibitor",
       "drug_b": "live_vaccine",
       "risk_level": "high",
-      "effect": "活疫苗（减毒株）在免疫抑制状态下可致播散性感染；FDA 标签：Live vaccines: Avoid use",
-      "mechanism": "TNF 阻断削弱对减毒活病原体的免疫限制",
+      "effect": "活疫苗（减毒株）在免疫抑制状态下可致播散性感染；FDA 阿达木单抗（TNF 抑制剂）标签：Live vaccines: Avoid use",
+      "mechanism": "TNF 阻断或 JAK 抑制削弱对减毒活病原体的免疫限制",
       "evidence": [
         "ACR 2022：bDMARDs（含 etanercept、adalimumab、certolizumab、golimumab、infliximab）Hold before live attenuated virus vaccine administration: 1 dosing interval；Hold after: 4 weeks。",
+        "ACR 2022 Table 5：JAK inhibitors——Hold before live attenuated virus vaccine administration: 1 week；Hold after: 4 weeks。",
         "FDA 阿达木单抗说明书：Live vaccines: Avoid use with Adalimumab-aaty (5.10, 7.3)。",
         "2015 综述：One thing that is definite is that live vaccines are contraindicated during treatment with these agents."
       ],
       "action": [
-        "新增活疫苗记录 → 若药单含生物制剂：会弹出本条，并要求先由医生确认",
+        "新增活疫苗记录 → 若药单含生物制剂（TNF 抑制剂或 JAK 抑制剂）：会弹出本条，并要求先由医生确认",
         "非活疫苗（灭活 / 重组）不受本条限制（ACR：可正常接种）",
-        "接种计划时间窗计算提示：末次注射 → 隔 1 个给药间隔 → 接种 → 4 周后恢复注射"
+        "接种计划时间窗提示：TNF 抑制剂——末次注射 → 隔 1 个给药间隔 → 接种 → 4 周后恢复；JAK 抑制剂——接种前 1 周停药 → 接种 → 4 周后恢复（以医生确认为准）"
       ],
       "app_link": "vaccine_records 录入校验（live × 生物制剂 active → 强制 doctor_confirm）；checkup_items 疫苗项；复诊准备页疫苗议题"
     }

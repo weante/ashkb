@@ -22,6 +22,7 @@ import com.ashkb.app.domain.LabImport
 import com.ashkb.app.reminder.CheckupReminderScheduler
 import com.ashkb.app.ui.GlobalMessages
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
@@ -100,11 +101,11 @@ class CheckupViewModel(
 
     // ---- 复诊项目 ----
     fun saveCheckupItem(item: CheckupItem) {
-        viewModelScope.launch { repo.saveCheckupItem(item) }
+        launchWrite("CheckupViewModel.saveCheckupItem") { repo.saveCheckupItem(item) }
     }
 
     fun deactivateCheckupItem(id: String) {
-        viewModelScope.launch { repo.deactivateCheckupItem(id) }
+        launchWrite("CheckupViewModel.deactivateCheckupItem") { repo.deactivateCheckupItem(id) }
     }
 
     // ---- C10 生物制剂筛查 / 续方节点一键种入 ----
@@ -117,7 +118,7 @@ class CheckupViewModel(
     fun seedBiologicScreening() {
         // 先清旧结果：连点按钮时不会残留上一次的"已添加 N 个节点"
         _seedResult.value = null
-        viewModelScope.launch { _seedResult.value = repo.seedBiologicScreeningItems() }
+        launchWrite("CheckupViewModel.seedBiologicScreening") { _seedResult.value = repo.seedBiologicScreeningItems() }
     }
 
     /** UI 展示过结果后清空（本页退出时调用），避免下次进入看到过期文案。 */
@@ -127,7 +128,7 @@ class CheckupViewModel(
 
     // ---- 复诊记录 ----
     fun saveCheckupRecord(record: CheckupRecord) {
-        viewModelScope.launch {
+        launchWrite("CheckupViewModel.saveCheckupRecord") {
             repo.saveCheckupRecord(record)
             rescheduleCheckupReminders()
         }
@@ -140,7 +141,7 @@ class CheckupViewModel(
      * 记录没了而闹钟还在，用户会在「下次复诊日」收到一条指向已删记录的提醒——典型的派生数据没跟着重算。
      */
     fun deleteCheckupRecord(id: String) {
-        viewModelScope.launch {
+        launchWrite("CheckupViewModel.deleteCheckupRecord") {
             repo.deleteCheckupRecord(id)
             rescheduleCheckupReminders()
         }
@@ -180,7 +181,7 @@ class CheckupViewModel(
         repo.observeLabByCheckup(checkupId)
 
     fun saveLabResult(result: LabResult) {
-        viewModelScope.launch { repo.saveLabResult(result) }
+        launchWrite("CheckupViewModel.saveLabResult") { repo.saveLabResult(result) }
     }
 
     /**
@@ -188,7 +189,7 @@ class CheckupViewModel(
      * 无派生数据（`abnormal` 是这一行自己的字段、化验不产生警报），故不需要任何重算。
      */
     fun deleteLabResult(id: String) {
-        viewModelScope.launch { repo.deleteLabResult(id) }
+        launchWrite("CheckupViewModel.deleteLabResult") { repo.deleteLabResult(id) }
     }
 
     fun loadMoreLabs() {
@@ -240,7 +241,7 @@ class CheckupViewModel(
      * [CancellationException] 原样抛出（协程取消不是导入失败，和 `AlarmRegister` 同一口径）。
      */
     fun importLabReport(import: LabImport) {
-        viewModelScope.launch {
+        launchWrite("CheckupViewModel.importLabReport") {
             try {
                 when (val result = repo.importLabReport(import)) {
                     is ImportResult.Imported -> GlobalMessages.post(
@@ -265,17 +266,17 @@ class CheckupViewModel(
 
     // ---- 影像记录（v1.0.4 AI 导入） ----
     fun saveImagingRecord(record: ImagingRecord) {
-        viewModelScope.launch { repo.saveImagingRecord(record) }
+        launchWrite("CheckupViewModel.saveImagingRecord") { repo.saveImagingRecord(record) }
     }
 
     /** v1.0.80（批次 6）：删除单条影像记录（附件挂复诊记录，不挂影像，故无级联）。 */
     fun deleteImagingRecord(id: String) {
-        viewModelScope.launch { repo.deleteImagingRecord(id) }
+        launchWrite("CheckupViewModel.deleteImagingRecord") { repo.deleteImagingRecord(id) }
     }
 
     /** v1.2.11（缺陷工单 B01）：同 [importLabReport]，影像导入也要把「此前已导入」说清楚。 */
     fun importImagingReport(import: ImagingImport) {
-        viewModelScope.launch {
+        launchWrite("CheckupViewModel.importImagingReport") {
             try {
                 when (repo.importImagingReport(import)) {
                     is ImportResult.Imported -> GlobalMessages.post(
@@ -298,7 +299,7 @@ class CheckupViewModel(
 
     // ---- 疫苗记录 ----
     fun saveVaccineRecord(record: VaccineRecord) {
-        viewModelScope.launch { repo.saveVaccineRecord(record) }
+        launchWrite("CheckupViewModel.saveVaccineRecord") { repo.saveVaccineRecord(record) }
     }
 
     /**
@@ -307,7 +308,7 @@ class CheckupViewModel(
      * 故这里不需要额外处理。
      */
     fun deleteVaccineRecord(id: String) {
-        viewModelScope.launch { repo.deleteVaccineRecord(id) }
+        launchWrite("CheckupViewModel.deleteVaccineRecord") { repo.deleteVaccineRecord(id) }
     }
 
     // ---- v10（B10）复诊附件归档：拍照 / 相册 / PDF ----
@@ -341,7 +342,7 @@ class CheckupViewModel(
         attachmentRepo.importFromUri(uri, kind, checkupId, displayName)
 
     fun deleteAttachment(attachment: com.ashkb.app.data.entity.CheckupAttachment) {
-        viewModelScope.launch { attachmentRepo.delete(attachment) }
+        launchWrite("CheckupViewModel.deleteAttachment") { attachmentRepo.delete(attachment) }
     }
 
     /** 供分享 / 外部查看的 content URI */
@@ -352,17 +353,17 @@ class CheckupViewModel(
 
     /** 把某一天的全部化验归属到复诊记录（null = 解除归属） */
     fun linkLabsByDate(date: String, checkupId: String?) {
-        viewModelScope.launch { repo.linkLabsByDate(date, checkupId) }
+        launchWrite("CheckupViewModel.linkLabsByDate") { repo.linkLabsByDate(date, checkupId) }
     }
 
     /** 把某条影像归属到复诊记录（null = 解除归属） */
     fun linkImaging(imagingId: String, checkupId: String?) {
-        viewModelScope.launch { repo.linkImagingToCheckup(imagingId, checkupId) }
+        launchWrite("CheckupViewModel.linkImaging") { repo.linkImagingToCheckup(imagingId, checkupId) }
     }
 
     /** 改附件归属（null = 解除归属） */
     fun linkAttachment(attachmentId: String, checkupId: String?) {
-        viewModelScope.launch { attachmentRepo.linkToCheckup(attachmentId, checkupId) }
+        launchWrite("CheckupViewModel.linkAttachment") { attachmentRepo.linkToCheckup(attachmentId, checkupId) }
     }
 
     /** 某条复诊记录下的影像（冷 Flow，调用点 remember(id) 记住） */

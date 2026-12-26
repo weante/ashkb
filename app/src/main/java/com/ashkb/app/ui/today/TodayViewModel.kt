@@ -30,6 +30,7 @@ import com.ashkb.app.reminder.NotificationHelper
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.reminder.SupplementReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -199,7 +200,7 @@ class TodayViewModel(
 
     /** 回答询问：无论选什么都记「今天问过」；身体不适 / 住院才切极简。 */
     fun answerMinimalPrompt(reason: String) {
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.answerMinimalPrompt") {
             MinimalPromptStore.markAsked(app, date.toString())
             if (MinimalMode.entersMinimal(reason)) {
                 healthRepo.setMinimalMode(true, nowIso())
@@ -211,7 +212,7 @@ class TodayViewModel(
 
     /** 退出极简模式（清 uiMode + minimalSince）。 */
     fun exitMinimalMode() {
-        viewModelScope.launch { healthRepo.setMinimalMode(false, nowIso()) }
+        launchWrite("TodayViewModel.exitMinimalMode") { healthRepo.setMinimalMode(false, nowIso()) }
     }
 
     /**
@@ -223,7 +224,7 @@ class TodayViewModel(
      * 保证与仓库侧的默认值同源。
      */
     fun checkIn(item: TodayItem, injSite: String? = null, reaction: String = Reaction.NONE.name) {
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.checkIn") {
             // v1.2.10（审查 L6 同口径）：把今日页的归属日显式传下去——跨零点时 `LocalDate.now()`
             // 已是次日，会把日志记到次日，原槽位永远空缺。按需药「每天只记一次」的判定也依赖
             // 这个日期：页面显示的是哪一天，就应当记在哪一天（`findPrn(med, date)` 按同一天找）。
@@ -239,7 +240,7 @@ class TodayViewModel(
     }
 
     fun skip(item: TodayItem, reason: String, note: String?) {
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.skip") {
             // v1.2.10（审查 L6）：把今日页的归属日显式传下去（与 checkIn 一样）。
             // 默认值仍是 LocalDate.now()，但跨零点时 value 里的 date 才是槽位那天。
             repo.skip(item.med, item.slotKey, item.slotTime, reason, note, date = todayDate.value)
@@ -253,7 +254,7 @@ class TodayViewModel(
 
     /** 注射顺延：锚点移至新日期，随后重排（提醒不再指向旧日期） */
     fun postpone(item: TodayItem, date: LocalDate) {
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.postpone") {
             repo.postponeInjection(item.med, date)
             rescheduleInternal()
         }
@@ -313,8 +314,8 @@ class TodayViewModel(
      * 「今天」的槽位打卡，于是昨天那剂永远补不上、而今天的剂量被提前 23 小时记录。
      */
     fun checkInYesterday(p: PendingDoses.Pending) {
-        viewModelScope.launch {
-            val med = repo.medicationById(p.medId) ?: return@launch
+        launchWrite("TodayViewModel.checkInYesterday") {
+            val med = repo.medicationById(p.medId) ?: return@launchWrite
             repo.checkIn(med, p.slotKey, p.slotTime, date = p.date)
             // 该槽位若还有升级提醒挂着，一并撤掉
             NotificationHelper.cancel(app, p.medId, p.slotKey)
@@ -390,7 +391,7 @@ class TodayViewModel(
         val slot = slotKey?.let { key ->
             ScheduleCalc.slotsFor(sup.toScheduleSpec(), date).firstOrNull { it.key == key }
         }
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.checkInSupplement") {
             healthRepo.checkInSupplement(
                 SupplementLog(
                     id = "",
@@ -431,7 +432,7 @@ class TodayViewModel(
      * 只撤销 08:00 那一格是做不到的。删除范围的口径在 [SupplementLogStatus.undoCoversSlot]。
      */
     fun undoSupplementCheckIn(sup: Supplement, slotKey: String? = null) {
-        viewModelScope.launch {
+        launchWrite("TodayViewModel.undoSupplementCheckIn") {
             val today = date.toString()
             AppDatabase.get(app).supplementLogDao().byDate(today)
                 .filter { it.supId == sup.id && SupplementLogStatus.undoCoversSlot(it.slotKey, slotKey) }

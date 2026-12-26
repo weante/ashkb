@@ -19,6 +19,7 @@ import com.ashkb.app.data.repo.MedicationRepository
 import com.ashkb.app.data.repo.ReportRepository
 import com.ashkb.app.domain.DateProvider
 import com.ashkb.app.ui.report.ReportPdfWriter
+import com.ashkb.app.ui.launchWrite
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -61,20 +62,20 @@ class EmergencyViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun saveContact(contact: EmergencyContact) {
-        viewModelScope.launch { repo.saveContact(contact) }
+        launchWrite("EmergencyViewModel.saveContact") { repo.saveContact(contact) }
     }
 
     /** v10（B2）：紧急卡场景下也能给知识条目写个人备注（与知识库同一列） */
     fun saveKbNote(id: String, note: String?) {
-        viewModelScope.launch { repo.saveKbNote(id, note) }
+        launchWrite("EmergencyViewModel.saveKbNote") { repo.saveKbNote(id, note) }
     }
 
     fun deleteContact(id: String) {
-        viewModelScope.launch { repo.deleteContact(id) }
+        launchWrite("EmergencyViewModel.deleteContact") { repo.deleteContact(id) }
     }
 
     fun saveEmergencyEvent(event: EmergencyEvent) {
-        viewModelScope.launch { repo.saveEmergencyEvent(event) }
+        launchWrite("EmergencyViewModel.saveEmergencyEvent") { repo.saveEmergencyEvent(event) }
     }
 
     /**
@@ -82,7 +83,7 @@ class EmergencyViewModel(
      * 无派生数据（事件不产生警报 / 提醒），也不需要重排任何排程。
      */
     fun deleteEmergencyEvent(id: String) {
-        viewModelScope.launch { repo.deleteEmergencyEvent(id) }
+        launchWrite("EmergencyViewModel.deleteEmergencyEvent") { repo.deleteEmergencyEvent(id) }
     }
 
     suspend fun emergencyCards(): List<KbEntry> = repo.kbByCategory("emergency")

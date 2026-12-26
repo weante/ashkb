@@ -20,6 +20,7 @@ import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.DateProvider
 import com.ashkb.app.reminder.BasdaiReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import com.ashkb.app.ui.launchWrite
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -118,7 +119,7 @@ class SymptomViewModel(
         fatigue: Int?,
         notes: String?,
     ) {
-        viewModelScope.launch {
+        launchWrite("SymptomViewModel.saveSymptom") {
             repo.saveSymptom(
                 SymptomDaily(
                     id = "", // 仓库层按日期复用/生成
@@ -133,7 +134,7 @@ class SymptomViewModel(
     }
 
     fun saveBasdai(q1: Int, q2: Int, q3: Int, q4: Int, q5: Int, q6: Int, note: String?) {
-        viewModelScope.launch {
+        launchWrite("SymptomViewModel.saveBasdai") {
             repo.saveBasdai(dateStr, q1, q2, q3, q4, q5, q6, note, backfill = _selectedDate.value != today)
             rescheduleBasdaiReminder()
         }
@@ -146,7 +147,7 @@ class SymptomViewModel(
      * 删掉最近一条会让 dueDate 整体前移——不重排就会在一次「已删除的评估」之后才提醒。
      */
     fun deleteBasdai(id: String) {
-        viewModelScope.launch {
+        launchWrite("SymptomViewModel.deleteBasdai") {
             repo.deleteBasdai(id)
             rescheduleBasdaiReminder()
         }
@@ -178,11 +179,11 @@ class SymptomViewModel(
      * 否则症状页顶部会一直挂着一条指向已删记录的 high 级提示。
      */
     fun deleteSymptom() {
-        viewModelScope.launch { repo.deleteSymptom(dateStr) }
+        launchWrite("SymptomViewModel.deleteSymptom") { repo.deleteSymptom(dateStr) }
     }
 
     fun startFlare(trigger: FlareTrigger, actions: List<FlareAction>, severityPeak: Int?, notes: String?) {
-        viewModelScope.launch {
+        launchWrite("SymptomViewModel.startFlare") {
             repo.startFlare(today.toString(), trigger, actions, severityPeak, notes)
             // 发作开始当日即查第 7 天规则（自愈性幂等）
             repo.checkFlareDayAlert(today)
@@ -190,7 +191,7 @@ class SymptomViewModel(
     }
 
     fun resolveFlare(notes: String?) {
-        viewModelScope.launch { repo.resolveFlare(today.toString(), notes) }
+        launchWrite("SymptomViewModel.resolveFlare") { repo.resolveFlare(today.toString(), notes) }
     }
 
     /**
@@ -201,16 +202,16 @@ class SymptomViewModel(
      * （症状页的发作卡只按 `status='active'` 取最近一条，多出来的那条会永远看不见）。
      */
     fun saveFlare(event: FlareEvent) {
-        viewModelScope.launch { repo.saveFlare(event, today) }
+        launchWrite("SymptomViewModel.saveFlare") { repo.saveFlare(event, today) }
     }
 
     /** v1.0.80（批次 6）：删除一次发作登记（连带清掉它派生的「第 7 天」警报）。 */
     fun deleteFlare(id: String) {
-        viewModelScope.launch { repo.deleteFlare(id, today) }
+        launchWrite("SymptomViewModel.deleteFlare") { repo.deleteFlare(id, today) }
     }
 
     fun ackAlert(id: String) {
-        viewModelScope.launch { repo.ackAlert(id) }
+        launchWrite("SymptomViewModel.ackAlert") { repo.ackAlert(id) }
     }
 
     /** 警报「查看依据」：取关联知识条目 */
@@ -218,7 +219,7 @@ class SymptomViewModel(
 
     /** v10（B2）：症状页警报依据里也能给知识条目写个人备注（与知识库同一列） */
     fun saveKbNote(id: String, note: String?) {
-        viewModelScope.launch { repo.saveKbNote(id, note) }
+        launchWrite("SymptomViewModel.saveKbNote") { repo.saveKbNote(id, note) }
     }
 
     companion object {

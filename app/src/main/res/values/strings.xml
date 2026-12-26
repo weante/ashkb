@@ -968,6 +968,7 @@
          降级成「供排查」的第二行，仍可截图反馈，但不再当作主文案。 -->
     <string name="vm_err_unknown">操作未能完成，请重试；若反复失败，请截图反馈。</string>
     <string name="vm_err_unknown_detail">供排查的原始错误信息：%1$s</string>
+    <string name="vm_write_failed">操作没有保存成功，请重试。</string>
     <string name="vm_restore_verify_ok">解密与文件自校验通过（schema v%1$d，备份于 %2$s，约 %3$d 行）。下一步将先做 pre-restore 快照再覆盖写入。</string>
     <string name="vm_restore_verify_failed">备份文件校验失败</string>
     <string name="vm_restore_password_expired">恢复口令已失效，请重新选择备份文件并输入口令</string>
@@ -1638,4 +1639,4 @@
     <string name="enum_ledger_status_success">成功</string>
     <string name="enum_ledger_status_failed">失败</string>
 </resources>
-
+
