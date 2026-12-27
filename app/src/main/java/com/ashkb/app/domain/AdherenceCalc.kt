@@ -2,6 +2,8 @@ package com.ashkb.app.domain
 
 import com.ashkb.app.data.entity.MedicationLog
 import com.ashkb.app.data.entity.PlannedSlot
+import com.ashkb.app.data.entity.PlannedSupplementSlot
+import com.ashkb.app.data.entity.SupplementLog
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -230,6 +232,55 @@ object AdherenceCalc {
      * 时刻解析不出来（脏数据）按「已到点」处理：宁可多算一条，也不静默藏掉一剂可能真漏的药。
      */
     fun isDue(slot: PlannedSlot, now: LocalDateTime): Boolean {
+        val at = runCatching { LocalDateTime.of(LocalDate.parse(slot.date), LocalTime.parse(slot.slotTime)) }
+            .getOrNull() ?: return true
+        return !at.isAfter(now)
+    }
+
+    /**
+     * v1.3.10（审查 B20）：补剂的**计划槽位口径**完成度——与 [doseCompletion] 同一套三态判定，
+     * 配对键换成 `(date, supId, slotKey)`。
+     *
+     * 为什么需要它：`planned_supplement_slots` 这张表建库起只写不读——补剂报表一直用
+     * 「已记录条数」做分母，漏记的剂数根本不进统计。补剂打卡从 v1.3.6 起带槽位键
+     * （`SupplementLog.slotKey`），与计划行逐槽配对的依据终于齐了，这里补上读的那一半。
+     *
+     * 状态口径与用药完全一致：done → 完成；partial → 部分；skipped → 已交代（不计完成也不计漏服）；
+     * 其它 → 漏服。[DoseCompletion.skipped] 仍是反推的余数。
+     */
+    fun supplementDoseCompletion(
+        planned: List<PlannedSupplementSlot>,
+        logs: List<SupplementLog>,
+    ): DoseCompletion {
+        // 配对与 `SupplementLogStatus.loggedForSlot` 同一判据：先认该槽位自己的记录；
+        // 没有自己的记录时回退到整日行（`slotKey == null`）——v1.3.6 之前的打卡与无时刻补剂
+        // 都落在整日口径上，界面把它们显示成每格「已服」，报表也必须同样认账，否则
+        // 同一份数据卡片说吃了、完成度说漏服。未知状态视同没有记录（与 loggedForSlot 一致）。
+        val bySlot = logs.associateBy { Triple(it.date, it.supId, it.slotKey) }
+        val wholeDay = logs.filter { it.slotKey == null }.associateBy { it.date to it.supId }
+        var done = 0
+        var partial = 0
+        var missed = 0
+        for (slot in planned) {
+            val own = bySlot[Triple(slot.date, slot.supId, slot.slotKey)]?.status
+                ?.takeIf { it in SETTLED_STATUSES }
+            val status = own ?: wholeDay[slot.date to slot.supId]?.status
+                ?.takeIf { it in SETTLED_STATUSES }
+            when (status) {
+                DONE -> done++
+                PARTIAL -> partial++
+                SKIPPED -> Unit // 已交代，不计完成也不计漏服
+                else -> missed++
+            }
+        }
+        return DoseCompletion(done = done, partial = partial, missed = missed, planned = planned.size)
+    }
+
+    /**
+     * v1.3.10（B20）：补剂的计划槽位是否**已到点**——[isDue] 的补剂重载，判据逐字一致：
+     * `date` + `slot_time` 不晚于 [now]；时刻解析不出来（脏数据）按已到点处理。
+     */
+    fun isDue(slot: PlannedSupplementSlot, now: LocalDateTime): Boolean {
         val at = runCatching { LocalDateTime.of(LocalDate.parse(slot.date), LocalTime.parse(slot.slotTime)) }
             .getOrNull() ?: return true
         return !at.isAfter(now)

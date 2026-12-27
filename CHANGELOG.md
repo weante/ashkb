@@ -1,3 +1,20 @@
+## [v1.3.10] — 2026-12-27 · B20 补剂计划槽位接进报表（计划口径成为主指标）
+
+继续处理审查 B 档余量里的 B20：`planned_supplement_slots` 自建库起只写不读（死表），补剂完成度一直拿「已记录条数」当分母，漏记的剂数不进统计。这一版把物化、改排期作废、报表读取接上，报表补剂卡与用药卡统一用 `DoseCompletionBlock`。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.9 / 142 → **1.3.10 / 143**，README、README.en、HANDOFF-STATUS 同步。
+
+- **B20 计划槽位滚动窗口物化**（`HealthRepository`）：
+  - 新增 `plannedSupplementSlotWindow(today)`（回看 1 天 + 往前到 `ReminderScheduler.HORIZON_DAYS` = 7 天，与用药侧 `plannedSlotWindow` 同一头一尾）与 `refreshPlannedSupplementSlots(today = LocalDate.now())`——取 `supplementDao.listActive()` 按窗口物化进 `planned_supplement_slots`（幂等：`INSERT OR IGNORE` + 唯一索引 `(date, sup_id, slot_key)`）。
+  - 调用点与提醒重排同一批：`AshkbApplication.onCreate`、`TodayViewModel.rescheduleSupplementReminders`、`WellnessViewModel.rescheduleSupplementReminders`（保存 / 归档 / 打卡 / 撤销后都会走）、`BackupViewModel.rematerializeAfterImport`（档案导入恢复后按新档案物化）。
+  - `saveSupplement(supp, today = LocalDate.now())` 与 `archiveSupplement(id, today = LocalDate.now())` 在**同一事务**内先 `plannedSupplementSlotDao.deleteOfSupFrom(id, today)` 再写档案 / 归档：历史行不动，今天起按新排期重物化（否则 08:00 改 20:00 后旧行仍留在分母，`INSERT OR IGNORE` 挡不住换键）；归档 / 删除的补剂不再每天被算成假漏服。`deleteSupplement` 级联清掉该补剂的全部计划槽位。
+- **计划口径完成度**（`AdherenceCalc`）：
+  - 新增 `supplementDoseCompletion(planned, logs): DoseCompletion`——逐 `(date, supId, slotKey)` 配对，三态与用药 `doseCompletion` 一致：done 完成、partial 部分、skipped 已交代（不计完成也不计漏服）、其余（含完全没记录）算漏服。配对先认槽位自己的记录（`status in SETTLED_STATUSES`），没有则回退整日行（`slotKey == null`）——与 `SupplementLogStatus.loggedForSlot` / 卡片显示同判据，不会「卡片说吃了、报表说漏服」；未知状态视同没有记录。
+  - 新增 `isDue(PlannedSupplementSlot, now): Boolean`（用药 `isDue(PlannedSlot, now)` 的补剂重载，判据一致：`date` + `slot_time` 不晚于 `now` 才算到点；时刻解析失败按已到点）。
+  - `SupplementLogStatus.latestPerDay` 的分组键加 `slotKey`（`Triple(date, supId ?: supName, slotKey)`）：同一支补剂同一天的 08:00 / 20:00 两格各算一条，记录口径的分母不再把后面的格当重复行丢掉；`slotKey == null` 的整日行分组与旧实现一致。
+- **报表**（`ReportRepository` / `ReportScreen`）：`SupplementAdherence` 新增 `plan: AdherenceCalc.DoseCompletion`；`overview()` 同事务内取 `plannedSupplementSlotDao().between(f, t)`，先滤掉今天还没到点的槽位（`isDue(it, planNow)`），再由 `supplementDoseCompletion(supPlanned, supSettled)` 得出计划口径。`ReportScreen` 的补剂卡改为调用 `DoseCompletionBlock(dose = sup.plan, record = Completion(supDone, supPartial, supSkipped, supTotal), days, showTitle = false, useRingIndicator = true)`：主指标是计划口径（环 + 完成 / 部分 / 跳过 / 未记录），记录内口径作为次级说明行；`plan.hasPlan == false` 时组件的「—（暂无计划快照）」统一兜底，不给百分比。原内联的 `LinearProgressIndicator` 补剂卡一并删掉。`periodicReport` 的周期性报表补剂一行仍是记录内完成度（与同屏用药一行口径一致，未动）。
+- 测试：新增 `SupplementPlanCompletionTest`（8 条：无记录槽位算漏服、同天两槽各算各的、别的日期/补剂不串、整日行回退、槽位自己记录优先、未知状态、无计划不给结论、已到点判据与用药同款）与 `PlannedSupplementSlotMaterializationTest`（6 条真库：滚动窗口物化且反复刷新不重复、报表主指标改读计划口径后漏记一剂不再满分、改排期从今天起作废旧时刻且历史保留、归档清今天起且不再物化、删除级联清空、同天两槽位在记录口径里各算一条），共 14 条新测试。
+- `KNOWN-GAPS.md`：补 B20 的计划口径取舍（整日行回退、窗口回看/前看、`periodicReport` 保持记录口径的缘由）。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**200 个测试类 / 1569 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、lint 0、verifySpecSync 通过。
+
 ## [v1.3.9] — 2026-12-27 · B14 旋转/重建丢输入 + C7–C11 校验收紧
 
 承接上一批，做「便宜且用户可感知」的 B14（转屏 / 进程重建后表单输入与弹层丢失）以及审查 C 档里几行就能修的校验项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.8 / 141 → **1.3.9 / 142**，README、README.en、HANDOFF-STATUS 同步。

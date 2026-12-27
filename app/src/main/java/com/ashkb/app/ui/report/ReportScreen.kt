@@ -28,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +54,7 @@ import java.util.Locale
 
 
 import com.ashkb.app.data.repo.ReportRepository
+import com.ashkb.app.domain.AdherenceCalc
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.domain.LabTrend
 import com.ashkb.app.R
@@ -74,10 +74,7 @@ import com.ashkb.app.ui.components.Trend
 import com.ashkb.app.ui.components.TrendChart
 import com.ashkb.app.ui.components.TrendPoint
 import com.ashkb.app.ui.components.trendGridMinCell
-import com.ashkb.app.ui.components.WeightedTrailingRow
 import com.ashkb.app.ui.GlobalMessages
-import com.ashkb.app.ui.theme.accent
-import com.ashkb.app.ui.theme.DataLarge
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
 import com.ashkb.app.ui.theme.StatusTone
@@ -261,52 +258,20 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
             }
         }
 
-        // C2：补剂依从——取数/阈值/配色与上方「用药依从」完全同口径（部分完成按 0.5 计）
+        // C2：补剂依从——v1.3.10（审查 B20）：主指标改为**计划槽位口径**（分母 = 已到点的计划槽位数），
+        // 与上方「用药完成度」共用 [DoseCompletionBlock]；「记录内完成度」降为块内次级说明行。
+        // 以前这里只有记录条数一个口径，完全漏记的剂数从不进分母；现在 `planned_supplement_slots`
+        // 终于被读了（物化见 HealthRepository.refreshPlannedSupplementSlots）。
         item {
             SectionCard(title = stringResource(R.string.report_supp_adherence, o.adherence.days)) {
                 val sup = o.supplement
-                if (sup.total == 0) {
-                    // 无打卡记录时不摆 0% 的假进度条，直接说明"暂无数据"
-                    Text(
-                        stringResource(R.string.report_supp_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    val rate = sup.ratePct
-                    val tone = when {
-                        rate >= ClinicalThresholds.ADHERENCE_GOOD -> StatusTone.Success
-                        rate >= ClinicalThresholds.ADHERENCE_FAIR -> StatusTone.Warning
-                        else -> StatusTone.Danger
-                    }
-                    val accent = tone.accent()
-                    // v1.0.90（批次 15）：本行原本是"内联的那一份"（v1.0.82 只修了它，共用组件没修，
-                    // 于是同一个形状在别处继续复发）。宽度规则已收进 [WeightedTrailingRow]，
-                    // 这里改为调用组件——本文件不再持有第二份排版实现。
-                    WeightedTrailingRow(
-                        leading = { Text("$rate%", style = DataLarge, color = accent) },
-                        content = {
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                                Text(
-                                    stringResource(R.string.report_supp_adherence_detail, sup.done, sup.partial, sup.skipped),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    stringResource(R.string.report_adherence_total, sup.total),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        trailing = { StatusChip(stringResource(ClinicalThresholds.adherenceLabel(rate)), tone) },
-                    )
-                    Spacer(Modifier.height(Spacing.sm))
-                    LinearProgressIndicator(
-                        progress = { rate / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = accent,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    )
-                }
+                DoseCompletionBlock(
+                    dose = sup.plan,
+                    record = AdherenceCalc.Completion(sup.done, sup.partial, sup.skipped, sup.total),
+                    days = o.adherence.days,
+                    showTitle = false,
+                    useRingIndicator = true,
+                )
             }
         }
 

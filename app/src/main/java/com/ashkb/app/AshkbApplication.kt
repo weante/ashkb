@@ -220,6 +220,10 @@ class AshkbApplication : Application() {
             if (purgeGhostSlots) purgePostponeGhostSlotsOnce()
             val win = medicationRepository.plannedSlotWindow(today)
             medicationRepository.materializePlannedSlots(meds, win.from, win.to)
+            // v1.3.10（审查 B20）：补剂计划槽位同批物化（同一个滚动窗口；幂等）。
+            // 以前 `planned_supplement_slots` 只写不读 → 报表的补剂完成度被迫以记录条数为分母；
+            // 现在报表的计划口径读它，启动时必须有人把它填上（与用药同一触发点、同一窗口）。
+            healthRepository.refreshPlannedSupplementSlots(today)
             // 昨天有未记录的剂量 → 一条汇总通知（每天最多一条，判定与去重见 MissedDoseReminder）
             MissedDoseReminder.checkAndNotify(this, today)
         }.onFailure {

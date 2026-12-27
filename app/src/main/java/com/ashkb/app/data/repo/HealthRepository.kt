@@ -47,6 +47,7 @@ import com.ashkb.app.domain.ScreeningSeeds
 import com.ashkb.app.domain.SupplementBackfill
 import com.ashkb.app.domain.SupplementHistory
 import com.ashkb.app.domain.VaccineSafety
+import com.ashkb.app.reminder.ReminderScheduler
 import java.util.Locale
 import java.time.LocalDate
 import java.time.LocalTime
@@ -108,6 +109,13 @@ class HealthRepository(private val context: Context) {
         // 但比默认自评周期（28 天）还短，使 `basdai_high` 在默认配置下不可达（第四份审查报告 §五）。
         // 判据改用「最近两次自评」（见 `evaluateBasdaiAlert`），不再需要任何窗口常数。
         const val FLARE_ALERT_DAY = 7L
+
+        /**
+         * v1.3.10（审查 B20）：补剂计划槽位滚动窗口的回看端（天）——与用药侧
+         * `MedicationRepository.PLANNED_SLOT_BACK_DAYS` 同值同理：只回看昨天一天
+         * （今天改档案不重写更早的历史；昨天的槽位昨夜已经物化过）。
+         */
+        private const val PLANNED_SUPPLEMENT_SLOT_BACK_DAYS = 1L
     }
 
     // ---- 观察 ----
@@ -698,6 +706,32 @@ class HealthRepository(private val context: Context) {
         uniqueSlotId(Ids.new("psslot"), usedIds)
 
     /**
+     * v1.3.10（审查 B20）：补剂计划槽位的**滚动窗口**——与 [MedicationRepository.plannedSlotWindow]
+     * 同一头一尾：回看昨天一天，往前看到提醒地平线（[ReminderScheduler.HORIZON_DAYS] = 7 天）。
+     *
+     * 为什么现在必须有人物化它：`planned_supplement_slots` 自 v1.3.1 起只在补记的历史区间里
+     * 写过，日常启动 / 保存补剂 / 打卡都不写——报表即使想读也读不到行（读出来永远是空表）。
+     * 提醒重排（启动、改档案、打卡后）是全应用最全的触发点，物化挂在这里与提醒同一窗口。
+     */
+    fun plannedSupplementSlotWindow(today: LocalDate = LocalDate.now()): PlannedSlotWindow =
+        PlannedSlotWindow(
+            from = today.minusDays(PLANNED_SUPPLEMENT_SLOT_BACK_DAYS),
+            to = today.plusDays(ReminderScheduler.HORIZON_DAYS),
+        )
+
+    /**
+     * v1.3.10（审查 B20）：把在用的补剂按滚动窗口物化一遍（幂等：主键稳定 + INSERT OR IGNORE）。
+     *
+     * 调用点与用药侧 [MedicationRepository.materializePlannedSlots] 对齐——启动
+     * （`AshkbApplication`）、补剂页与今日页的写入/打卡后（各自的 `rescheduleSupplementReminders`）、
+     * 备份恢复后。窗口与取数口径收在这一处，调用方不再各写一份。
+     */
+    suspend fun refreshPlannedSupplementSlots(today: LocalDate = LocalDate.now()) {
+        val window = plannedSupplementSlotWindow(today)
+        materializePlannedSupplementSlots(supplementDao.listActive(), window.from, window.to)
+    }
+
+    /**
      * v1.2.4：补剂提醒重排要的是**当下这一刻的库内状态**，不是一条 Flow。
      *
      * 为什么不能读 `WellnessViewModel.supplements.value`：那是 `observeActive()` 经 Room 派发的
@@ -773,14 +807,31 @@ class HealthRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveSupplement(supp: Supplement) {
+    /**
+     * v1.3.10（审查 B20）：保存补剂的同时**作废它今天起的旧计划槽位**——与 [MedicationRepository.saveMedication]
+     * 同一口径：历史行不动，今天起按新排期重物化（重物化由 [refreshPlannedSupplementSlots] 在保存后做）。
+     * 若不删，改了 08:00 → 20:00 之后旧行的 08:00 仍留在报表分母里（`INSERT OR IGNORE` 挡不住换键）。
+     *
+     * @param today 作废的起算日（默认系统今日；测试可注入固定日期）
+     */
+    suspend fun saveSupplement(supp: Supplement, today: LocalDate = LocalDate.now()) {
         val now = nowIso()
         val toSave = if (supp.id.isBlank()) supp.copy(id = Ids.new("sup"), createdAt = now, updatedAt = now)
         else supp.copy(updatedAt = now)
-        supplementDao.upsert(toSave)
+        db.withTransaction {
+            supplementDao.upsert(toSave)
+            plannedSupplementSlotDao.deleteOfSupFrom(toSave.id, today.toString())
+        }
     }
 
-    suspend fun archiveSupplement(id: String) = supplementDao.archive(id, nowIso())
+    /**
+     * v1.3.10（审查 B20）：归档补剂的同时删掉它**今天起**的计划槽位。
+     * 只归档不删 → 停掉的补剂继续出现在报表分母里，每天被算成「未记录」的假漏服。
+     */
+    suspend fun archiveSupplement(id: String, today: LocalDate = LocalDate.now()) = db.withTransaction {
+        supplementDao.archive(id, nowIso())
+        plannedSupplementSlotDao.deleteOfSupFrom(id, today.toString())
+    }
 
     /** v1.0.81（批次 7）：某补剂名下的记录条数——删除确认框报数用（只读，无副作用）。 */
     suspend fun countSupplementLogs(supId: String): Int = supplementLogDao.countBySupId(supId)
@@ -799,6 +850,8 @@ class HealthRepository(private val context: Context) {
         // 不限日期：详情只列最近 90 天，但删档案要删掉它的**全部**记录，否则 90 天前的记录永远无人可见
         supplementLogDao.deleteBySupId(id)
         supplementDao.delete(id)
+        // v1.3.10（审查 B20）：计划槽位随档案一并物理删除——否则删掉的补剂仍留在计划分母里。
+        plannedSupplementSlotDao.deleteOfSup(id)
         removed
     }
 

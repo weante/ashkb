@@ -86,7 +86,7 @@ Requirements: JDK 17+, Gradle 8.7, Android SDK 34.
 
 ## Version
 
-Currently `v1.3.9` (versionCode 142). Phases P0–P5 are complete; the app is in self-use validation (dogfooding).
+Currently `v1.3.10` (versionCode 143). Phases P0–P5 are complete; the app is in self-use validation (dogfooding).
 
 ## License
 

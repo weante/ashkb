@@ -18,6 +18,7 @@
 - 旋转 / 分屏（v1.3.9，B14）：`MainActivity` 声明 `configChanges` 五项，转屏 / 窗口尺寸变化不重建 Activity（由对象控制、不可 Saveable 的弹层与 `editSup` / `skipTarget` 之类引用因此存活）；`rememberSaveable` 负责进程被杀后的重建与其余配置变化。对象引用本身仍是 `remember`，重建后由界面状态重新进入。
 - 备份 KDF 参数区间（v1.3.9，C8）：PBKDF2 槽与 v1 历史分支只接受 `100_000..1_000_000`（生产者自 v1 起写 120_000）；Argon2id 的 `iter` 是遍数 `t`，走 `1..ARGON2_MAX_ITERATIONS` 另一套区间，不套 `MIN_ITER`。
 - WebDAV 异常文案（v1.3.9，C7）：`mkcol` 只展示相对 path、`probe` 404 展示去掉 userinfo 的 `scheme://host[:port]/path`；凭据不进 `backup_ledger.detail`。
+- 补剂计划口径完成度（v1.3.10，B20）：报表补剂卡的主指标改为计划槽位口径（分母 = 报表窗口内**已到点**的计划槽位数），记录内完成度降为块内次级说明行；`periodicReport`（周 / 月报）的补剂一行仍是记录内完成度，与同屏用药一行同口径，未改。计划快照只物化 `[昨天, 今天 + 7 天]`（`HealthRepository.plannedSupplementSlotWindow`），报表窗口里更早的槽位只有当时物化的历史行；改排期 / 归档只从今天起作废旧行，历史保留。配对先认槽位自己的记录（`done` / `partial` / `skipped` / 未知状态），没有自己的记录则回退整日行（`slot_key = NULL`，v1.3.6 之前的打卡与无时刻补剂），与卡片显示同判据；无记录算漏服，`skipped` 算已交代，未知状态视同没有记录。
 
 ## 风险区测试（原「覆盖为零」，v1.3.6 已补齐）
 - `restore()` 的失败注入分支 → `RestoreFailureInjectionTest`（5 条：主库写到一半触发器中止整次回滚、写回后摘要自证失败回滚、临时库写入阶段损坏改写为 `backup_err_engine_write_failed`、`MERGE_TABLES` 写回失败回滚）

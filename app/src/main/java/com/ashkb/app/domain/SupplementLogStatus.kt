@@ -87,8 +87,16 @@ internal object SupplementLogStatus {
      *
      * 返回顺序未定义（只用于计数），调用方不要依赖它。
      */
+    /**
+     * v1.3.10（审查 B20）：去重键补上第三段 `slotKey`。
+     *
+     * v1.3.6 起同一支补剂一天可以按时刻打多次卡（08:00 / 20:00 各一行，`slotKey` 不同），
+     * 旧键「天 × 补剂」会把同一天后面的几格当成重复行丢掉——记录口径的分母于是只算一剂，
+     * 与今日卡片上逐格显示的状态互相矛盾。计划口径补上之后，记录口径也不能再少算。
+     * `slotKey == null`（整日格 / 旧版本记录）仍是「天 × 补剂」一组，行为与旧实现一致。
+     */
     fun latestPerDay(logs: List<SupplementLog>): List<SupplementLog> =
-        logs.groupBy { it.date to (it.supId ?: it.supName) }
+        logs.groupBy { Triple(it.date, it.supId ?: it.supName, it.slotKey) }
             .values
             .mapNotNull { rows -> rows.maxByOrNull { it.recordedAt } }
 

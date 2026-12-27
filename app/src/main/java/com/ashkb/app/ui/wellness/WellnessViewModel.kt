@@ -183,6 +183,9 @@ class WellnessViewModel(
                 today,
                 LocalDateTime.now(),
             )
+            // v1.3.10（审查 B20）：与提醒同批物化补剂计划槽位（保存/归档/打卡/撤销后都走这里），
+            // 于是报表的计划口径读得到行；幂等（IGNORE），且窗口与提醒完全一致。
+            repo.refreshPlannedSupplementSlots(today)
             ReminderNotice.postIfFailed(app, report)
         }
     }

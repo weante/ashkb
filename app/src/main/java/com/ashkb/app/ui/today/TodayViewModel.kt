@@ -458,6 +458,9 @@ class TodayViewModel(
             today,
             LocalDateTime.now(),
         )
+        // v1.3.10（审查 B20）：与提醒同批物化补剂计划槽位（打卡/撤销/补记后都走这里），
+        // 幂等（IGNORE），窗口与提醒完全一致——报表的计划口径靠它读得到行。
+        healthRepo.refreshPlannedSupplementSlots(today)
         ReminderNotice.postIfFailed(app, report)
     }
 

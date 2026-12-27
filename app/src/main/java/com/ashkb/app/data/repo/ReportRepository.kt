@@ -58,6 +58,12 @@ class ReportRepository(private val context: Context) {
     /** C2（v1.0.37）：补剂（营养）依从统计——与用药同口径（部分完成计 0.5）。 */
     data class SupplementAdherence(
         val done: Int, val partial: Int, val skipped: Int, val total: Int, val ratePct: Int,
+        /**
+         * v1.3.10（审查 B20）：**计划槽位口径**的完成度（主指标）。分母是已到点的计划槽位数，
+         * 漏记会落进 `missed`；`plan.hasPlan == false`（无时刻的补剂 / 还没有快照）时界面
+         * 显示「—（暂无计划快照）」而不给百分比——与用药的 [Adherence.plan] 同一约定。
+         */
+        val plan: AdherenceCalc.DoseCompletion = AdherenceCalc.DoseCompletion(0, 0, 0, 0),
     )
 
     data class ExerciseStat(val doneCount: Int, val skippedCount: Int, val totalMinutes: Int)
@@ -149,6 +155,7 @@ class ReportRepository(private val context: Context) {
         // 连点留下的重复行、以及"同日先跳过再补记已服"的两行都会虚增分母——用户手速能改指标。
         // 去重键与卡片上的今日打卡态同源（SupplementLogStatus），两处不会再各算各的。
         val supDao = db.supplementLogDao()
+        // v1.3.10（审查 B20）：去重键现在含 slotKey（同一天多格分开算），记录口径的分母不再漏格。
         val supSettled = SupplementLogStatus.latestPerDay(supDao.between(f, t))
             .filter { it.status in AdherenceCalc.SETTLED_STATUSES }
         val supCount = AdherenceCalc.completionByStatus(supSettled.map { it.status })
@@ -157,6 +164,12 @@ class ReportRepository(private val context: Context) {
         val supSkipped = supCount.skipped
         val supTotal = supCount.total
         val supRate = AdherenceCalc.ratePct(supDone, supPartial, supTotal)
+        // v1.3.10（审查 B20）：补剂的**计划槽位口径**——`planned_supplement_slots` 以前只写不读，
+        // 补剂卡被迫拿记录条数当分母（漏记的剂不进统计）。现在与用药计划口径同一判法：
+        // 先滤掉今天还没到点的槽位，再按 (date, supId, slotKey) 与已结算的最新记录逐槽配对。
+        val supPlanned = db.plannedSupplementSlotDao().between(f, t)
+            .filter { AdherenceCalc.isDue(it, planNow) }
+        val supPlan = AdherenceCalc.supplementDoseCompletion(supPlanned, supSettled)
 
         // v1.2.10（审查 §6.5）：状态判定收拢到 ExerciseLogStatus。
         // 旧写法 `count { it.status != "done" }` 把「认不出的状态」当成用户主动跳过报给用户。
@@ -194,7 +207,7 @@ class ReportRepository(private val context: Context) {
                 record = record,
                 plan = planDose,
             ),
-            supplement = SupplementAdherence(supDone, supPartial, supSkipped, supTotal, supRate),
+            supplement = SupplementAdherence(supDone, supPartial, supSkipped, supTotal, supRate, supPlan),
             exercise = ExerciseStat(exDone, exSkipped, exMin),
             symptom = SymptomStat(
                 daysRecorded = symptoms.size,

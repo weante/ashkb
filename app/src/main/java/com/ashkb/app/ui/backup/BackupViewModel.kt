@@ -638,6 +638,8 @@ class BackupViewModel(
                 today.plusDays(MATERIALIZE_LOOKAHEAD_DAYS),
             )
         }
+        // v1.3.10（审查 B20）：档案导入会换掉补剂表，计划槽位也要按新档案物化（以前导入后根本没人填它）。
+        runCatching { (app as AshkbApplication).healthRepository.refreshPlannedSupplementSlots(today) }
         val report = ReminderScheduler.rescheduleAll(app, meds, medRepo.settledSlotRefs(today))
         ReminderNotice.postIfFailed(app, report)
     }
