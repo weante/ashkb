@@ -92,8 +92,11 @@ object VaultCipher {
      * 一个 `iter = Int.MAX_VALUE` 的（口令已知的）恶意备份可让恢复过程长时间挂起（DoS）。
      * 下界防「iter=1 快速暴力」，上界防 DoS。
      */
-    private const val MIN_ITER = 1_000
-    private const val MAX_ITER = 10_000_000
+    // v1.3.9（C8）：区间收紧。生产者从 v1 起一直写 120_000，旧区间 1_000..10_000_000 却允许
+    // iter 低到 1_000（弱化暴力成本）或高到 10^7（单个槽就要跑很久）。现在只接受生产者值
+    // 附近的合理带宽：下界 100_000、上界 1_000_000——真实的历史备份全部落在区间内。
+    internal const val MIN_ITER = 100_000
+    internal const val MAX_ITER = 1_000_000
     /**
      * v1.2.11（缺陷工单 C02）：密钥槽数量上限。
      *
@@ -113,6 +116,8 @@ object VaultCipher {
     private const val SALT_LEN = 16
     private const val IV_LEN = 12
     private const val DEK_LEN = 32
+    /** 文件头前缀：8B magic + 4B headerLen（C9：参与长度比较时用 Long，避免 Int 溢出）。 */
+    private const val HEADER_PREFIX_LEN = 12
     /** 稳定数据密钥长度（v3 / 附件共用） */
     const val VAULT_KEY_LEN = 32
     private const val SLOT_AAD_PREFIX = "ASHKBAK2:slot:"
@@ -183,7 +188,17 @@ object VaultCipher {
      */
     private fun deriveKeyFor(slot: JSONObject, password: CharArray, salt: ByteArray, iter: Int): SecretKeySpec =
         when (val kdf = slot.optString("kdf")) {
-            KDF -> deriveKey(password, salt, iter)
+            KDF -> {
+                // v1.3.9（C8）：v2/v3 槽的 PBKDF2 分支此前完全不校验 iter（v1 分支有），
+                // 恶意备份写 iter=Int.MAX_VALUE 能把恢复挂到天荒地老。与 v1 同一口径。
+                if (iter !in MIN_ITER..MAX_ITER) {
+                    throw VaultException(
+                        "文件头损坏：KDF 迭代次数越界",
+                        resId = R.string.backup_err_vault_kdf_iter,
+                    )
+                }
+                deriveKey(password, salt, iter)
+            }
             KDF_ARGON2ID -> {
                 if (iter !in 1..ARGON2_MAX_ITERATIONS) {
                     throw VaultException(
@@ -314,7 +329,7 @@ object VaultCipher {
 
     /** 解密并返回明文 payload；格式错误 / 口令与恢复码均不匹配 / 篡改均抛 VaultException。 */
     fun decrypt(secret: CharArray, file: ByteArray): Decrypted {
-        if (file.size < 12) throw VaultException("文件过短，不是有效的 ASHKB 备份", resId = R.string.backup_err_vault_too_short)
+        if (file.size < HEADER_PREFIX_LEN) throw VaultException("文件过短，不是有效的 ASHKB 备份", resId = R.string.backup_err_vault_too_short)
         val magic = String(file, 0, 8, Charsets.US_ASCII)
         if (magic != MAGIC_V1 && magic != MAGIC_V2 && magic != MAGIC_V3)
             throw VaultException(
@@ -323,10 +338,12 @@ object VaultCipher {
                 resArgs = listOf(MAGIC_V1, MAGIC_V2, MAGIC_V3),
             )
         val headerLen = readIntBE(file, 8)
-        if (headerLen <= 0 || 12 + headerLen >= file.size)
+        // v1.3.9（C9）：用 Long 比较。headerLen = Int.MAX_VALUE 时 `12 + headerLen` 会溢出成负数，
+        // 旧的 Int 加法校验被绕过，随后 copyOfRange 拿到负数下标抛 IllegalArgumentException。
+        if (headerLen <= 0 || HEADER_PREFIX_LEN.toLong() + headerLen.toLong() >= file.size.toLong())
             throw VaultException("文件头长度非法", resId = R.string.backup_err_vault_header_len)
-        val headerBytes = file.copyOfRange(12, 12 + headerLen)
-        val ct = file.copyOfRange(12 + headerLen, file.size)
+        val headerBytes = file.copyOfRange(HEADER_PREFIX_LEN, HEADER_PREFIX_LEN + headerLen)
+        val ct = file.copyOfRange(HEADER_PREFIX_LEN + headerLen, file.size)
         val header = try {
             JSONObject(String(headerBytes, Charsets.UTF_8))
         } catch (e: Exception) {

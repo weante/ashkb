@@ -8,6 +8,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +47,9 @@ internal fun ExerciseLogEditSheet(
     onDelete: (ExerciseLog) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var duration by remember(log.id) { mutableStateOf(log.durationMin?.toString() ?: "") }
-    var intensity by remember(log.id) { mutableStateOf(log.intensity) }
-    var note by remember(log.id) { mutableStateOf(log.notes ?: "") }
+    var duration by rememberSaveable(log.id) { mutableStateOf(log.durationMin?.toString() ?: "") }
+    var intensity by rememberSaveable(log.id) { mutableStateOf(log.intensity) }
+    var note by rememberSaveable(log.id) { mutableStateOf(log.notes ?: "") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetColumn {

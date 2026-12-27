@@ -322,7 +322,7 @@ private fun LabGroup(
 internal fun LabDetailDialog(record: CheckupRecord, vm: CheckupViewModel, onDismiss: () -> Unit) {
     val labFlow = remember(record.id) { vm.labResultsFor(record.id) }
     val labs by labFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<LabResult?>(null) }
 
     AlertDialog(

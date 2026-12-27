@@ -78,6 +78,19 @@ class VaultKdfMigrationTest {
             VaultCipher.decrypt(pass, forged)
             fail("槽头声明 pbkdf2 时不可能还解得出 argon2id 派生的密钥")
         } catch (e: VaultCipher.VaultException) {
+            // v1.3.9（C8）：Argon2id 槽的 iter 是遍数 t（2），远低于 PBKDF2 下界，先被区间校验拦下。
+            assertEquals(R.string.backup_err_vault_kdf_iter, e.resId)
+        }
+
+        // 把 iter 也改成 PBKDF2 的合法值：此时真的走 PBKDF2 派生，结果仍对不上 argon2id 的密钥。
+        val forgedValidIter = rewriteFirstSlot(file) {
+            it.put("kdf", "pbkdf2-sha256")
+            it.put("iter", VaultCipher.MIN_ITER)
+        }
+        try {
+            VaultCipher.decrypt(pass, forgedValidIter)
+            fail("槽头声明 pbkdf2 时不可能还解得出 argon2id 派生的密钥")
+        } catch (e: VaultCipher.VaultException) {
             assertEquals(R.string.backup_err_vault_bad_pass_or_code, e.resId)
         }
     }

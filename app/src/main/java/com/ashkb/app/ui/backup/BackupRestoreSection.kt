@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +71,7 @@ internal fun RestoreSection(
     val restoreMode by vm.restoreMode.collectAsStateWithLifecycle()
     val restoreOrigin by vm.restoreOrigin.collectAsStateWithLifecycle()
     val davUrl by vm.davUrl.collectAsStateWithLifecycle()
-    var restorePass by remember { mutableStateOf("") }
+    var restorePass by rememberSaveable { mutableStateOf("") }
 
     SectionCard(title = stringResource(R.string.backup_restore_title)) {
         Text(
@@ -167,7 +168,7 @@ internal fun UndoSnapshotBlock(
     val restoreMode by vm.restoreMode.collectAsStateWithLifecycle()
     val restoreResult by vm.restoreResult.collectAsStateWithLifecycle()
     val restoreOrigin by vm.restoreOrigin.collectAsStateWithLifecycle()
-    var pass by remember { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
     SectionCard(title = stringResource(R.string.backup_snapshot_title)) {
         // 先说清「撤销也是一次恢复」——这是工单第 3 条要求对用户明示的语义，
         // 否则用户会以为撤销是终局、不敢点。

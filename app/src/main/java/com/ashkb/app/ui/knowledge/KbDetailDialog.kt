@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -237,7 +238,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 private fun NoteEditor(entry: KbEntry, onSaveNote: (String?) -> Unit) {
     var editing by remember(entry.id) { mutableStateOf(false) }
     // draft 的 key 带上 entry.userNote：保存后 entry 会换新实例，草稿必须跟着重同步，否则残留旧文本
-    var draft by remember(entry.id, entry.userNote) { mutableStateOf(entry.userNote ?: "") }
+    var draft by rememberSaveable(entry.id, entry.userNote) { mutableStateOf(entry.userNote ?: "") }
     val savedNote = entry.userNote?.takeIf { it.isNotBlank() }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

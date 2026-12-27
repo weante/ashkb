@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,9 +48,9 @@ internal fun WebDavSheet(vm: BackupViewModel, onDismiss: () -> Unit) {
     // （编辑中的值仍是下面这两个本地状态），这样根部就不必为了开 sheet 而持有它们。
     val savedUrl by vm.davUrl.collectAsStateWithLifecycle()
     val savedUser by vm.davUser.collectAsStateWithLifecycle()
-    var davUrl by remember { mutableStateOf(savedUrl) }
-    var davUser by remember { mutableStateOf(savedUser) }
-    var davPass by remember { mutableStateOf("") }
+    var davUrl by rememberSaveable { mutableStateOf(savedUrl) }
+    var davUser by rememberSaveable { mutableStateOf(savedUser) }
+    var davPass by rememberSaveable { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         // v1.0.73：Sheet 自身是独立窗口，必须在本窗口内再禁一次截屏（Activity 上的标志管不到它）；

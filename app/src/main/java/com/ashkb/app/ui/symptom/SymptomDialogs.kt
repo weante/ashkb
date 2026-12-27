@@ -15,6 +15,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -56,10 +57,10 @@ internal fun FlareStartDialog(
     onConfirm: (FlareTrigger, List<FlareAction>, Int?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var trigger by remember { mutableStateOf(FlareTrigger.UNKNOWN) }
-    var actions by remember { mutableStateOf(setOf<FlareAction>()) }
-    var peak by remember { mutableStateOf<Int?>(null) }
-    var note by remember { mutableStateOf("") }
+    var trigger by rememberSaveable { mutableStateOf(FlareTrigger.UNKNOWN) }
+    var actions by rememberSaveable { mutableStateOf(setOf<FlareAction>()) }
+    var peak by rememberSaveable { mutableStateOf<Int?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -119,12 +120,12 @@ internal fun FlareEditSheet(
     onDelete: (FlareEvent) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var startDate by remember(existing.id) { mutableStateOf(existing.startDate) }
-    var endDate by remember(existing.id) { mutableStateOf(existing.endDate ?: "") }
-    var trigger by remember(existing.id) { mutableStateOf(FlareTrigger.fromKey(existing.trigger)) }
-    var actions by remember(existing.id) { mutableStateOf(parseActions(existing.actionsTaken)) }
-    var peak by remember(existing.id) { mutableStateOf(existing.severityPeak) }
-    var note by remember(existing.id) { mutableStateOf(existing.notes ?: "") }
+    var startDate by rememberSaveable(existing.id) { mutableStateOf(existing.startDate) }
+    var endDate by rememberSaveable(existing.id) { mutableStateOf(existing.endDate ?: "") }
+    var trigger by rememberSaveable(existing.id) { mutableStateOf(FlareTrigger.fromKey(existing.trigger)) }
+    var actions by rememberSaveable(existing.id) { mutableStateOf(parseActions(existing.actionsTaken)) }
+    var peak by rememberSaveable(existing.id) { mutableStateOf(existing.severityPeak) }
+    var note by rememberSaveable(existing.id) { mutableStateOf(existing.notes ?: "") }
 
     val startOk = DateFieldRules.requiredOk(startDate)
     val endOk = DateFieldRules.optionalOk(endDate)
@@ -234,7 +235,7 @@ internal fun FlareResolveDialog(
     onConfirm: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var note by remember { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.symptom_mark_remission)) },
@@ -261,13 +262,13 @@ internal fun BasdaiDialog(
     onDismiss: () -> Unit,
 ) {
     // 编辑模式：回显同日已有自评（数值不预填的原则对「编辑旧值」不适用——编辑就是要改旧值）
-    var q1 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q1Fatigue) }
-    var q2 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q2SpinePain) }
-    var q3 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q3PeripheralPain) }
-    var q4 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q4TenderPoints) }
-    var q5 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q5StiffnessDegree) }
-    var q6 by remember(existing?.id, date) { mutableStateOf<Int?>(existing?.q6StiffnessDuration) }
-    var note by remember(existing?.id, date) { mutableStateOf(existing?.notes ?: "") }
+    var q1 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q1Fatigue) }
+    var q2 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q2SpinePain) }
+    var q3 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q3PeripheralPain) }
+    var q4 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q4TenderPoints) }
+    var q5 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q5StiffnessDegree) }
+    var q6 by rememberSaveable(existing?.id, date) { mutableStateOf<Int?>(existing?.q6StiffnessDuration) }
+    var note by rememberSaveable(existing?.id, date) { mutableStateOf(existing?.notes ?: "") }
     // v1.1.3（批次 19 · J-6）：**六题全部作答才计分**。旧实现门槛是「至少答 1 题」，
     // 未答的题按 0 计入——只答 Q1=8 会得到 1.6 分这种「看起来合法、实际不成立」的总分，
     // 并流进趋势图 / PDF / 复诊提示。判定收敛到 domain 的 [BasdaiScoring]（纯函数，可单测）。

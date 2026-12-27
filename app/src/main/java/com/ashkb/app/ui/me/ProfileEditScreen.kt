@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -51,27 +52,27 @@ fun ProfileEditScreen(
     onBack: () -> Unit,
 ) {
     val defaultDiagnosis = stringResource(R.string.profile_diag_axial_spa)
-    var name by remember { mutableStateOf(initial?.displayName ?: "") }
-    var diagnosis by remember { mutableStateOf(initial?.diagnosis ?: defaultDiagnosis) }
-    var year by remember { mutableStateOf(initial?.diagnoseYear?.toString() ?: "") }
-    var hla by remember { mutableStateOf(initial?.hlaB27 ?: "unknown") }
-    var allergies by remember { mutableStateOf(jsonToCsv(initial?.allergies)) }
-    var bloodType by remember { mutableStateOf(initial?.emergencyBloodType ?: "") }
-    var comorbid by remember { mutableStateOf(jsonToCsv(initial?.comorbidities)) }
+    var name by rememberSaveable { mutableStateOf(initial?.displayName ?: "") }
+    var diagnosis by rememberSaveable { mutableStateOf(initial?.diagnosis ?: defaultDiagnosis) }
+    var year by rememberSaveable { mutableStateOf(initial?.diagnoseYear?.toString() ?: "") }
+    var hla by rememberSaveable { mutableStateOf(initial?.hlaB27 ?: "unknown") }
+    var allergies by rememberSaveable { mutableStateOf(jsonToCsv(initial?.allergies)) }
+    var bloodType by rememberSaveable { mutableStateOf(initial?.emergencyBloodType ?: "") }
+    var comorbid by rememberSaveable { mutableStateOf(jsonToCsv(initial?.comorbidities)) }
     // R27 矩阵两输入：分期维 + 颈椎受累维（驱动 M4 运动过滤 / M5 预警灵敏度）
-    var stage by remember { mutableStateOf(initial?.diseaseStage ?: "unknown") }
-    var spine by remember { mutableStateOf(initial?.spineMobility ?: "none") }
+    var stage by rememberSaveable { mutableStateOf(initial?.diseaseStage ?: "unknown") }
+    var spine by rememberSaveable { mutableStateOf(initial?.spineMobility ?: "none") }
     // v1.0.67 C1：骶髂关节影像分期（null = 未评估）
-    var sacroGrade by remember { mutableStateOf(initial?.sacroiliitisGrade) }
+    var sacroGrade by rememberSaveable { mutableStateOf(initial?.sacroiliitisGrade) }
     // v10（C9）体重目标区间（kg）——可留空
-    var wLow by remember { mutableStateOf(initial?.weightTargetLow?.toString() ?: "") }
-    var wHigh by remember { mutableStateOf(initial?.weightTargetHigh?.toString() ?: "") }
+    var wLow by rememberSaveable { mutableStateOf(initial?.weightTargetLow?.toString() ?: "") }
+    var wHigh by rememberSaveable { mutableStateOf(initial?.weightTargetHigh?.toString() ?: "") }
     // v1.0.64 B13：生活方式画像（此前 lifestyle 列只被透传、从未采集）
     val life = remember { Lifestyle.fromJson(initial?.lifestyle) }
-    var smoking by remember { mutableStateOf(life.smoking) }
-    var habit by remember { mutableStateOf(life.exerciseHabit) }
-    var sedentary by remember { mutableStateOf(life.sedentaryHours?.toString() ?: "") }
-    var sleepH by remember { mutableStateOf(life.sleepHours?.toString() ?: "") }
+    var smoking by rememberSaveable { mutableStateOf(life.smoking) }
+    var habit by rememberSaveable { mutableStateOf(life.exerciseHabit) }
+    var sedentary by rememberSaveable { mutableStateOf(life.sedentaryHours?.toString() ?: "") }
+    var sleepH by rememberSaveable { mutableStateOf(life.sleepHours?.toString() ?: "") }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

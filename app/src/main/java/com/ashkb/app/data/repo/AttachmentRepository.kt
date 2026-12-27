@@ -66,6 +66,51 @@ class AttachmentRepository(
         /** 落盘文件名的扩展名长度上限（与 `AttachmentPath` 的校验口径一致）。 */
         private const val MAX_EXT_LEN = 5
 
+        /** v1.3.9（C11）：JPEG（`FF D8 FF`）与 PNG（8 字节签名）的文件头魔数。 */
+        private val JPEG_MAGIC = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+        private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+        /** 识别 WebP / HEIC / HEIF 需要的最小文件头长度（`RIFF` / `ftyp` 布局到第 12 字节）。 */
+        private const val MIME_SNIFF_BYTES = 12
+
+        /** 4 字节 FourCC（`RIFF` / `ftyp`）与其 brand 在 12 字节文件头里的偏移。 */
+        private const val FOURCC_LEN = 4
+        private const val FTYP_BRAND_OFFSET = 8
+
+        /** HEIC / HEIF 的 ftyp major brand（ISO/IEC 23008-12 与 Apple 的常见取值）。 */
+        private val HEIC_BRANDS = setOf("heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs")
+        private val HEIF_BRANDS = setOf("mif1", "msf1")
+
+        /**
+         * v1.3.9（C11）：按**文件头魔数**识别相机实际写出的图片类型，不再无条件写死 `image/jpeg`。
+         * 部分机型相机写 HEIC/HEIF（或用户拍成 PNG），把错的 MIME 存进去，分享/外部查看时
+         * 接收方会按错误格式解码失败。认不出（或太短）的返回 null——调用方按「不是图片」拒绝。
+         */
+        internal fun sniffImageMime(file: File): String? {
+            val head = ByteArray(MIME_SNIFF_BYTES)
+            val n = runCatching { file.inputStream().use { it.read(head) } }.getOrDefault(-1)
+            if (n < JPEG_MAGIC.size) return null
+            if (startsWith(head, JPEG_MAGIC)) return "image/jpeg"
+            if (n >= PNG_MAGIC.size && startsWith(head, PNG_MAGIC)) return "image/png"
+            if (n < MIME_SNIFF_BYTES) return null
+            return when {
+                ascii(head, 0, FOURCC_LEN) == "RIFF" && ascii(head, FTYP_BRAND_OFFSET, FOURCC_LEN) == "WEBP" -> "image/webp"
+                ascii(head, FOURCC_LEN, FOURCC_LEN) == "ftyp" -> heifMime(ascii(head, FTYP_BRAND_OFFSET, FOURCC_LEN))
+                else -> null
+            }
+        }
+
+        private fun startsWith(head: ByteArray, magic: ByteArray): Boolean =
+            magic.indices.all { head[it] == magic[it] }
+
+        private fun heifMime(brand: String): String? = when (brand) {
+            in HEIC_BRANDS -> "image/heic"
+            in HEIF_BRANDS -> "image/heif"
+            else -> null
+        }
+
+        private fun ascii(b: ByteArray, off: Int, len: Int): String = String(b, off, len, Charsets.US_ASCII)
+
         /**
          * v1.2.11（缺陷工单 C03）：**有界复制**——最多读 `MAX_BYTES + 1` 字节就停手。
          *
@@ -150,12 +195,18 @@ class AttachmentRepository(
                 file.delete()
                 return@withContext null
             }
+            // v1.3.9（C11）：先按文件头确认真的是图片，再按实际类型入库。不是图片（或读不了）就拒绝并删文件。
+            val mime = sniffImageMime(file)
+            if (mime == null) {
+                runCatching { file.delete() }
+                return@withContext null
+            }
             val row = CheckupAttachment(
                 id = Ids.new("catt"),
                 checkupId = checkupId,
                 kind = "PHOTO",
                 fileName = file.name,
-                mime = "image/jpeg",
+                mime = mime,
                 sizeBytes = file.length(),
                 displayName = null,
                 note = note?.trim()?.ifBlank { null },
@@ -232,16 +283,26 @@ class AttachmentRepository(
         }.getOrNull()
     }
 
-    /** 删除附件：先删本地文件，再决定远端怎么处理（见下）。 */
+    /**
+     * 删除附件：先删本地文件，再决定远端怎么处理（见下）。
+     *
+     * v1.3.9（C11）：返回值不再是写死的 `true`。只有「本地文件已不存在（删成功或本来就没有）
+     * **且**数据库行已物理删除或已打上墓碑」才返回 true；文件删不掉、或 DAO 抛错返回 false。
+     */
     suspend fun delete(attachment: CheckupAttachment): Boolean = withContext(Dispatchers.IO) {
-        runCatching { fileOf(attachment).delete() }
+        val file = fileOf(attachment)
+        val fileGone = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
         // 有远端副本且开关开启 → 留墓碑等同步流程清远端；否则直接物理删行
-        if (attachment.remotePath != null && isSyncEnabled()) {
-            dao.markDeleted(attachment.id, nowIso())
-        } else {
-            dao.delete(attachment.id)
-        }
-        true
+        val rowHandled = runCatching {
+            if (attachment.remotePath != null && isSyncEnabled()) {
+                dao.markDeleted(attachment.id, nowIso())
+                dao.byId(attachment.id)?.deletedAt != null
+            } else {
+                dao.delete(attachment.id)
+                dao.byId(attachment.id) == null
+            }
+        }.getOrDefault(false)
+        fileGone && rowHandled
     }
 
     /** 远端已清理（或无需清理）→ 物理删行，由同步流程调用。 */

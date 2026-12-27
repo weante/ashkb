@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,20 +68,20 @@ fun ReminderSettingsSheet(onDismiss: () -> Unit) {
     val cfg = remember { ReminderConfigRepository(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var checkup by remember { mutableStateOf(cfg.checkupEnabled()) }
-    var exercise by remember { mutableStateOf(cfg.exerciseEnabled()) }
-    var basdaiCycle by remember { mutableLongStateOf(cfg.basdaiCycleDays()) }
+    var checkup by rememberSaveable { mutableStateOf(cfg.checkupEnabled()) }
+    var exercise by rememberSaveable { mutableStateOf(cfg.exerciseEnabled()) }
+    var basdaiCycle by rememberSaveable { mutableLongStateOf(cfg.basdaiCycleDays()) }
     // v1.0.60 B8：免打扰时段
-    var dndEnabled by remember { mutableStateOf(cfg.dndEnabled()) }
-    var dndStart by remember { mutableStateOf(cfg.dndStart()) }
-    var dndEnd by remember { mutableStateOf(cfg.dndEnd()) }
+    var dndEnabled by rememberSaveable { mutableStateOf(cfg.dndEnabled()) }
+    var dndStart by rememberSaveable { mutableStateOf(cfg.dndStart()) }
+    var dndEnd by rememberSaveable { mutableStateOf(cfg.dndEnd()) }
     // v1.0.68 C8a：久坐起身提醒
-    var sedentary by remember { mutableStateOf(cfg.sedentaryEnabled()) }
-    var sedentaryInterval by remember { mutableIntStateOf(cfg.sedentaryIntervalMin()) }
+    var sedentary by rememberSaveable { mutableStateOf(cfg.sedentaryEnabled()) }
+    var sedentaryInterval by rememberSaveable { mutableIntStateOf(cfg.sedentaryIntervalMin()) }
     // v1.2.22（F2）：末级强提醒（全屏）的药名隐私开关
-    var strongShowMedication by remember { mutableStateOf(cfg.strongReminderShowMedication()) }
+    var strongShowMedication by rememberSaveable { mutableStateOf(cfg.strongReminderShowMedication()) }
     // v1.3.3（审查 A3 / D5）：注射漏服补注窗口（小时）
-    var missedInjWindow by remember { mutableLongStateOf(cfg.missedInjectionWindowHours()) }
+    var missedInjWindow by rememberSaveable { mutableLongStateOf(cfg.missedInjectionWindowHours()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         // v1.2.15（外部审查 §U-2）：原先没有滚动。这一页在小屏 + 大字号下会把最底下的

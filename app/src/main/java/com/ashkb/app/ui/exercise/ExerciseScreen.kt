@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -436,9 +437,9 @@ private fun CheckInDialog(
     onConfirm: (Int?, String?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var duration by remember { mutableStateOf(defaultDuration?.toString() ?: "") }
-    var intensity by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf("") }
+    var duration by rememberSaveable { mutableStateOf(defaultDuration?.toString() ?: "") }
+    var intensity by rememberSaveable { mutableStateOf<String?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -487,10 +488,10 @@ private fun FeedbackSheet(
     onSave: (String?, String?, Boolean?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var pain by remember { mutableStateOf<String?>(null) }
-    var stiffness by remember { mutableStateOf<String?>(null) }
-    var soreness by remember { mutableStateOf<Boolean?>(null) }
-    var note by remember { mutableStateOf("") }
+    var pain by rememberSaveable { mutableStateOf<String?>(null) }
+    var stiffness by rememberSaveable { mutableStateOf<String?>(null) }
+    var soreness by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(

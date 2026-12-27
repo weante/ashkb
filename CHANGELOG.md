@@ -1,3 +1,20 @@
+## [v1.3.9] — 2026-12-27 · B14 旋转/重建丢输入 + C7–C11 校验收紧
+
+承接上一批，做「便宜且用户可感知」的 B14（转屏 / 进程重建后表单输入与弹层丢失）以及审查 C 档里几行就能修的校验项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.8 / 141 → **1.3.9 / 142**，README、README.en、HANDOFF-STATUS 同步。
+
+- **B14 转屏 / 重建后表单输入与弹层不再丢**：
+  - `AndroidManifest.xml` 的 `MainActivity` 增加 `configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"`：转屏 / 分屏 / 窗口尺寸变化不再重建 Activity，由对象（不可保存）控制的弹层（`skipTarget` / `checkInTarget` / `editSup` 等）与表单内容一起存活。
+  - 23 个界面文件里约 180 处表单输入状态与弹层布尔门由 `remember { mutableStateOf(…) }` 改为 `rememberSaveable { mutableStateOf(…) }`（备份、复诊 / 化验、运动、知识库、用药、个人资料、提醒、症状、今日、补剂 / 食谱、紧急事件等屏）；`WellnessSheetState` 改为实现 `java.io.Serializable`，`sheets` 槽位可随 Bundle 保存。进程被杀后重建同样恢复输入。
+  - 对象目标（`editSup`、`skipTarget` 等不可 Saveable 的引用）保持 `remember`，不在本次范围。
+  - 新增 `RotationFormStateGuardTest`（4 条：Manifest 的 configChanges 五项；35 条关键表单字段断言为 `rememberSaveable`；全仓 `ui/**/*.kt` 不得再有「字符串初值 + 普通 remember」的表单状态；`WellnessSheetState` 可序列化且无 `@Transient`）。
+- **C7 WebDAV 异常文案不再带出内嵌凭据**（`WebDavClient`）：`mkcol` 失败文案只带相对 `path`，不再拼完整 URL；`probe()` 的 404 文案改用新的 `displayUrl()`（只保留 `scheme://host[:port]/path`，去掉 `user:info@`）。这些文案会落进 `backup_ledger.detail`。
+- **C8 PBKDF2 迭代次数区间收紧 + v2/v3 槽校验**（`VaultCipher`）：`MIN_ITER` 1_000 → 100_000、`MAX_ITER` 10_000_000 → 1_000_000（生产者自 v1 起一直写 120_000）；`deriveKeyFor` 的 PBKDF2 分支（此前完全没校验）现在与 v1 分支同口径，越界报 `backup_err_vault_kdf_iter`。
+- **C9 文件头长度比较改用 Long**（`VaultCipher.decrypt`）：`12 + headerLen` 在 `headerLen = Int.MAX_VALUE` 时会溢出成负数绕过校验、随后 `copyOfRange` 抛 `IllegalArgumentException`；现用 `HEADER_PREFIX_LEN.toLong() + headerLen.toLong() >= file.size.toLong()` 比较。
+- **C10 Keystore 密文最短长度**（`KeystoreCipher.decryptFromB64`）：`> IV_LEN`（12）改为 `>= IV_LEN + TAG_LEN`（28）——iv 之后至少要有 16 字节 GCM tag，截断密文不再通过校验后在 `doFinal` 抛裸异常。
+- **C11 附件删除返回值与相机 MIME**（`AttachmentRepository`）：`delete()` 不再恒返回 `true`，只有本地文件已不存在（删成功或本来就没有）且行已物理删除 / 已打墓碑才返回 true；`registerCameraFile` 按文件头魔数识别 JPEG / PNG / WebP / HEIC / HEIF（`sniffImageMime`），认不出就删文件并拒绝，不再无条件写 `image/jpeg`。
+- 测试：新增 `VaultHeaderBoundsTest`（12 条：PBKDF2 iter 区间边界、`Int.MAX_VALUE`、v3 PBKDF2 槽、v1 历史分支、headerLen 溢出 / 负 / 等于剩余字节 / 超剩余）、`KeystoreCipherLengthTest`（4 条）、`WebDavErrorMessageTest`（5 条）、`AttachmentCameraMimeTest`（10 条）、`RotationFormStateGuardTest`（4 条），共 35 条新测试。随本轮改动更新两处既有静态断言：`VaultKdfMigrationTest`（把 argon2id 槽头伪造回 pbkdf2 后先被 C8 区间拦下；另补 iter 填成合法值时仍解不开）、`WellnessScreenStateScopeTest`（`rootStates` 正则接受 `rememberSaveable`，`sheets` 断言改 `rememberSaveable`）。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**198 个测试类 / 1555 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、lint 0、verifySpecSync 通过。
+
 ## [v1.3.8] — 2026-12-27 · 「便宜且用户可感知」第二批：B5 / B8 / B11 / B17 / B18 / B19
 
 接着上一批（v1.3.7）做审查 B 档里成本低、用户可感知的六项。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.7 / 140 → **1.3.8 / 141**，README、README.en、HANDOFF-STATUS 同步。

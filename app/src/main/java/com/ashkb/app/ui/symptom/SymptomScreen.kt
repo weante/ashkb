@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +56,9 @@ fun SymptomScreen(vm: SymptomViewModel, onBack: () -> Unit) {
     val alerts by vm.alerts.collectAsStateWithLifecycle()
     val isToday = selectedDate == vm.today
 
-    var showFlareStart by remember { mutableStateOf(false) }
-    var showResolve by remember { mutableStateOf(false) }
-    var showBasdai by remember { mutableStateOf(false) }
+    var showFlareStart by rememberSaveable { mutableStateOf(false) }
+    var showResolve by rememberSaveable { mutableStateOf(false) }
+    var showBasdai by rememberSaveable { mutableStateOf(false) }
     // v1.0.80（批次 6）：发作记录的修改目标（null = 未打开）
     var editFlare by remember { mutableStateOf<FlareEvent?>(null) }
     var kbDetail by remember { mutableStateOf<KbEntry?>(null) }

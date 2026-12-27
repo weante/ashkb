@@ -147,14 +147,13 @@ class WebDavClient(
      * 报错区分地址不存在（404）/ 认证失败（401）/ 无权限（403）/ 需跳转（3xx）。
      */
     fun probe(): String {
-        val root = normalizedRoot()
         // 1. PROPFIND 根地址。部分服务器不接受空 body 的 PROPFIND（返回 400/501），此时跳过检查。
         val rc = propfindCode()
         when {
             rc in 200..299 -> {}
             rc == 401 -> throw DavException(context.getString(R.string.backup_err_dav_401))
             rc == 403 -> throw DavException(context.getString(R.string.backup_err_dav_403))
-            rc == 404 -> throw DavException(context.getString(R.string.backup_err_dav_404, root))
+            rc == 404 -> throw DavException(context.getString(R.string.backup_err_dav_404, displayUrl("")))
             rc in 300..399 -> throw DavException(context.getString(R.string.backup_err_dav_3xx, rc))
         }
         // 2. MKCOL 目录（已存在返回 405，忽略）
@@ -181,9 +180,24 @@ class WebDavClient(
         try {
             val code = conn.responseCode
             rejectRedirect(code)
+            // v1.3.9（C7）：只展示相对路径。以前把 url(path) 整个拼进去——用户若在基址里内嵌了
+            // `user:pass@`，这条异常文案会连同凭据一起写进 backup_ledger.detail。
             if (code !in 200..299 && code != 405)
-                throw DavException(context.getString(R.string.backup_err_dav_mkcol, code, url(path)))
+                throw DavException(context.getString(R.string.backup_err_dav_mkcol, code, path))
         } finally { conn.disconnect() }
+    }
+
+    /**
+     * 展示用地址：只保留 scheme://host[:port]/path，**去掉可能内嵌的 user:info@**。
+     * 异常文案会落进 backup_ledger.detail（设备上明文可见），不能把凭据带进去。
+     */
+    internal fun displayUrl(path: String): String {
+        val u = url(path)
+        return buildString {
+            append(u.protocol).append("://").append(u.host)
+            if (u.port >= 0) append(':').append(u.port)
+            append(u.path.orEmpty())
+        }
     }
 
     /** 回读失败时清掉刚传上去的孤儿；清理本身再失败也不该盖掉原始异常。 */

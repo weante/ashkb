@@ -92,9 +92,9 @@ fun CheckupScreen(vm: CheckupViewModel, onBack: () -> Unit) {
         onDispose { vm.consumeSeedResult() }
     }
 
-    var showItemForm by remember { mutableStateOf(false) }
-    var showRecordForm by remember { mutableStateOf(false) }
-    var showVaccineForm by remember { mutableStateOf(false) }
+    var showItemForm by rememberSaveable { mutableStateOf(false) }
+    var showRecordForm by rememberSaveable { mutableStateOf(false) }
+    var showVaccineForm by rememberSaveable { mutableStateOf(false) }
     // v1.0.80（批次 6）：编辑目标（null = 新增）。三个表单共用「新增 / 编辑」两态，
     // 于是「回填原值」这件事只在一处实现，不会出现「新增能校验、编辑漏了校验」的分叉。
     var editItem by remember { mutableStateOf<CheckupItem?>(null) }
@@ -106,8 +106,8 @@ fun CheckupScreen(vm: CheckupViewModel, onBack: () -> Unit) {
     var editLab by remember { mutableStateOf<LabResult?>(null) }
     var editImaging by remember { mutableStateOf<ImagingRecord?>(null) }
     var showLabDetail by remember { mutableStateOf<CheckupRecord?>(null) }
-    var showLabImport by remember { mutableStateOf(false) }
-    var showImagingImport by remember { mutableStateOf(false) }
+    var showLabImport by rememberSaveable { mutableStateOf(false) }
+    var showImagingImport by rememberSaveable { mutableStateOf(false) }
     var imagingDetail by remember { mutableStateOf<ImagingRecord?>(null) }
     // 附件归档的目标记录：null = 未打开。用整条记录而非 id，是为了把日期直接当 sheet 表头
     var attachTarget by remember { mutableStateOf<CheckupRecord?>(null) }

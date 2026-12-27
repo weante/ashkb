@@ -95,7 +95,7 @@ fun KnowledgeScreen(vm: KnowledgeViewModel) {
     // ---- v1.2.16：个人条目的编辑 / 导入导出 ----
     val context = LocalContext.current
     val resources = LocalResources.current
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<KbEntry?>(null) }
 
     // 搜索框本地态 + 防抖：避免每敲一键就重算 uiState 导致整屏重组（VM 内防抖只护住了 DAO 查询）

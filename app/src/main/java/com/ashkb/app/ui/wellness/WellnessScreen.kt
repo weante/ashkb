@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -163,7 +164,7 @@ import java.time.LocalDate
 @Composable
 fun WellnessScreen(vm: WellnessViewModel, onOpenRecipes: () -> Unit, onBack: () -> Unit) {
     // ---- 根级**仅存**的 state（无 Flow，理由见类注释）----
-    val sheets = remember { mutableStateOf(WellnessSheetState()) }
+    val sheets = rememberSaveable { mutableStateOf(WellnessSheetState()) }
     // 三个补剂目标：写入点在列表作用域里创建的回调上，故必须由根级持有
     val detailSup = remember { mutableStateOf<Supplement?>(null) }
     val editSup = remember { mutableStateOf<Supplement?>(null) }
@@ -1032,11 +1033,11 @@ private fun VitalsSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val current by vm.vitalsToday.collectAsStateWithLifecycle()
     // v1.0.73（D4）：remember 以行 id 为 key——原先用无 key 的 remember，冷启动时 `current` 先为
     // null、后到达，字段会停在空白（与下面的「同日覆盖」叠加就是一次静默数据丢失）。
-    var temp by remember(current?.id) { mutableStateOf(current?.temperature?.toString() ?: "") }
-    var sys by remember(current?.id) { mutableStateOf(current?.bpSys?.toString() ?: "") }
-    var dia by remember(current?.id) { mutableStateOf(current?.bpDia?.toString() ?: "") }
-    var hr by remember(current?.id) { mutableStateOf(current?.heartRate?.toString() ?: "") }
-    var notes by remember(current?.id) { mutableStateOf(current?.notes ?: "") }
+    var temp by rememberSaveable(current?.id) { mutableStateOf(current?.temperature?.toString() ?: "") }
+    var sys by rememberSaveable(current?.id) { mutableStateOf(current?.bpSys?.toString() ?: "") }
+    var dia by rememberSaveable(current?.id) { mutableStateOf(current?.bpDia?.toString() ?: "") }
+    var hr by rememberSaveable(current?.id) { mutableStateOf(current?.heartRate?.toString() ?: "") }
+    var notes by rememberSaveable(current?.id) { mutableStateOf(current?.notes ?: "") }
 
     // v1.0.73（D4）：保存前必须「至少一项数值」且每项落在生理可信区间内。
     // 此前空表单可直接提交，而 saveVitals 是**同日覆盖**——一次误提交会抹掉当天已录的血压/心率。
@@ -1109,8 +1110,8 @@ private fun VitalsSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun WeightSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val current by vm.weightToday.collectAsStateWithLifecycle()
-    var weight by remember { mutableStateOf(current?.weightKg?.toString() ?: "") }
-    var notes by remember { mutableStateOf(current?.notes ?: "") }
+    var weight by rememberSaveable { mutableStateOf(current?.weightKg?.toString() ?: "") }
+    var notes by rememberSaveable { mutableStateOf(current?.notes ?: "") }
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。
     // 不用真 backdrop-blur 的理由见 GlassSheet 的注释；内容区一字未改（SheetColumn 照旧）。
@@ -1138,11 +1139,11 @@ private fun WeightSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
 private fun BodyMeasureSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val current by vm.bodyMeasureLatest.collectAsStateWithLifecycle()
     val weightList by vm.weightRecent.collectAsStateWithLifecycle()
-    var height by remember { mutableStateOf(current?.heightCm?.toString() ?: "") }
-    var waist by remember { mutableStateOf(current?.waistCm?.toString() ?: "") }
-    var hip by remember { mutableStateOf(current?.hipCm?.toString() ?: "") }
-    var bmi by remember { mutableStateOf(current?.bmi?.toString() ?: "") }
-    var notes by remember { mutableStateOf(current?.notes ?: "") }
+    var height by rememberSaveable { mutableStateOf(current?.heightCm?.toString() ?: "") }
+    var waist by rememberSaveable { mutableStateOf(current?.waistCm?.toString() ?: "") }
+    var hip by rememberSaveable { mutableStateOf(current?.hipCm?.toString() ?: "") }
+    var bmi by rememberSaveable { mutableStateOf(current?.bmi?.toString() ?: "") }
+    var notes by rememberSaveable { mutableStateOf(current?.notes ?: "") }
 
     // U2：身高 + 最新体重齐备 → BMI 自动回填（仍可手动覆盖）；身高明显异常（<50 或 >250cm）不参与计算
     val weightKg = weightList.firstOrNull()?.weightKg
@@ -1258,18 +1259,18 @@ private fun SupplementDoseFields(state: SupplementDoseInput) {
 @Composable
 private fun SupplementSheet(vm: WellnessViewModel, current: Supplement? = null, onDismiss: () -> Unit) {
     // B11：编辑时预填既有值（含剂量三态字段）；新增时全空
-    var name by remember { mutableStateOf(current?.name ?: "") }
-    var brand by remember { mutableStateOf(current?.brand ?: "") }
-    var dose by remember { mutableStateOf(current?.dose ?: "") }
-    var doseAmount by remember { mutableStateOf(current?.doseAmount?.let { fmtNum(it) } ?: "") }
-    var doseUnit by remember { mutableStateOf(current?.doseUnit ?: "") }
-    var dailyMax by remember { mutableStateOf(current?.dailyMax?.let { fmtNum(it) } ?: "") }
+    var name by rememberSaveable { mutableStateOf(current?.name ?: "") }
+    var brand by rememberSaveable { mutableStateOf(current?.brand ?: "") }
+    var dose by rememberSaveable { mutableStateOf(current?.dose ?: "") }
+    var doseAmount by rememberSaveable { mutableStateOf(current?.doseAmount?.let { fmtNum(it) } ?: "") }
+    var doseUnit by rememberSaveable { mutableStateOf(current?.doseUnit ?: "") }
+    var dailyMax by rememberSaveable { mutableStateOf(current?.dailyMax?.let { fmtNum(it) } ?: "") }
     // v1.2.13（审查报告 §十 第 2 条）：上限自己的单位。留空 = 沿用单次剂量单位（存量数据的口径），
     // 编辑既有补剂时预填已存的值，**不替用户猜一个填进去**——猜错会把「1 粒 / 1000 mg」悄悄变成
     // 「1000 粒」这种更离谱的错误。
-    var dailyMaxUnit by remember { mutableStateOf(current?.dailyMaxUnit ?: "") }
-    var category by remember { mutableStateOf(SupplementCategory.fromKey(current?.category)) }
-    var notes by remember { mutableStateOf(current?.notes ?: "") }
+    var dailyMaxUnit by rememberSaveable { mutableStateOf(current?.dailyMaxUnit ?: "") }
+    var category by rememberSaveable { mutableStateOf(SupplementCategory.fromKey(current?.category)) }
+    var notes by rememberSaveable { mutableStateOf(current?.notes ?: "") }
     // v1.2.4：提醒时刻——预填既有值（`times` 是 JSON 数组字符串，解析口径与调度器同一份实现）
     //
     // v1.3.1（补剂排程对齐药品）：改为**直接持有 MutableState**（不再用 `by` 委托）——
@@ -1376,7 +1377,7 @@ private class SupplementScheduleState(
 // 避免出现两个时刻选择器都改同一份 state。
 @Composable
 private fun SupplementScheduleFields(state: SupplementScheduleState) {
-    val route = remember { mutableStateOf("oral") }
+    val route = rememberSaveable { mutableStateOf("oral") }
     MedScheduleSection(
         frequency = state.frequency,
         route = route,
@@ -1457,10 +1458,10 @@ private fun DietSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val diet by vm.dietProfile.collectAsStateWithLifecycle()
     val current = diet
 
-    var pattern by remember { mutableStateOf(current?.dietPattern ?: "mixed") }
-    var seafood by remember { mutableStateOf(current?.seafoodFreq ?: "rare") }
-    var dairy by remember { mutableStateOf(current?.dairyTolerant ?: "yes") }
-    var notes by remember { mutableStateOf(current?.notes ?: "") }
+    var pattern by rememberSaveable { mutableStateOf(current?.dietPattern ?: "mixed") }
+    var seafood by rememberSaveable { mutableStateOf(current?.seafoodFreq ?: "rare") }
+    var dairy by rememberSaveable { mutableStateOf(current?.dairyTolerant ?: "yes") }
+    var notes by rememberSaveable { mutableStateOf(current?.notes ?: "") }
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。
     // 不用真 backdrop-blur 的理由见 GlassSheet 的注释；内容区一字未改（SheetColumn 照旧）。
@@ -1531,7 +1532,7 @@ private fun DietSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun AvoidManageSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val items by vm.foodAvoidItems.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     // v1.0.80（批次 6）：编辑目标（非空时列表切到表单并回填原值）
     var editing by remember { mutableStateOf<FoodAvoidItem?>(null) }
 
@@ -1609,9 +1610,9 @@ private fun AvoidManageSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
  */
 @Composable
 private fun AvoidAddStep(current: FoodAvoidItem? = null, onSave: (FoodAvoidItem) -> Unit, onBack: () -> Unit) {
-    var name by remember(current?.id) { mutableStateOf(current?.name ?: "") }
-    var category by remember(current?.id) { mutableStateOf(current?.category ?: "allergy") }
-    var severity by remember(current?.id) { mutableStateOf(current?.severity ?: "medium") }
+    var name by rememberSaveable(current?.id) { mutableStateOf(current?.name ?: "") }
+    var category by rememberSaveable(current?.id) { mutableStateOf(current?.category ?: "allergy") }
+    var severity by rememberSaveable(current?.id) { mutableStateOf(current?.severity ?: "medium") }
 
     SheetColumn {
         Text(

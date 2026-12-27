@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -90,8 +91,8 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     // 选好的待恢复备份：本机文件选择与 WebDAV 下载两条来源都写它，恢复区只读
     var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pickedName by remember { mutableStateOf<String?>(null) }
-    var showDavSheet by remember { mutableStateOf(false) }
-    var showDavPickSheet by remember { mutableStateOf(false) }
+    var showDavSheet by rememberSaveable { mutableStateOf(false) }
+    var showDavPickSheet by rememberSaveable { mutableStateOf(false) }
 
     val pickRestoreFile = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()

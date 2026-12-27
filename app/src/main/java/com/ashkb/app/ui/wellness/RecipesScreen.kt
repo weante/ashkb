@@ -30,6 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,7 +78,7 @@ fun RecipesScreen(vm: RecipesViewModel, onBack: () -> Unit) {
     // detailId 而非对象：收藏 / 编辑后 Room 会推新实例，用 id 每次取最新那条，弹层不会停在旧值
     var detailId by remember { mutableStateOf<String?>(null) }
     var formFor by remember { mutableStateOf<RecipeView?>(null) }
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by rememberSaveable { mutableStateOf(false) }
 
     // 筛选：null = 全部；否则只保留带该标签的食谱（收藏置顶顺序保持仓储给的顺序）
     // 先取普通 val：`by` 委托属性无法智能转换，不能直接在 lambda 里当非空用
@@ -380,11 +381,11 @@ private fun RecipeFormSheet(
     current: RecipeView?,
     onDismiss: () -> Unit,
 ) {
-    var title by remember { mutableStateOf(current?.recipe?.title ?: "") }
-    var tags by remember { mutableStateOf(current?.tags.orEmpty()) }
-    var ingredients by remember { mutableStateOf(current?.recipe?.ingredients ?: "") }
-    var steps by remember { mutableStateOf(current?.recipe?.steps ?: "") }
-    var notes by remember { mutableStateOf(current?.recipe?.notes ?: "") }
+    var title by rememberSaveable { mutableStateOf(current?.recipe?.title ?: "") }
+    var tags by rememberSaveable { mutableStateOf(current?.tags.orEmpty()) }
+    var ingredients by rememberSaveable { mutableStateOf(current?.recipe?.ingredients ?: "") }
+    var steps by rememberSaveable { mutableStateOf(current?.recipe?.steps ?: "") }
+    var notes by rememberSaveable { mutableStateOf(current?.recipe?.notes ?: "") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetBody {

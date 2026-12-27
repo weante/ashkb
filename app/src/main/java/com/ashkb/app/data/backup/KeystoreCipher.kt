@@ -19,6 +19,7 @@ object KeystoreCipher {
     private const val KEY_ALIAS = "ashkb_prefs_key"
     private const val IV_LEN = 12
     private const val TAG_BITS = 128
+    private const val TAG_LEN = TAG_BITS / 8
 
     /** 取密钥；不存在则生成（首次使用时落 Keystore）。 */
     private fun key(): SecretKey {
@@ -50,7 +51,9 @@ object KeystoreCipher {
     /** 解密 Base64(iv || ct)；口令或密文错误抛 AEADBadTag 异常由调用方兜底。 */
     fun decryptFromB64(b64: String): String {
         val blob = Base64.decode(b64, Base64.NO_WRAP)
-        require(blob.size > IV_LEN) { "密文长度不合法" }
+        // v1.3.9（C10）：iv(12) 之后至少还要有 GCM tag（16B，128 bit）。只查 `> IV_LEN` 时
+        // 12+1..12+15 字节的截断密文会通过校验，到 doFinal 才抛裸 AEADBadTagException。
+        require(blob.size >= IV_LEN + TAG_LEN) { "密文长度不合法" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(
             Cipher.DECRYPT_MODE, key(),

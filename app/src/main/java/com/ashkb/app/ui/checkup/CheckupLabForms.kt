@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,12 +66,12 @@ internal fun LabResultFormSheet(
     onDelete: ((LabResult) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var testName by remember(existing?.id) { mutableStateOf(existing?.testName ?: "") }
-    var value by remember(existing?.id) { mutableStateOf(editText(existing?.value)) }
-    var valueText by remember(existing?.id) { mutableStateOf(existing?.valueText ?: "") }
-    var unit by remember(existing?.id) { mutableStateOf(existing?.unit ?: "") }
-    var refLow by remember(existing?.id) { mutableStateOf(editText(existing?.refLow)) }
-    var refHigh by remember(existing?.id) { mutableStateOf(editText(existing?.refHigh)) }
+    var testName by rememberSaveable(existing?.id) { mutableStateOf(existing?.testName ?: "") }
+    var value by rememberSaveable(existing?.id) { mutableStateOf(editText(existing?.value)) }
+    var valueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.valueText ?: "") }
+    var unit by rememberSaveable(existing?.id) { mutableStateOf(existing?.unit ?: "") }
+    var refLow by rememberSaveable(existing?.id) { mutableStateOf(editText(existing?.refLow)) }
+    var refHigh by rememberSaveable(existing?.id) { mutableStateOf(editText(existing?.refHigh)) }
     // v1.2.11（缺陷工单 A07）：反向区间是「两个字段一起错」，判据抽在 LabDraftRules 里，
     // 红框、下方说明、保存按钮的启用条件共用同一组判据——否则会出现「框红了却还能存」。
     val rangeReversed = LabDraftRules.reversedRange(refLow, refHigh)
@@ -199,13 +200,13 @@ internal fun ImagingFormSheet(
     onDelete: ((ImagingRecord) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var date by remember(existing.id) { mutableStateOf(existing.examDate) }
-    var modality by remember(existing.id) { mutableStateOf(existing.modality) }
-    var bodyPart by remember(existing.id) { mutableStateOf(existing.bodyPart) }
-    var hospital by remember(existing.id) { mutableStateOf(existing.hospital ?: "") }
-    var findings by remember(existing.id) { mutableStateOf(existing.findings ?: "") }
-    var conclusion by remember(existing.id) { mutableStateOf(existing.conclusion ?: "") }
-    var notes by remember(existing.id) { mutableStateOf(existing.notes ?: "") }
+    var date by rememberSaveable(existing.id) { mutableStateOf(existing.examDate) }
+    var modality by rememberSaveable(existing.id) { mutableStateOf(existing.modality) }
+    var bodyPart by rememberSaveable(existing.id) { mutableStateOf(existing.bodyPart) }
+    var hospital by rememberSaveable(existing.id) { mutableStateOf(existing.hospital ?: "") }
+    var findings by rememberSaveable(existing.id) { mutableStateOf(existing.findings ?: "") }
+    var conclusion by rememberSaveable(existing.id) { mutableStateOf(existing.conclusion ?: "") }
+    var notes by rememberSaveable(existing.id) { mutableStateOf(existing.notes ?: "") }
     val dateOk = DateFieldRules.requiredOk(date)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {

@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1410,8 +1411,8 @@ private fun SkipDialog(
     onConfirm: (reason: String, note: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var reason by remember { mutableStateOf(SkipReason.OTHER) }
-    var note by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf(SkipReason.OTHER) }
+    var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.med_skip_title, medName)) },
@@ -1446,7 +1447,7 @@ private fun InjSiteDialog(
     onDismiss: () -> Unit,
 ) {
     val sites = InjSite.entries.map { it.key to stringResource(it.labelRes) }
-    var site by remember { mutableStateOf(sites.firstOrNull { it.first != lastSite }?.first ?: "thigh_l") }
+    var site by rememberSaveable { mutableStateOf(sites.firstOrNull { it.first != lastSite }?.first ?: "thigh_l") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.med_injection_title, medName)) },
@@ -1488,8 +1489,8 @@ private fun PostponeDialog(
     onConfirm: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var offset by remember { mutableIntStateOf(1) }
-    var custom by remember { mutableStateOf("") }
+    var offset by rememberSaveable { mutableIntStateOf(1) }
+    var custom by rememberSaveable { mutableStateOf("") }
     val customDate = runCatching { LocalDate.parse(custom.trim()) }.getOrNull()
     val target = customDate ?: today.plusDays(offset.toLong())
     val fmt = rememberDateFormatter()

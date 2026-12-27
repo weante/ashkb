@@ -30,4 +30,4 @@ internal data class WellnessSheetState(
     val supplementForm: Boolean = false,
     val dietForm: Boolean = false,
     val avoidManage: Boolean = false,
-)
+) : java.io.Serializable

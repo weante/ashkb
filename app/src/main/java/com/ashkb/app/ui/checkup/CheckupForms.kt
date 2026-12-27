@@ -9,6 +9,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,11 +49,11 @@ internal fun CheckupItemFormSheet(
     onSave: (CheckupItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }
     // 新增时的默认档与旧实现一致（LAB）——fromKey(null) 会落到 OTHER，那是为脏数据准备的兜底，不该当成默认值
-    var type by remember(existing?.id) { mutableStateOf(existing?.let { CheckupType.fromKey(it.checkType) } ?: CheckupType.LAB) }
-    var cycleDays by remember(existing?.id) { mutableStateOf(existing?.cycleDays?.toString() ?: "") }
-    var notes by remember(existing?.id) { mutableStateOf(existing?.notes ?: "") }
+    var type by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { CheckupType.fromKey(it.checkType) } ?: CheckupType.LAB) }
+    var cycleDays by rememberSaveable(existing?.id) { mutableStateOf(existing?.cycleDays?.toString() ?: "") }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes ?: "") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetColumn {
@@ -112,14 +113,14 @@ internal fun CheckupRecordFormSheet(
     // 表单初值先算好（编辑回填 / 新增给默认档），字段状态以它为 key——
     // 详情见 CheckupRecordDraft.of 的注释（圈复杂度与「一处实现」两个理由）
     val draft = CheckupRecordDraft.of(existing, presetItemName)
-    var itemName by remember(draft) { mutableStateOf(draft.itemName) }
-    var checkType by remember(draft) { mutableStateOf(draft.checkType) }
-    var date by remember(draft) { mutableStateOf(draft.isoDate) }
-    var hospital by remember(draft) { mutableStateOf(draft.hospital) }
-    var doctor by remember(draft) { mutableStateOf(draft.doctor) }
-    var nextDate by remember(draft) { mutableStateOf(draft.nextDate) }
-    var conclusion by remember(draft) { mutableStateOf(draft.conclusion) }
-    var notes by remember(draft) { mutableStateOf(draft.notes) }
+    var itemName by rememberSaveable(draft) { mutableStateOf(draft.itemName) }
+    var checkType by rememberSaveable(draft) { mutableStateOf(draft.checkType) }
+    var date by rememberSaveable(draft) { mutableStateOf(draft.isoDate) }
+    var hospital by rememberSaveable(draft) { mutableStateOf(draft.hospital) }
+    var doctor by rememberSaveable(draft) { mutableStateOf(draft.doctor) }
+    var nextDate by rememberSaveable(draft) { mutableStateOf(draft.nextDate) }
+    var conclusion by rememberSaveable(draft) { mutableStateOf(draft.conclusion) }
+    var notes by rememberSaveable(draft) { mutableStateOf(draft.notes) }
     // v1.0.78（批次 4 收尾）：日期此前是自由文本且**零校验**——`2026-13-45` 会被原样写进 date 列。
     // 这里与输入框提示共用 DateFieldRules 同一套判定，保存按钮与提示不会互相矛盾。
     val dateOk = DateFieldRules.requiredOk(date)
@@ -245,16 +246,16 @@ internal fun VaccineFormSheet(
     onDismiss: () -> Unit,
 ) {
     val draft = VaccineDraft.of(existing)
-    var name by remember(draft) { mutableStateOf(draft.name) }
-    var type by remember(draft) { mutableStateOf(draft.type) }
-    var date by remember(draft) { mutableStateOf(draft.isoDate) }
-    var dose by remember(draft) { mutableStateOf(draft.dose) }
-    var hospital by remember(draft) { mutableStateOf(draft.hospital) }
+    var name by rememberSaveable(draft) { mutableStateOf(draft.name) }
+    var type by rememberSaveable(draft) { mutableStateOf(draft.type) }
+    var date by rememberSaveable(draft) { mutableStateOf(draft.isoDate) }
+    var dose by rememberSaveable(draft) { mutableStateOf(draft.dose) }
+    var hospital by rememberSaveable(draft) { mutableStateOf(draft.hospital) }
     // v1.0.73：默认取最保守档「待确认」——此前默认 CONFIRMED，患者登记活疫苗时只要不动这个 chip，
     // 就会被静默记成「医生已确认」，活疫苗 × 生物制剂的安全警报永不触发（安全默认值反转）。
-    var confirm by remember(draft) { mutableStateOf(draft.confirm) }
-    var nextDue by remember(draft) { mutableStateOf(draft.nextDue) }
-    var notes by remember(draft) { mutableStateOf(draft.notes) }
+    var confirm by rememberSaveable(draft) { mutableStateOf(draft.confirm) }
+    var nextDue by rememberSaveable(draft) { mutableStateOf(draft.nextDue) }
+    var notes by rememberSaveable(draft) { mutableStateOf(draft.notes) }
     // v1.0.78（批次 4 收尾）：同复诊表单——接种日期必填、加强日期可留空，非法一律不许保存
     val dateOk = DateFieldRules.requiredOk(date)
     val nextDueOk = DateFieldRules.optionalOk(nextDue)

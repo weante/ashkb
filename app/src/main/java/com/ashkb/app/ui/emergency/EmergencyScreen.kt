@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -303,7 +304,7 @@ private fun EmergencyLockscreenCard() {
 private fun EmergencyContactsCard(vm: EmergencyViewModel) {
     val contacts by vm.contacts.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<EmergencyContact?>(null) }
 
     // 联系人变了就同步锁屏卡（开关关闭时 refresh 自身是空操作，但这里先判一次省一次 IO）
@@ -565,7 +566,7 @@ private fun EmergencyMedsList(s: EmergencyMeds.Summary) {
 @Composable
 private fun EmergencyEventsCard(vm: EmergencyViewModel) {
     val events by vm.events.collectAsStateWithLifecycle()
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<EmergencyEvent?>(null) }
     var showAll by remember { mutableStateOf(false) }
 
@@ -766,12 +767,12 @@ private fun ContactFormDialog(
     onDismiss: () -> Unit,
 ) {
     val draft = ContactDraft.of(existing)
-    var name by remember(draft) { mutableStateOf(draft.name) }
-    var relation by remember(draft) { mutableStateOf(draft.relation) }
-    var phone by remember(draft) { mutableStateOf(draft.phone) }
-    var isEmergency by remember(draft) { mutableStateOf(draft.isEmergency) }
-    var isDoctor by remember(draft) { mutableStateOf(draft.isDoctor) }
-    var hospital by remember(draft) { mutableStateOf(draft.hospital) }
+    var name by rememberSaveable(draft) { mutableStateOf(draft.name) }
+    var relation by rememberSaveable(draft) { mutableStateOf(draft.relation) }
+    var phone by rememberSaveable(draft) { mutableStateOf(draft.phone) }
+    var isEmergency by rememberSaveable(draft) { mutableStateOf(draft.isEmergency) }
+    var isDoctor by rememberSaveable(draft) { mutableStateOf(draft.isDoctor) }
+    var hospital by rememberSaveable(draft) { mutableStateOf(draft.hospital) }
     var attempted by remember { mutableStateOf(false) }
 
     AlertDialog(

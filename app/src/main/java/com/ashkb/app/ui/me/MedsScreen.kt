@@ -308,8 +308,8 @@ private fun StopMedDialog(
 ) {
     // 标题保留剂量，与停用前的展示一致（只显示药名会让人不确定停的是哪一条）
     val medName = "${med.name} ${med.dose}"
-    var reason by remember { mutableStateOf(StopReason.DOCTOR_SCHEDULED) }
-    var note by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf(StopReason.DOCTOR_SCHEDULED) }
+    var note by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -698,10 +698,10 @@ private fun MedicationLogEditDialog(
     onSave: (status: String, reason: String?, injSite: String?, notes: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var status by remember(log.id) { mutableStateOf(log.status) }
-    var reason by remember(log.id) { mutableStateOf(SkipReason.fromKey(log.reason) ?: SkipReason.OTHER) }
-    var injSite by remember(log.id) { mutableStateOf(log.injSite) }
-    var note by remember(log.id) { mutableStateOf(log.notes.orEmpty()) }
+    var status by rememberSaveable(log.id) { mutableStateOf(log.status) }
+    var reason by rememberSaveable(log.id) { mutableStateOf(SkipReason.fromKey(log.reason) ?: SkipReason.OTHER) }
+    var injSite by rememberSaveable(log.id) { mutableStateOf(log.injSite) }
+    var note by rememberSaveable(log.id) { mutableStateOf(log.notes.orEmpty()) }
     val isInjection = medRoute == "injection"
     val needsReason = MedLogEdit.needsReason(status)
 

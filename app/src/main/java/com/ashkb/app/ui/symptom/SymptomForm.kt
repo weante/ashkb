@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -68,17 +69,17 @@ internal fun SymptomFormCard(
     onDelete: (() -> Unit)? = null,
 ) {
     // 编辑已有记录时回显（有值才回显；无行则全空——不预填 0）；dateKey 让切换记录日期时重置草稿
-    var stiffnessMin by remember(existing?.id, dateKey) { mutableStateOf(existing?.morningStiffnessMin?.toString() ?: "") }
-    var nightPain by remember(existing?.id, dateKey) { mutableStateOf(existing?.nightPain) }
-    var painScore by remember(existing?.id, dateKey) { mutableStateOf(existing?.painScore) }
-    var feverish by remember(existing?.id, dateKey) { mutableStateOf(existing?.feverish ?: false) }
-    var feverTemp by remember(existing?.id, dateKey) { mutableStateOf(existing?.feverTemp?.toString() ?: "") }
-    var eye by remember(existing?.id, dateKey) { mutableStateOf(existing?.eyeSymptom ?: false) }
-    var neuro by remember(existing?.id, dateKey) { mutableStateOf(existing?.neuroRedFlag ?: false) }
-    var mood by remember(existing?.id, dateKey) { mutableStateOf(existing?.mood) }
-    var sleepScore by remember(existing?.id, dateKey) { mutableStateOf(existing?.sleep) }
-    var fatigue by remember(existing?.id, dateKey) { mutableStateOf(existing?.fatigue) }
-    var notes by remember(existing?.id, dateKey) { mutableStateOf(existing?.notes ?: "") }
+    var stiffnessMin by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.morningStiffnessMin?.toString() ?: "") }
+    var nightPain by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.nightPain) }
+    var painScore by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.painScore) }
+    var feverish by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.feverish ?: false) }
+    var feverTemp by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.feverTemp?.toString() ?: "") }
+    var eye by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.eyeSymptom ?: false) }
+    var neuro by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.neuroRedFlag ?: false) }
+    var mood by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.mood) }
+    var sleepScore by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.sleep) }
+    var fatigue by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.fatigue) }
+    var notes by rememberSaveable(existing?.id, dateKey) { mutableStateOf(existing?.notes ?: "") }
 
     SectionCard(title = if (existing == null) stringResource(R.string.symptom_form_title_unrecorded, dateLabel) else stringResource(R.string.symptom_form_title, dateLabel)) {
         if (existing != null) {

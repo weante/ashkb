@@ -92,9 +92,9 @@ class WellnessScreenStateScopeTest {
             .map { it.groupValues[1] }
             .toList()
 
-    /** 根级持有的输入 state 名（`val x = remember { mutableStateOf(…) }`）。 */
+    /** 根级持有的输入 state 名（`val x = rememberSaveable { mutableStateOf(…) }` 或普通 `remember`）。 */
     private fun rootStates(): List<String> =
-        Regex("""val (\w+) = remember \{ mutableStateOf""")
+        Regex("""val (\w+) = remember(?:Saveable)? \{ mutableStateOf""")
             .findAll(code(rootBody()))
             .map { it.groupValues[1] }
             .toList()
@@ -164,7 +164,7 @@ class WellnessScreenStateScopeTest {
         // 七个可见性**必须**收在一份 WellnessSheetState 里，不能再摊成七个布尔（那正是拆分前的形状）
         assertTrue(
             "弹层可见性必须收成一份 WellnessSheetState（拆成七个布尔就是把根级正文又摊回去了）",
-            body.contains("remember { mutableStateOf(WellnessSheetState()) }"),
+            body.contains("rememberSaveable { mutableStateOf(WellnessSheetState()) }"),
         )
         for (field in sheetFields) {
             assertTrue(

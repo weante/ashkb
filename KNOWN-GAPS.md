@@ -15,6 +15,9 @@
 - 趋势图「超阈值 n/N 次」的含等号口径（v1.3.7）由调用方按序列传 `thresholdInclusive`：临床症状阈值（BASDAI ≥ 4.0、疼痛 ≥ 7、收缩压 ≥ 140）含等于；化验单默认参考范围上限是闭合的（`refHighInclusive = true`，等于上限仍判正常），所以严格大于，只有参考范围上限不含等号时才把等于上限计为超；无参考范围时的 ESR / CRP 兜底阈值保持严格大于。
 - 档案 JSON 导入白名单（v1.3.8，B11）：`disease_stage` / `ui_mode` / `med_class` / `route` / `frequency` 只接受代码里的枚举 canonical 名（大小写不敏感；旧档 `active`→`controlled` 归一）；非法值整次导入取消并指明字段与值，不原样入库。`display_name` / `diagnosis` 缺键落空串，`hla_b27` 缺省 `unknown`。
 - 知识库 `itx-010` 同时覆盖 TNF 抑制剂与 JAK 抑制剂两类（JAK 药单经 `biologic` 家族键命中，v1.1.3 有意保留）：TNF 接种前暂停 1 个给药间隔、JAK 暂停 1 周、接种后均 4 周（ACR 2022 Table 5）。`emr-002` 只承诺真实存在的入口（`emergency_events` 登记），不再提 `medication_changes(pause)` 快捷登记。
+- 旋转 / 分屏（v1.3.9，B14）：`MainActivity` 声明 `configChanges` 五项，转屏 / 窗口尺寸变化不重建 Activity（由对象控制、不可 Saveable 的弹层与 `editSup` / `skipTarget` 之类引用因此存活）；`rememberSaveable` 负责进程被杀后的重建与其余配置变化。对象引用本身仍是 `remember`，重建后由界面状态重新进入。
+- 备份 KDF 参数区间（v1.3.9，C8）：PBKDF2 槽与 v1 历史分支只接受 `100_000..1_000_000`（生产者自 v1 起写 120_000）；Argon2id 的 `iter` 是遍数 `t`，走 `1..ARGON2_MAX_ITERATIONS` 另一套区间，不套 `MIN_ITER`。
+- WebDAV 异常文案（v1.3.9，C7）：`mkcol` 只展示相对 path、`probe` 404 展示去掉 userinfo 的 `scheme://host[:port]/path`；凭据不进 `backup_ledger.detail`。
 
 ## 风险区测试（原「覆盖为零」，v1.3.6 已补齐）
 - `restore()` 的失败注入分支 → `RestoreFailureInjectionTest`（5 条：主库写到一半触发器中止整次回滚、写回后摘要自证失败回滚、临时库写入阶段损坏改写为 `backup_err_engine_write_failed`、`MERGE_TABLES` 写回失败回滚）

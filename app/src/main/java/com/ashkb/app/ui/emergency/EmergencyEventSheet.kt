@@ -18,6 +18,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -62,18 +63,18 @@ internal fun EmergencyEventSheet(
     onDismiss: () -> Unit,
 ) {
     val draft = EventDraft.of(existing)
-    var scene by remember(draft) { mutableStateOf(draft.scene) }
+    var scene by rememberSaveable(draft) { mutableStateOf(draft.scene) }
     // v1.2.10（审查 §6.9）：只有用户**自己点过**场景单选，才允许把场景按枚举落库。
     // 否则一条 scene 字段损坏的旧记录，打开看一眼再保存就会被改写成「感染发热」。
-    var sceneTouched by remember(draft) { mutableStateOf(false) }
-    var date by remember(draft) { mutableStateOf(draft.date) }
-    var symptoms by remember(draft) { mutableStateOf(draft.symptoms) }
-    var actions by remember(draft) { mutableStateOf(draft.actions) }
-    var hospitalVisit by remember(draft) { mutableStateOf(draft.hospitalVisit) }
-    var hospitalName by remember(draft) { mutableStateOf(draft.hospitalName) }
-    var outcome by remember(draft) { mutableStateOf(draft.outcome) }
-    var resolved by remember(draft) { mutableStateOf(draft.resolved) }
-    var notes by remember(draft) { mutableStateOf(draft.notes) }
+    var sceneTouched by rememberSaveable(draft) { mutableStateOf(false) }
+    var date by rememberSaveable(draft) { mutableStateOf(draft.date) }
+    var symptoms by rememberSaveable(draft) { mutableStateOf(draft.symptoms) }
+    var actions by rememberSaveable(draft) { mutableStateOf(draft.actions) }
+    var hospitalVisit by rememberSaveable(draft) { mutableStateOf(draft.hospitalVisit) }
+    var hospitalName by rememberSaveable(draft) { mutableStateOf(draft.hospitalName) }
+    var outcome by rememberSaveable(draft) { mutableStateOf(draft.outcome) }
+    var resolved by rememberSaveable(draft) { mutableStateOf(draft.resolved) }
+    var notes by rememberSaveable(draft) { mutableStateOf(draft.notes) }
     var attempted by remember { mutableStateOf(false) }
     val dateOk = runCatching { LocalDate.parse(date.trim()) }.getOrNull() != null
 
