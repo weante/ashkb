@@ -22,11 +22,9 @@
         "ACG 患者资料：They should not be taken with alcohol, as the combination can increase the risk of GI bleeding."
       ],
       "action": [
-        "长期服 NSAIDs 者：忌口清单默认含「酒精（strict）」",
         "应酬饮酒日：当次镇痛改用咨询医生后的替代方案，勿临时加服 NSAID",
-        "饮食打卡标记饮酒后，当日药卡显示错峰提示"
       ],
-      "app_link": "food_avoid_items(seed: alcohol×strict)；diet_logs.avoid_hit_keys 联动提示"
+      "app_link": "无 food_avoid_items 种子；无 diet_logs.avoid_hit_keys"
     }
   },
   {
@@ -53,11 +51,10 @@
       ],
       "action": [
         "低盐饮食（清淡口味，减少腌制 / 外卖重盐餐）",
-        "高钾食物（香蕉 / 橙子 / 菠菜等）与高钙食物（奶制品 / 豆制品）纳入食谱标签",
         "葡萄柚 / 西柚汁：服用激素期间先咨询医生再食用",
         "营养素方案与复诊确认：钙 + 维 D 是否需补充以医嘱为准"
       ],
-      "app_link": "recipes 标签体系（high_calcium / low_salt）；supplements(钙 / 维D) 建议；忌口清单可加葡萄柚（避）"
+      "app_link": "无 recipes 标签联动；无 supplements 自动建议；可在忌口清单手动添加葡萄柚"
     }
   },
   {
@@ -84,11 +81,10 @@
         "EMA 药品信息：甲氨蝶呤最严重不良反应包括 hepatotoxicity，常见异常肝功能检查。"
       ],
       "action": [
-        "忌口清单默认含「酒精（strict）」（与 fdg-001 合并展示）",
         "无法完全戒断时与医生讨论可接受量（英国风湿病学家建议存在差异——个体化）",
-        "肝功能监测（与复诊清单的化验项联动）"
+        "肝功能监测请与医生确认（应用不自动生成化验项/提醒）"
       ],
-      "app_link": "food_avoid_items(seed: alcohol×strict)；itx-001 周一次条目组内互链"
+      "app_link": "无 food_avoid_items 种子；无与 itx-001 的互链"
     }
   },
   {
@@ -115,11 +111,8 @@
         "Health Canada：肝功能障碍患者禁用；HBV/HCV 阳性或既往肝病患者不建议使用。"
       ],
       "action": [
-        "新增来氟米特 → 复诊清单会自动建议 ALT 监测（每 2 周 × 6 个月 → 每 8 周一次）",
-        "忌口清单默认含酒精（strict）",
-        "肝病既往史 / 乙肝丙肝阳性者录入时提示本条 red_flag 给医生"
       ],
-      "app_link": "checkup_items(ALT 周期自动建议)；food_avoid_items(seed: alcohol×strict)；与 itx-005 柳氮条目同为 csDMARD 用药要点组"
+      "app_link": "无 checkup ALT 自动建议；无酒精种子；无 csDMARD 分组"
     }
   },
   {
@@ -146,11 +139,10 @@
         "Upadacitinib 患者教育：Patients should avoid consuming grapefruit or grapefruit-containing products during upadacitinib treatment."
       ],
       "action": [
-        "新增 JAK 抑制剂（upadacitinib 等）→ 忌口清单默认含葡萄柚（strict）",
         "其他药物：核对药品说明书「相互作用」节 / 咨询药师（不预设所有风湿药都受影响）",
         "含柚成分食品（柚子茶 / 果酱）一并注意"
       ],
-      "app_link": "medications(risk_tags) cyp3a4 标记药品新增触发；food_avoid_items 种子供给；与 fdg-002 激素葡萄柚提示合并展示"
+      "app_link": "无 cyp3a4 标记读取（risk_tags 列存在但未使用）；无食物-药物种子；无与 fdg-002 合并展示"
     }
   },
   {
@@ -176,11 +168,10 @@
         "未取证：条目既有摘录称「营养综述摘要：长期糖皮质激素者建议优化钙摄入 1000–1200 mg/日、维生素 D 600–800 IU/日」，本次未能核到该综述的具体篇目与出处，不作为可追溯引用。 1000–1200 mg/日、维生素 D 600–800 IU/日，维持适宜蛋白质摄入。"
       ],
       "action": [
-        "食谱标签：high_calcium / high_protein 优先推荐（激素长期用户）",
         "营养素方案：钙 + 维 D 是否补充遵医嘱（复诊议题）",
         "体重管理并行（weight_logs 关联）"
       ],
-      "app_link": "recipes 标签联动；supplements(钙/维D) 建议项；fdg-002 组内互链"
+      "app_link": "无 recipes 标签联动；无 supplements 建议项；不与 fdg-002 互链"
     }
   }
 ]

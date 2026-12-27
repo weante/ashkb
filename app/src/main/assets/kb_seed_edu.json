@@ -21,11 +21,11 @@
         "Agca 2021：炎症活动期脂质水平可能受影响，血脂评估更适合在稳定期或缓解期进行。"
       ],
       "action": [
-        "复诊准备页自动生成议题：「血压 / 血脂 / 血糖近 3 个月是否查过」（复诊清单的心血管指标）",
+        "复诊时主动向医生确认：近 3 个月是否查过血压 / 血脂 / 血糖（应用不自动生成议题，也未内置这两项复诊清单）",
         "吸烟用户强化提示（ASAS-EULAR 戒烟 + 心血管双重理由）",
         "血脂检测建议安排在病情稳定期（Agca 2021 细节）"
       ],
-      "app_link": "复诊准备页议题；checkup_items(blood_pressure / lipid_panel)；与戒烟条目联动"
+      "app_link": "知识库教育区内容；无复诊议题/清单种子；与 edu-003 不互链"
     }
   },
   {
@@ -52,9 +52,8 @@
       "action": [
         "flare_events 活跃第 7 天 → medium 警报（「发作第 7 天，若无改善建议联系风湿科」）",
         "与 edu-th-002 BASDAI 阈值形成双通道复诊触发（症状时长通道 + 评分通道）",
-        "极简模式连续 >10 天 → 升级提示（超出自我管理合理窗口）"
       ],
-      "app_link": "flare_events 日计数警报；basdai_records 阈值联动；极简模式第 3 天 Q 页文案依据"
+      "app_link": "flare_events 日计数警报；basdai_records 阈值联动；与极简模式无联动"
     }
   },
   {
@@ -78,11 +77,11 @@
         "ASAS-EULAR 2022：Though no formal investigation has been conducted on the benefits of smoking cessation on axSpA outcomes, it seemed reasonable to recommend it, on the basis of all well-known health risks associated with smoking."
       ],
       "action": [
-        "在健康档案里登记吸烟状态 → 本条会置顶在知识库教育区，并与心血管条目一同展示",
+        "在健康档案里登记吸烟状态（当前/已戒）→ 本条会单独置顶在知识库教育区（不与其他条目成组展示）",
         "诚实口径：戒烟对 axSpA 结局的专项获益尚无正式研究（指南原文如此）——不夸大戒烟的疾病特异性获益",
-        "戒烟支持就医议题（复诊时讨论戒烟辅助方案）"
+        "复诊时可主动与医生讨论戒烟辅助方案（应用不生成就诊议题）"
       ],
-      "app_link": "profile(smoking) 联动；复诊议题；与 edu-001 组成「可改变风险因素」双条目组"
+      "app_link": "profile(smoking) 联动（置顶本条）；无复诊议题；与 edu-001 无分组/互链"
     }
   },
   {
@@ -108,11 +107,10 @@
         "ixekizumab 停药研究：停药后 53% 患者 24–104 周内出现复发。该数字出自既有摘录，本次未核到原始出处，标为未取证。"
       ],
       "action": [
-        "medication_changes(source=patient 且涉及生物制剂) → 强提示本条 + 引导联系医生",
-        "「感觉好了想停药」是患者最常见自决策——知识库教育区固定展示",
-        "与 R17 停药原因分类联动（self_assessment 类停药标记为需医生复核场景）"
+        "停药时选择「自行停药」（SELF_STOPPED）→ 确认弹窗显示通用反弹风险提示（不区分生物制剂，不引用本条）",
+        "知识库教育区常规条目（不固定置顶）",
       ],
-      "app_link": "medication_changes 登记校验；R17 停药流程；复诊议题生成"
+      "app_link": "无自动触发（仅知识库条目）；停药原因为 StopReason 枚举"
     }
   },
   {
@@ -139,10 +137,9 @@
       ],
       "action": [
         "运动处方页展示姿势 / 睡姿提示块（与生活方式画像提示并列）",
-        "久坐提醒文案引用本条作为「起身活动」的体位依据",
         "守口径：本条为一般性体位建议（severity=low），不构成个体化治疗或诊断建议"
       ],
-      "app_link": "运动页姿势提示块；知识库教育区；久坐提醒依据"
+      "app_link": "运动页姿势提示块（PostureAdvice，出处本条）；登记睡眠时长后置顶知识库教育区；久坐提醒不引用本条"
     }
   },
   {
@@ -162,9 +159,9 @@
       "key": "threshold_fever",
       "value": 38.5,
       "unit": "℃",
-      "condition": "体温 ≥ 设定值 → 触发「异常症状」提醒，并生成「感染发热」应急卡",
-      "note": "用户可收紧（如 38.0）不可放宽——收紧即更敏感，放宽需咨询医生（裁决 G）",
-      "app_link": "alert_records 触发逻辑；应急中心 infection_fever 卡"
+      "condition": "体温 ≥ 38.5 ℃ → 生成 high 级「异常症状」警报（kbRef emr-002，可点开条目）；应急中心的「感染发热」卡为固定条目，不因读数生成",
+      "note": "提示性、非诊断性——阈值为应用固定值 38.5 ℃，用户不可调整",
+      "app_link": "alerts 表（type=symptom_abnormal）；HealthRepository.kt:204-225；应急中心 infection_fever 固定卡"
     }
   },
   {
@@ -212,7 +209,7 @@
         "把医生的答复记在个人备注里，以后漏针时按这份个体化方案执行"
       ],
       "note": "本条是待确认问题清单，不是补注建议；请勿自行加倍剂量或自行改变后续注射节奏。",
-      "app_link": "MissedDose.injection 窗口（ReminderConfigRepository 可配置 24/48/72 小时）；复诊准备页医生议题"
+      "app_link": "MissedDose.injection 窗口（ReminderConfigRepository.kt:127-136 可配置 24/48/72 小时）；无复诊准备页医生议题"
     }
   },
   {
@@ -231,14 +228,14 @@
     "payload": {
       "key": "doctor_question_live_vaccine_window",
       "content": "应用提示的通用窗口为：生物制剂接种前停 1 个给药间隔、接种后停 4 周；JAK 抑制剂接种前停 1 周、接种后停 4 周；糖皮质激素按剂量分层另有规定。这些是群体层面的指南建议，不等于你个人的停药计划。",
-      "condition": "药单含免疫抑制药且录入活疫苗记录时，应用弹出核对提示并要求医生确认；是否调整用药由医生决定。",
+      "condition": "录入「活疫苗 + 医生确认=pending」记录时，应用生成 high 级警报（不弹出；与药单是否含免疫抑制药无关；含免疫抑制药时警报文案会点名所用药）",
       "action": [
         "计划接种任何活疫苗前，把完整药单给主治医生看，确认每种药分别提前多久停、接种后多久恢复",
         "问清疾病活动度、近期感染与合并用药是否会影响这次接种的时间安排",
         "切勿自行停生物制剂、JAK 抑制剂或激素来给疫苗腾窗口，停药与恢复时间都需医生确认"
       ],
       "note": "非活疫苗（灭活 / 重组）通常不受活疫苗停药窗口限制；具体仍以接种门诊与主治医生意见为准。",
-      "app_link": "itx-010 / itx-012 活疫苗核对；vaccine_records 录入医生确认；复诊准备页疫苗议题"
+      "app_link": "vaccine_records 录入校验（LIVE × doctor_confirm=pending → 警报，kbRef itx-010）；无 checkup_items 疫苗项；无复诊准备页疫苗议题"
     }
   },
   {

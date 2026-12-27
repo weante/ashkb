@@ -36,7 +36,7 @@
         "Note: this entry and brisk walking are both L2, but the stage matrix recommends pausing this entry and downgrading brisk walking in the controlled stage. The source material does not explain this difference, and the NASS source only says \"Start gently\". We added this note only and did not change the stage matrix — the difference is neither presented as “evidence-based” nor given an invented rationale"
       ],
       "alternative_hint": "No pool available -> brisk walking instead; ask rehabilitation medicine about hydrotherapy (water exercise)",
-      "app_link": "optional aerobic item in exercise plans; automatically filtered during a flare (stage_fit); linked to the exb-004 stroke check"
+      "app_link": "Red-list item in today’s exercise plan (stable allow; paused in controlled/flare by grade_matrix); for cervical involvement breaststroke exb-004 is blocked and a cervical hint is added; no stroke selection/validation; stage_fit is not read"
     }
   },
   {
@@ -74,7 +74,7 @@
         "Start at half the dose (progression principles: see the gradual-progression entry)"
       ],
       "alternative_hint": "Each session can be split into 2 parts (NASS: segments of ≥10 minutes are still effective)",
-      "app_link": "default dose for exercise plan template generation; the intensity selector carries talk-test helper text"
+      "app_link": "Red-list item in today’s plan (stable recommend, shows the entry’s own dose text); the exercise-log intensity selector shows the talk-test hint; no template-generated default dose"
     }
   },
   {
@@ -112,7 +112,7 @@
         "Note: this entry and swimming are both L2, but the stage matrix recommends downgrading this entry and pausing swimming in the controlled stage. The source material does not explain this difference, and the NASS source does not differentiate the two by disease stage either. We added this note only and did not change the stage matrix — the difference is itself a data fact whose cause is unknown; do not read it as a “stage-specific rule with supporting evidence”"
       ],
       "alternative_hint": "Rainy day / low fitness -> indoor corridor walking (supported by the NASS home version text)",
-      "app_link": "default aerobic item in exercise plans; counted together with the exc-002 general rule"
+      "app_link": "Red-list item in today’s plan (stable recommend / controlled downgrade / flare pause); no counting linkage with exc-002"
     }
   },
   {
@@ -188,7 +188,7 @@
         "A feeling of tension at the end of the range is enough — do not force the range (boundary with the cervical entry: the range for the cervical segment is determined by neck symptoms)"
       ],
       "alternative_hint": "During a flare -> halve the range + do it after a warm bath (NASS flexibility entry: stretching is more effective after a warm-up or heat)",
-      "app_link": "core section of the daily plan template; injected by default into exercise_plans.week_structure"
+      "app_link": "Red-list L1 item in today’s plan (stable recommend / controlled·flare downgrade; amplitude halved with cervical involvement); not injected by week_structure templates"
     }
   },
   {
@@ -220,12 +220,11 @@
         "2025 guideline: the load for strength exercise is 60%–80% of 1RM (50%–60% 1RM at the start), performed 2–3 times per week, 2–4 sets per session, with 8–12 repetitions per set."
       ],
       "action": [
-        "Hard scheduling constraint: the plan generator enforces ≥48 h between strength days (a Wednesday / Saturday pattern)",
         "Prefer the mode of exercise: resistance bands / fixed-path machines / bodyweight — avoid free heavy weights (see the heavy-weights entry)",
         "Beginners start at 50%–60% 1RM"
       ],
       "alternative_hint": "During a flare -> keep only the bridge / static core work (low load); pause loaded strength work",
-      "app_link": "interval check in the exercise plan generator; intensity high + strength category triggers the exb-003 pop-up"
+      "app_link": "Red-list item in today’s plan (stable recommend / controlled·flare pause); exb-003 is always listed in the blocked section; no interval check, no intensity pop-up"
     }
   },
   {
@@ -263,7 +262,7 @@
         "Combine with aerobic / breathing exercise as \"multimodal exercise\" (the form recommended by the guideline)"
       ],
       "alternative_hint": "No access to classes -> remote yoga (a safe intervention recognised by the guideline)",
-      "app_link": "optional in the flexibility section of plan templates; linked to the exb-005 inverted-posture check"
+      "app_link": "Red-list item in today’s plan (stable recommend / controlled conditional / flare pause); a cervical hint is added with cervical involvement; no flexibility zone and no inverted-pose validation"
     }
   },
   {
@@ -300,7 +299,7 @@
         "Light-to-moderate aerobic warm-up or heat before stretching (NASS: stretching is more effective after the muscles are warm)"
       ],
       "alternative_hint": "Stretch after a warm bath (kind to high-pain days)",
-      "app_link": "daily plan template; distinguished from exc-005 mobility (mobility = joints, flexibility = muscles — the plan template splits them into two sections)"
+      "app_link": "Red-list L1 item in today’s plan (recommend in all stages; amplitude halved with cervical involvement); no template zones and no zoning with exc-005"
     }
   },
   {
@@ -335,7 +334,7 @@
         "Bridge: hold for 5 seconds then lower slowly; on days with back pain, shorten the hold"
       ],
       "alternative_hint": "Wrist or knee discomfort -> pad with a thick towel",
-      "app_link": "default item in the core section of the home plan template"
+      "app_link": "Red-list L1 item in today’s plan (stable recommend / controlled·flare downgrade); no home template or core zone"
     }
   },
   {
@@ -371,7 +370,7 @@
         "Order of progression: duration -> frequency -> intensity (strict order)"
       ],
       "alternative_hint": "2 consecutive worse results -> suggest consulting rehabilitation medicine to adjust the plan",
-      "app_link": "auto-suggestions linked to exercise_logs.fb_pain_change; rule text on the exercise plan progression settings page"
+      "app_link": "exercise_logs.fb_pain_change drives feedback text (ExerciseEngine.interpretFeedback); there is no “exercise plan progression settings page”"
     }
   },
   {
@@ -403,7 +402,7 @@
         "Liu 2023: cervical fractures account for 54%–73% of spinal fractures in AS."
       ],
       "alternative_hint": "For sport-specific interests, ask rehabilitation medicine about low-impact alternatives (e.g. non-contact ball games)",
-      "app_link": "exercise_plans configuration check (selecting a contested sport brings up this entry); pinned prompt when users with spine_mobility ≥ moderate browse the exercise library"
+      "app_link": "Always listed in the black-list blocked section (block_rule blocks in all stages; cervical_condition=always also blocks with cervical involvement); no exercise_plans config check and no spine_mobility pinning"
     }
   },
   {
@@ -435,7 +434,7 @@
         "NASS: Don't overdo it. Keep within your limits."
       ],
       "alternative_hint": "During a flare switch to low impact: swimming / warm-water activity / breathing exercise (linked to redlist entries)",
-      "app_link": "when a flare is active, exercise_plans(stage_mode=flare) automatically excludes high intensity; upper-limit hint in the exercise card intensity selector"
+      "app_link": "Always listed in the black-list blocked section: block in controlled / flare, advise_against in stable (grade_matrix); no stage_mode=flare exclusion and no intensity-selector cap prompt"
     }
   },
   {
@@ -466,7 +465,7 @@
         "myHealthcare: Avoid any exercise that involves placing weight directly on the spine and shoulders. (this increases spinal compression)"
       ],
       "alternative_hint": "Keep strength exercise (the 2023 guideline recommends it) but change the mode: low weight and high repetitions, fixed-path machines, resistance bands — see the redlist strength entry for details",
-      "app_link": "exercise plan intensity check (intensity high + strength category -> brings up this entry); cross-linked with the redlist strength entry"
+      "app_link": "Always listed in the black-list blocked section (block in all stages; cervical_condition=always with cervical involvement); no intensity-selection check, no pop-up, no cross-links"
     }
   },
   {
@@ -497,7 +496,7 @@
         "myHealthcare: Best strokes: Backstroke — the single best AS stroke. (backstroke is listed as the stroke best suited to AS)"
       ],
       "alternative_hint": "Change strokes in the same pool: backstroke (linked to the swimming entry); swimming itself is a recommended exercise — this is only a matter of stroke choice",
-      "app_link": "stroke-selection prompt when configuring a swimming plan; backstroke is automatically recommended for users with cervical restriction"
+      "app_link": "Always listed in the black-list blocked section (cervical_only: blocked in all stages with cervical involvement, showing the alternative hint “switch to backstroke”; otherwise by grade_matrix); no swimming-plan config or stroke-selection prompt, no automatic backstroke recommendation"
     }
   },
   {
@@ -528,7 +527,7 @@
         "myHealthcare: Contact sports — avoid entirely if cervical spine is involved. A fused cervical spine fractures rather than flexes under impact."
       ],
       "alternative_hint": "Yoga / Pilates as a whole are redlist-recommended (supported by the 2025 patient-version guideline) — only avoid extreme neck postures; tell the instructor about your condition before class",
-      "app_link": "keyword check for self-built exercise items (inverted / neck-extension types bring up this entry); cross-linked with the 2025 guideline redlist Pilates and yoga entry"
+      "app_link": "Always listed in the black-list blocked section (cervical_only: blocked in all stages with cervical involvement; otherwise block by grade_matrix); no keyword validation for user-created exercises and no cross-links"
     }
   }
 ]

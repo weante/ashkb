@@ -21,11 +21,11 @@
         "Agca 2021: lipid levels may be affected during active inflammation, so lipid assessment is better performed during a stable or remission phase."
       ],
       "action": [
-        "The follow-up preparation page automatically generates the topic: \"Have blood pressure / lipids / blood glucose been checked in the past 3 months\" (cardiovascular indicators on the follow-up checklist)",
+        "At follow-up, ask your doctor whether blood pressure, blood lipids and blood glucose were checked in the past 3 months (the app does not generate agenda items or pre-seed these checkup items).",
         "Enhanced prompt for users who smoke (dual rationale: ASAS-EULAR smoking cessation + cardiovascular risk)",
         "Lipid testing is best scheduled during a stable disease phase (detail from Agca 2021)"
       ],
-      "app_link": "Follow-up preparation page topics; checkup_items(blood_pressure / lipid_panel); linked with the smoking cessation entry"
+      "app_link": "Knowledge education area only; no follow-up agenda items or checkup seeds; no cross-link to edu-003"
     }
   },
   {
@@ -52,9 +52,8 @@
       "action": [
         "flare_events active on day 7 → medium alert (\"Day 7 of the flare; if there is no improvement, consider contacting the rheumatology team\")",
         "Forms a dual-channel follow-up trigger together with the edu-th-002 BASDAI threshold (symptom-duration channel + score channel)",
-        "Minimal mode for >10 consecutive days → escalation prompt (beyond the reasonable window for self-management)"
       ],
-      "app_link": "flare_events day-count alert; basdai_records threshold linkage; basis for the question-page copy on day 3 of minimal mode"
+      "app_link": "flare_events day-count alert; basdai_records threshold alert; no link to minimal mode"
     }
   },
   {
@@ -78,11 +77,11 @@
         "ASAS-EULAR 2022: Though no formal investigation has been conducted on the benefits of smoking cessation on axSpA outcomes, it seemed reasonable to recommend it, on the basis of all well-known health risks associated with smoking."
       ],
       "action": [
-        "Smoking status recorded in the health profile → this entry is pinned at the top of the knowledge-base education section and shown together with the cardiovascular entry",
+        "Record your smoking status (current/former) in the health profile → this entry is pinned alone at the top of the Knowledge education area (it is not grouped with other entries)",
         "Honest framing: there is still no formal study of the specific benefit of smoking cessation on axSpA outcomes (the guideline itself says so)—do not overstate the disease-specific benefit of smoking cessation",
-        "Smoking-cessation support visit topic (discuss cessation aids at the follow-up visit)"
+        "You may raise smoking-cessation support with your doctor at follow-up (the app does not generate visit agenda items)"
       ],
-      "app_link": "profile(smoking) linkage; follow-up topic; forms a two-entry \"modifiable risk factors\" group with edu-001"
+      "app_link": "profile(smoking) linkage (pins this entry); no visit agenda items; no group or cross-link with edu-001"
     }
   },
   {
@@ -108,11 +107,10 @@
         "ixekizumab withdrawal study: 53% of patients experienced a relapse within 24–104 weeks after withdrawal. This figure comes from an existing excerpt; the original source could not be verified this time and it is marked as unverified."
       ],
       "action": [
-        "medication_changes(source=patient and involving a biologic) → strong prompt for this entry + guidance to contact a doctor",
-        "\"I feel better, so I want to stop\" is the most common patient self-decision—always displayed in the knowledge-base education section",
-        "Linked with the R17 discontinuation-reason classification (self_assessment-type discontinuation is flagged as a scenario requiring physician review)"
+        "Choosing “stopped on my own” (SELF_STOPPED) when stopping a medication shows a generic rebound-risk note in the confirm dialog (not biologic-specific, does not cite this entry)",
+        "A regular entry in the Knowledge education area (not pinned)",
       ],
-      "app_link": "medication_changes record validation; R17 discontinuation workflow; follow-up topic generation"
+      "app_link": "No automatic trigger (knowledge entry only); stop reasons use the StopReason enum"
     }
   },
   {
@@ -139,10 +137,9 @@
       ],
       "action": [
         "The exercise prescription page displays the posture / sleeping position tip block (in parallel with the lifestyle profile tips)",
-        "The sedentary-reminder copy cites this entry as the positional basis for \"stand up and move\"",
         "Framing discipline: this entry is general positional advice (severity=low) and does not constitute individualised treatment or diagnostic advice"
       ],
-      "app_link": "Exercise page posture tip block; knowledge-base education section; basis for the sedentary reminder"
+      "app_link": "Posture block on the Exercise screen (PostureAdvice, sourced from this entry); pinned in the Knowledge education area after sleep duration is recorded; the sedentary reminder does not cite this entry"
     }
   },
   {
@@ -162,9 +159,9 @@
       "key": "threshold_fever",
       "value": 38.5,
       "unit": "℃",
-      "condition": "Temperature ≥ the set value → triggers the “abnormal symptom” reminder and creates the “infection fever” emergency card",
-      "note": "Users may tighten the threshold (e.g. 38.0) but not loosen it—tightening makes it more sensitive; loosening requires consulting a doctor (Decision G)",
-      "app_link": "alert_records trigger logic; infection_fever card in the emergency centre"
+      "condition": "Temperature ≥ 38.5 °C → a high-severity “abnormal symptom” alert is created (kbRef emr-002; tap to open the entry); the infection-fever card in the Emergency Center is a fixed entry, not generated by the reading",
+      "note": "Informational, not diagnostic — the threshold is fixed at 38.5 °C in the app and is not user-adjustable",
+      "app_link": "alerts table (type=symptom_abnormal); HealthRepository.kt:204-225; fixed infection_fever card in the Emergency Center"
     }
   },
   {
@@ -212,7 +209,7 @@
         "Record your doctor's answer in your personal note so future missed doses follow that individualized plan"
       ],
       "note": "This is a list of questions to confirm, not catch-up advice; never double a dose or change your later injection schedule on your own.",
-      "app_link": "MissedDose.injection window (configurable 24/48/72 hours via ReminderConfigRepository); follow-up preparation doctor topics"
+      "app_link": "MissedDose.injection window (configurable 24/48/72 h in ReminderConfigRepository.kt:127-136); no doctor agenda items on the follow-up prep page"
     }
   },
   {
@@ -231,14 +228,14 @@
     "payload": {
       "key": "doctor_question_live_vaccine_window",
       "content": "The general windows shown by the App are: biologics held for 1 dosing interval before and 4 weeks after a live vaccine; JAK inhibitors held 1 week before and 4 weeks after; glucocorticoids have separate dose-based rules. These are population-level guideline suggestions, not your personal holding plan.",
-      "condition": "When immunosuppressants are on the medication list and a live vaccine is recorded, the App shows a check prompt requiring doctor confirmation; any medicine adjustment is decided by the doctor.",
+      "condition": "When a live-vaccine record with doctor confirmation = pending is saved, the app creates a high-severity alert (no pop-up; independent of whether immunosuppressants are on the list; the alert text names them when present)",
       "action": [
         "Before scheduling any live vaccine, show your complete medication list to your doctor and confirm how long each medicine must be held before and after vaccination",
         "Ask whether disease activity, recent infection, or other medicines affect the timing of this vaccination",
         "Never stop biologics, JAK inhibitors, or steroids on your own to make room for a vaccine; both holding and resuming must be confirmed by your doctor"
       ],
       "note": "Non-live (inactivated / recombinant) vaccines are generally not subject to the live-vaccine holding windows; confirm the details with your vaccination clinic and doctor.",
-      "app_link": "itx-010 / itx-012 live-vaccine checks; vaccine_records doctor confirmation; follow-up preparation vaccine topics"
+      "app_link": "vaccine_records entry check (LIVE × doctor_confirm=pending → alert, kbRef itx-010); no vaccine checkup items; no vaccine agenda item on the follow-up prep page"
     }
   },
   {

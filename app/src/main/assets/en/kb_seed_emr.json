@@ -17,7 +17,7 @@
       "symptoms": ["eye redness", "eye pain", "photophobia", "blurred vision", "small or irregular pupil"],
       "urgency": "seek ophthalmology care the same day or the next day (UKMLA: Same-day or next-day ophthalmology referral)",
       "steps": [
-        "Recognise the symptoms (the four cardinal signs) — this card appears the moment the eye symptom checkboxes in this APP are ticked",
+        "Recognise the symptoms (four cardinal signs) — ticking “eye symptoms” on the Symptoms page creates a high-severity alert (tap View basis to open this entry)",
         "Stop the current activity and avoid bright light (wear sunglasses for relief when photophobic)",
         "Attend ophthalmology the same day or the next day (eye emergency or uveitis specialist clinic)",
         "Tell the doctor about the AS history and current medications (topical corticosteroid treatment must follow a full, standard course — do not stop it on your own)",
@@ -28,7 +28,7 @@
         "Risk of delay: posterior synechiae -> pupil block -> secondary glaucoma (UKMLA)",
         "Recurrent episodes should be reported to rheumatology (they may be related to disease activity — a topic for the follow-up visit)"
       ],
-      "app_link": "emergency card uveitis rendering; symptom_daily eye field trigger; checkup_items(eye) periodic item; emergency_events logging"
+      "app_link": "Fixed uveitis card in the Emergency Center; symptom_daily eye field → EYE_RED_FLAG alert; emergency_events logging; no eye checkup seed"
     }
   },
   {
@@ -49,7 +49,7 @@
       "symptoms": ["fever ≥38.5℃", "persistent cough", "red, swollen, warm and painful skin", "flu-like symptoms", "unusual fatigue"],
       "urgency": "Signs of infection appear -> contact your doctor the same day; high fever / altered mental status -> emergency department (ED)",
       "steps": [
-        "Measure and record body temperature (vitals) — ≥38.5 automatically brings up this card",
+        "Measure and record temperature (vitals) — ≥38.5 °C creates a high-severity fever alert (tap View basis to open this entry)",
         "Biologic therapy users: contact your treating physician before the next injection date (whether to delay is the doctor's decision — do not self-administer the next dose, and do not decide on your own to stop permanently)",
         "Review exposure history over the past 2 weeks (colds / infection in family members / travel) and tell your doctor",
         "After the visit: log this emergency event (date, whether you saw a doctor, hospital, and what happened)"
@@ -59,7 +59,7 @@
         "Signs of infection during biologic therapy may be partly masked (immunosuppressed state, so symptoms may not match infection severity) — judge conservatively",
         "FDA/EMA position: treatment should be stopped if serious infection or sepsis develops (Enbrel: should be discontinued if a patient develops a serious infection or sepsis) — the decision to stop rests with the doctor"
       ],
-      "app_link": "threshold linkage (edu-th-001); itx-002 black box linkage; injection card fever-day prompt"
+      "app_link": "Threshold link to edu-th-001 (FEVER_ALERT → emr-002); soft pre-check-in prompt when injection-day temperature ≥38.0 °C (InjectionFever); no itx-002 linkage"
     }
   },
   {
@@ -90,7 +90,7 @@
         "AS fracture diagnosis frequently missed or delayed (source text) — \"feels fine\" is not a valid basis for judgement",
         "Traditional collars may cause hyperextension through the fracture site and worsen the injury (Traditional collars may cause hyperextension through the fracture site) — do not put on a collar yourself"
       ],
-      "app_link": "emergency card fall_fracture rendering; spine_mobility user pinning; emergency_events logging"
+      "app_link": "Fixed fall_fracture card in the Emergency Center; emergency_events logging; no spine_mobility pinning"
     }
   },
   {
@@ -121,7 +121,7 @@
         "CES has a major impact on quality of life (J Rheumatol: extremely important effect on physical function and quality of life)"
       ],
       "note": "Rare-complication educational framing: presented as a red-flag symptom entry, not rendered as a common symptom (to avoid anxiety) — placed in the \"seek immediate medical care\" section of the symptom checkbox page",
-      "app_link": "symptom_daily neurological red-flag field trigger; fourth scenario card in the emergency centre; cross-linked with the emr-003 fall entry (if neurological symptoms appear after a fall, this entry takes priority)"
+      "app_link": "symptom_daily neuro red-flag field → NEURO_RED_FLAG alert (kbRef emr-004); fourth fixed card in the Emergency Center (cauda_equina); no link to emr-003"
     }
   },
   {
@@ -142,17 +142,16 @@
       "symptoms": ["unusual fatigue", "nausea and vomiting", "dizziness and low blood pressure", "fever", "altered mental status"],
       "urgency": "Symptoms after missing doses for several days -> seek medical care the same day; severe (signs of shock) -> emergency department (ED)",
       "steps": [
-        "Long-term (>3–4 weeks) corticosteroid users who miss ≥2 days -> this card appears automatically (reminder to contact the doctor about a replacement dosing plan — do not double the dose on your own)",
-        "Self-discontinuation logged (source=patient) -> alert + recommendation to contact the doctor to agree a tapering plan",
+        "Recording self-discontinuation (StopReason=SELF_STOPPED) shows a generic rebound-risk note in the stop dialog; no alert is created",
         "Symptom cluster appears -> tell the doctor \"I have been on long-term corticosteroids and recently stopped\" (key history information)",
         "Log emergency_events / medication_changes"
       ],
       "red_flag": [
         "Failure to recognise adrenal crisis can lead to shock and eventual death (Aust Prescr source text)",
-        "Short-term use within 3–4 weeks can be stopped abruptly / long-term use must be tapered (the source states this cut-off explicitly) — dose and duration are determined automatically from the medication list",
+        "Short courses within 3–4 weeks can be stopped abruptly; long-term use must be tapered (the source states this boundary)",
         "Corticosteroid requirements may need to be increased under stress (surgery / infection / serious illness) — proactively report the corticosteroid history when seeking care"
       ],
-      "app_link": "medication_logs missed-dose count (corticosteroid class x 2 days trigger); medication_changes discontinuation source detection; cross-linked with the fdg-002 / emr-002 infection entries (stress dose increase scenario)"
+      "app_link": "No steroid missed-dose counting or automatic trigger; stop reasons use the StopReason enum; no entry cross-links"
     }
   }
 ]

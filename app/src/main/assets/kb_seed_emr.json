@@ -17,7 +17,7 @@
       "symptoms": ["眼红", "眼痛", "畏光", "视物模糊", "瞳孔小或不规则"],
       "urgency": "当天或次日眼科就诊（UKMLA：Same-day or next-day ophthalmology referral）",
       "steps": [
-        "识别症状（四主征）——本 APP 眼部症状勾选即弹本卡",
+        "识别症状（四主征）——勾选症状页「眼部症状»后生成 high 级警报（查看依据可打开本条）",
         "停止当前活动，避免强光（畏光时戴墨镜缓解）",
         "当天 / 次日眼科就诊（挂眼科急诊或葡萄膜炎专科）",
         "向医生说明 AS 病史与用药（激素滴眼液治疗需规范足疗程，勿自行停）",
@@ -28,7 +28,7 @@
         "拖延风险：虹膜后粘连 → 瞳孔阻滞 → 继发性青光眼（UKMLA）",
         "反复发作需向风湿科反馈（可能与疾病活动度相关，复诊议题）"
       ],
-      "app_link": "应急卡 uveitis 渲染；symptom_daily 眼部字段触发；checkup_items(eye) 周期；emergency_events 登记"
+      "app_link": "应急中心 uveitis 固定卡；symptom_daily 眼部字段 → EYE_RED_FLAG 警报；emergency_events 登记；无 eye 复诊清单种子"
     }
   },
   {
@@ -49,7 +49,7 @@
       "symptoms": ["发热 ≥38.5℃", "持续咳嗽", "皮肤红肿热痛", "流感样症状", "异常疲乏"],
       "urgency": "出现感染征象 → 当日联系医生；高热 / 意识改变 → 急诊",
       "steps": [
-        "测体温并记录（vitals）——≥38.5 自动弹本卡",
+        "测体温并记录（vitals）——≥38.5 ℃ 生成 high 级发热警报（查看依据可打开本条）",
         "生物制剂用户：下一次注射日期前联系主治医生（是否延期由医生判断，勿自行续注也勿自行决定永久停药）",
         "回顾近 2 周接触史（感冒 / 家属感染 / 外出旅行）告知医生",
         "就诊后登记本次紧急事件（日期、是否就诊、医院与经过）"
@@ -59,7 +59,7 @@
         "生物制剂感染征象可能被部分掩盖（免疫抑制状态，症状与感染严重度可不一致）——保守判断",
         "FDA/EMA 口径：发生严重感染或脓毒血症时应停用（Enbrel：should be discontinued if a patient develops a serious infection or sepsis）——停药决定在医生"
       ],
-      "app_link": "阈值联动（edu-th-001）；itx-002 黑框联动；注射卡发热日提示"
+      "app_link": "阈值联动 edu-th-001（FEVER_ALERT → emr-002）；注射日体温 ≥38.0 ℃ 打卡前软提示（InjectionFever）；无 itx-002 联动"
     }
   },
   {
@@ -90,7 +90,7 @@
         "AS 骨折诊断 frequently missed or delayed（文献原文）——「没事感觉」不可作判断依据",
         "传统颈托可能经骨折点造成过伸加重损伤（Traditional collars may cause hyperextension through the fracture site）——不要自行佩戴颈托"
       ],
-      "app_link": "应急卡 fall_fracture 渲染；spine_mobility 用户置顶；emergency_events 登记"
+      "app_link": "应急中心 fall_fracture 固定卡；emergency_events 登记；无 spine_mobility 置顶逻辑"
     }
   },
   {
@@ -121,7 +121,7 @@
         "CES 对生活质量影响重大（J Rheumatol：extremely important effect on physical function and quality of life）"
       ],
       "note": "罕见并发症教育口径：作为红旗症状条目呈现，不作为常见症状渲染（避免焦虑）——症状勾选页置于「需立即就医」分区",
-      "app_link": "symptom_daily 神经红旗字段触发；应急中心第四场景卡；与 emr-003 跌倒条目互链（跌倒后出现神经症状优先本条）"
+      "app_link": "symptom_daily 神经红旗字段 → NEURO_RED_FLAG 警报（kbRef emr-004）；应急中心第四张固定卡（cauda_equina）；与 emr-003 无互链"
     }
   },
   {
@@ -142,17 +142,16 @@
       "symptoms": ["异常乏力", "恶心呕吐", "头晕低血压", "发热", "意识改变"],
       "urgency": "漏服多日后出现症状 → 当日就医；严重（休克征象）→ 急诊",
       "steps": [
-        "长期（>3–4 周）激素用户漏服 ≥2 日 → 自动弹本卡（提醒联系医生补服方案，勿自行双倍补）",
-        "自行停药登记（source=patient）→ 警报 + 建议联系医生制定减量计划",
+        "自行停药登记（StopReason=SELF_STOPPED）→ 停药确认弹窗显示通用反弹风险提示；不产生警报",
         "出现症状群 → 就医说明「长期服激素最近停了」（关键病史信息）",
         "登记 emergency_events / medication_changes"
       ],
       "red_flag": [
         "Failure to recognise adrenal crisis can lead to shock and eventual death（Aust Prescr 原文）",
-        "3–4 周内短期使用可骤停 / 长期使用必须减量（原文明确分界）——剂量时长从药单自动判断",
+        "3–4 周内短期使用可骤停 / 长期使用必须减量（原文明确分界）",
         "应激状态（手术 / 感染 / 重病）下激素需求可能上调——就诊时主动告知激素用药史"
       ],
-      "app_link": "medication_logs 漏服计数（激素类 ×2 日触发）；medication_changes 停药来源检测；与 fdg-002 / emr-002 感染条目互链（应激升剂量场景）"
+      "app_link": "无激素漏服计数/自动触发；停药为 StopReason 枚举；无条目互链"
     }
   }
 ]

@@ -1,3 +1,14 @@
+## [v1.3.12] — 2026-12-27 · B17 余量：51 条知识库的「app 行为承诺」逐条核对，47 条空头文案改为如实描述
+
+继续处理审查 B 档余量里的 B17：v1.3.8 只改了已确认的 `emr-002` / `itx-010`，其余条目里仍写着没有入口的「复诊议题 / 忌口清单种子 / 食谱标签 / 运动分区 / 自动弹卡」。这一版把 5 个中文种子 + 5 个英文种子共 51 条逐条对照代码核对，按「最小修改」改了 47 条、共 92 处用户可见文案（中英同步）。库结构、条数、来源链接未动；`KB_SEED_VERSION` 16 → 17（已装用户下次冷启动会走一次种子核对），版本 1.3.11 / 144 → **1.3.12 / 145**，README、README.en、HANDOFF-STATUS 同步。
+
+- **核对口径**：对每条 KB 的 `payload.action[*]` / `payload.steps[*]` / `payload.condition` / `payload.note` / `payload.red_flag[*]` / `payload.app_link`，逐一对照 Kotlin 实现判断「应用是否真的这样做」。结论：OK 4 条（`edu-th-002`、`edu-ask-003`、`exc-004`、`itx-001`），WRONG 47 条，共 92 处问题字段。核对依据：复诊议题 / 复诊准备页没有实现；`ScreeningSeeds` 只有 4 项复诊清单种子且需在复诊页手动一键添加；没有 `food_avoid_items` / `diet_logs` / `avoid_hit_keys` 数据；食谱标签只有 `anti_inflammatory` / `gut_friendly` / `calorie_control`；运动模板没有分区 / 剂量 / ≥48h 约束；`app_link` 只是种子元数据、不渲染（详情弹窗的 `action` 列表在空数组时直接不显示该节）。
+- **删除型（21 处 × 中英）**：没有入口的引导句直接删掉 —— 极简模式 >10 天升级、R17 停药分类、久坐提醒、激素漏服 ≥2 日自动弹卡、力量日 ≥48h 硬约束、酒精 strict 种子、食谱高钾 / 高钙 / 高蛋白标签、JAK → 葡萄柚忌口、护胃提示组、磺胺交叉过敏提示等；`fdg-004` 三条 action 全删后为空数组（合法 JSON，UI 隐藏该节）。
+- **替换型（71 处 × 中英）**：没有入口的承诺改成如实描述（如「应用不自动生成化验项 / 提醒」「无复诊议题」）；`itx-012` 的「非活疫苗提示」保留为医嘱提醒句（不删）；`app_link` 全部改为「应用现状」（元数据，不渲染）。其中 `itx-007` / `itx-010` / `itx-012` 的 3 条 action 新文案里带了条目 id（`itx-005` 等），被 `KbSeedCopyHygieneTest` 拦下后改写为不含内部标识的人话。
+- **版本闸门**：`KB_SEED_VERSION` 16 → 17，`KbSeedVersionGateTest` 指纹表加 `17 to fd66a2e68761491c5f29f1f229215666f98043b4d4cd5ecf94de74f1b37a2919`（中英 10 个种子文件全部有改动）。
+- 测试：`KbSeedVersionGateTest`、`KbSeedCopyHygieneTest`、`KbSeedEnglishParityTest`、`KbSeedRefreshTest`、`MedicalRulingSeedTest`、`DoctorQuestionSeedTest` 全部通过；中英结构对齐（51 条 × 2 语言同 id / 同 payload 键 / 同数组长度），92 处改动逐字段与预期比对一致（102 个条目比对全过）。核对明细见本地审计报告 `kb-promise-audit.md`（`build-env`，不随仓库分发）。
+- `KNOWN-GAPS.md`：补一条「知识库行为承诺核对（v1.3.12，B17 余量）」。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**201 个测试类 / 1576 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、lint 0、verifySpecSync 通过。
 ## [v1.3.11] — 2026-12-27 · B8 余量：待确认的备份只留密文，不再常驻整库明文
 
 继续处理审查 B 档余量里的 B8 后半段：v1.3.8 修了主线程 IO 与二次解析，但「验真通过 → 用户点执行恢复」这段等待里，解密出来的整库明文一直挂在 `BackupViewModel._pendingRestore` 上。这一版把它改成只持密文原件，并顺手把整表摘要与解密中间副本的额外内存开销去掉。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.10 / 143 → **1.3.11 / 144**，README、README.en、HANDOFF-STATUS 同步。

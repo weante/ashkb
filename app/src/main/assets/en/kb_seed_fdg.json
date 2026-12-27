@@ -22,11 +22,9 @@
         "ACG patient material: They should not be taken with alcohol, as the combination can increase the risk of GI bleeding."
       ],
       "action": [
-        "For long-term NSAID users: the food-avoidance list includes \"alcohol (strict)\" by default",
         "On days with social drinking: switch that dose of pain relief to the doctor-approved alternative; do not add an extra NSAID on the spot",
-        "After alcohol is marked in diet logging, that day's medication card shows a staggered-timing prompt"
       ],
-      "app_link": "food_avoid_items(seed: alcohol×strict); diet_logs.avoid_hit_keys linked prompt"
+      "app_link": "No food_avoid_items seeds; no diet_logs.avoid_hit_keys"
     }
   },
   {
@@ -53,11 +51,10 @@
       ],
       "action": [
         "Low-salt diet (bland flavors; cut back on pickled foods / heavily salted takeout meals)",
-        "Add high-potassium foods (bananas / oranges / spinach, etc.) and high-calcium foods (dairy / soy products) as recipe tags",
         "Grapefruit / grapefruit juice: ask your doctor before consuming while taking steroids",
         "Nutrient plan and follow-up confirmation: whether calcium + vitamin D supplementation is needed follows the doctor's orders"
       ],
-      "app_link": "recipes tag system (high_calcium / low_salt); supplements (calcium / vitamin D) suggestions; grapefruit (avoid) can be added to the food-avoidance list"
+      "app_link": "No recipe tag linkage; no automatic supplement suggestion; grapefruit can be added manually to the avoid list"
     }
   },
   {
@@ -84,11 +81,10 @@
         "EMA product information: the most serious adverse reactions of methotrexate include hepatotoxicity, with abnormal liver function tests commonly seen."
       ],
       "action": [
-        "The food-avoidance list includes \"alcohol (strict)\" by default (displayed merged with fdg-001)",
         "If complete abstinence is not possible, discuss an acceptable amount with your doctor (UK rheumatologists' recommendations vary — individualize)",
-        "Liver function monitoring (linked to the lab items on the follow-up checklist)"
+        "Discuss liver monitoring with your doctor (the app does not auto-create lab items or reminders)"
       ],
-      "app_link": "food_avoid_items(seed: alcohol×strict); cross-linked within the itx-001 once-weekly item group"
+      "app_link": "No food_avoid_items seeds; no cross-link with itx-001"
     }
   },
   {
@@ -115,11 +111,8 @@
         "Health Canada: contraindicated in patients with hepatic impairment; not recommended for patients who are HBV/HCV positive or have pre-existing liver disease."
       ],
       "action": [
-        "Adding leflunomide → the follow-up checklist automatically suggests ALT monitoring (every 2 weeks × 6 months → every 8 weeks)",
-        "The food-avoidance list includes alcohol (strict) by default",
-        "When a history of liver disease / positive hepatitis B or C is entered, this entry raises a red_flag for the doctor"
       ],
-      "app_link": "checkup_items (automatic ALT interval suggestion); food_avoid_items(seed: alcohol×strict); together with the itx-005 sulfasalazine entry, part of the csDMARD medication key-points group"
+      "app_link": "No automatic ALT checkup suggestion; no alcohol seed; no csDMARD group"
     }
   },
   {
@@ -146,11 +139,10 @@
         "Upadacitinib patient education: Patients should avoid consuming grapefruit or grapefruit-containing products during upadacitinib treatment."
       ],
       "action": [
-        "Adding a JAK inhibitor (upadacitinib, etc.) → the food-avoidance list includes grapefruit (strict) by default",
         "Other drugs: check the \"Interactions\" section of the label / ask a pharmacist (do not assume every rheumatology drug is affected)",
         "Also watch foods containing pomelo/citrus ingredients (pomelo tea / jam)"
       ],
-      "app_link": "medications(risk_tags) cyp3a4-tagged drug addition trigger; food_avoid_items seed supply; displayed merged with the fdg-002 steroid grapefruit prompt"
+      "app_link": "No cyp3a4 tag reading (risk_tags column exists but is unused); no food-drug seeds; no merged display with fdg-002"
     }
   },
   {
@@ -176,11 +168,10 @@
         "Unverified: an existing excerpt in this entry states \"nutrition review summary: for people on long-term glucocorticoids, optimizing calcium intake to 1000–1200 mg/day and vitamin D to 600–800 IU/day is recommended\"; the specific article and source of that review could not be verified this time, so it is not treated as a traceable citation. 1000–1200 mg/day, vitamin D 600–800 IU/day, and maintain adequate protein intake."
       ],
       "action": [
-        "Recipe tags: prioritize high_calcium / high_protein recommendations (for long-term steroid users)",
         "Nutrient plan: whether to supplement calcium + vitamin D follows the doctor's orders (a follow-up visit topic)",
         "Weight management in parallel (linked to weight_logs)"
       ],
-      "app_link": "recipes tag linkage; supplements (calcium / vitamin D) suggestion items; cross-linked within the fdg-002 group"
+      "app_link": "No recipe tag linkage; no supplement suggestions; no cross-link with fdg-002"
     }
   }
 ]

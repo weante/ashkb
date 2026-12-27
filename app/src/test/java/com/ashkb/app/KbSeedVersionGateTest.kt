@@ -87,6 +87,10 @@ class KbSeedVersionGateTest {
         // 16 = v1.3.8（审查报告 B17/B19）：`emr-002` 删去没有入口的「medication_changes(pause) 快捷登记」；
         // `itx-010` 补 ACR 2022 Table 5 的 JAK 抑制剂窗口（前 1 周 / 后 4 周），中英同步；只动 itx、emr 两份。
         16 to "581ee5b6c5881663b260e4481e79e0652b5b28435476d8cac8055804b23fb76c",
+        // 17 = v1.3.12（审查报告 B17 余量）：51 条中英知识库的「app 行为承诺」逐条核对后的最小修改——
+        // 47 条 WRONG 共 92 处文案：无入口的引导删除或改为如实描述，app_link 改为应用现状；
+        // `itx-012` 非活疫苗提示保留为医嘱提醒句。五个中英种子全部有改动。
+        17 to "fd66a2e68761491c5f29f1f229215666f98043b4d4cd5ecf94de74f1b37a2919",
     )
 
     /** 单测工作目录是模块目录（`app/`），与 `MedicationInteractionChainTest` 同一约定。 */

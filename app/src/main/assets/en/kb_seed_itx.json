@@ -56,12 +56,12 @@
         "FDA Boxed Warning: HUMIRA should be discontinued if a patient develops a serious infection or sepsis during treatment."
       ],
       "action": [
-        "Complete tuberculosis screening (T-SPOT or PPD) before starting or continuing a TNF inhibitor — corresponds to the tuberculosis screening periodic item on the follow-up checklist",
+        "Complete TB screening (T-SPOT or PPD) before starting or continuing a TNF inhibitor — the follow-up page offers a one-tap add of the “TB screening (T-SPOT / PPD)” item (not created automatically)",
         "With fever (≥38.5 °C or persistent fever), contact your doctor before pausing the injections — linked to the infection_fever emergency workflow",
         "Seek medical attention promptly for suspicious tuberculosis symptoms such as persistent cough, night sweats or weight loss",
-        "This app automatically shows a \"contact your doctor first\" alert on fever days in the injection card"
+        "When injection-day temperature is ≥38.0 °C, the app shows a confirmation before check-in: “Today’s temperature is X °C — still record the injection?” (advisory only; the text does not say contact your doctor first)"
       ],
-      "app_link": "checkup_items(tb_screen); emergency card infection_fever linkage; vitals.temperature threshold trigger"
+      "app_link": "checkup_items (TB screening seed, manual one-tap add); fever alert kbRef emr-002; pre-injection temperature confirmation (InjectionFever, ≥38.0, generic)"
     }
   },
   {
@@ -88,11 +88,11 @@
         "Warfarin sodium label Highlights (the original uses the generic name): WARFARIN SODIUM can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients."
       ],
       "action": [
-        "Monitor INR as prescribed while both drugs are on the medication list (corresponds to the lab periodic item on the follow-up checklist)",
+        "Monitor INR as advised by your doctor while both drugs are used (the app does not provide an INR trend or auto-create lab items)",
         "Watch for bleeding signs: bruising, bleeding gums, black stools, blood in urine — contact your doctor immediately if any of these appear",
         "Trigger this check before adding any NSAID (including over-the-counter ibuprofen)"
       ],
-      "app_link": "medications cross-check when adding nsaid/warfarin; linked to the lab_results INR trend view"
+      "app_link": "medications nsaid/warfarin interaction check on add/edit; lab_results trends cover only ESR / CRP, no INR"
     }
   },
   {
@@ -122,9 +122,8 @@
       "action": [
         "Whether both drugs need to be taken together and how long the corticosteroid course should last — ask your doctor explicitly at follow-up; do not extend it on your own",
         "While both are on the list, watch for gastric warning symptoms: epigastric pain, black stools, vomiting blood — seek medical care immediately",
-        "When both drugs coexist, this app shows a \"gastric protection watch\" note on the medication card; it does not replace medical advice"
       ],
-      "app_link": "medications risk tag gi_bleed linkage; together with fdg-001 (alcohol) forms the gastric protection alert group"
+      "app_link": "medications nsaid + glucocorticoid interaction check (MedEdit checklist); no gi_bleed tag; no gastro-protection group"
     }
   },
   {
@@ -155,11 +154,10 @@
       "action": [
         "Swallow the tablet whole after meals (do not crush it); take in evenly divided doses",
         "Drink enough water every day; tell your doctor promptly if urination becomes uncomfortable",
-        "Blood counts before treatment and every 2 weeks for the first three months — corresponds to setting a lab periodic item on the follow-up checklist (this app schedules the reminder automatically)",
-        "Contraindicated in people with a known sulfonamide / salicylate allergy — cross-checked against allergy history on entry",
+        "Have a blood count before treatment and every 2 weeks for the first three months — confirm with your doctor; the app does not auto-create lab items or reminders",
         "Seek medical care immediately for an unexplained rash, sore throat or fever (the warning combination for blood abnormalities) and have blood tests done"
       ],
-      "app_link": "checkup_items(blood count q2w×3 months auto-suggested); profile.allergies sulfonamide cross-check"
+      "app_link": "medications sulfasalazine interaction check; no automatic checkup_items suggestion; no profile.allergies sulfonamide cross-check"
     }
   },
   {
@@ -186,11 +184,11 @@
         "BSR (British Society for Rheumatology) recommendation: patients on methotrexate are coprescribed a minimum dose of 5 mg folic acid once a week. The original source of this BSR recommendation could not be verified this time (two PubMed searches returned no match), so it is marked unverified; the same folic acid dose recommendation is supported by the 3E Initiative above (PMID 19033291)."
       ],
       "action": [
-        "When methotrexate is entered, the app suggests recording \"folic acid\" under nutrients (dose and days per medical advice; commonly on days other than the methotrexate day)",
+        "The app does not prompt you to record folic acid when adding methotrexate; you can add it yourself under Supplements (dose and timing per your doctor)",
         "Confirm the folic acid regimen at follow-up (whether to take it / the dose / which day)",
         "This entry gives no specific dose recommendation — follow medical advice"
       ],
-      "app_link": "supplements suggested item; linked to the medications(methotrexate) add flow"
+      "app_link": "No supplement suggestions; itx-006 appears in the checklist only when folic acid is already on the medication/supplement list"
     }
   },
   {
@@ -218,9 +216,9 @@
       "action": [
         "Same monitoring rhythm as the sulfasalazine entry: check blood counts regularly during long-term treatment",
         "Ask at follow-up whether folic acid supplementation is needed (the label states it can be corrected with folic acid / folinic acid)",
-        "When sulfasalazine is entered, this entry and the sulfasalazine entry are shown together"
+        "Adding sulfasalazine does not show this entry; it appears in the checklist only when folic acid is already recorded as a medication or supplement"
       ],
-      "app_link": "forms the sulfasalazine key-points group with itx-005; checkup_items(blood count)"
+      "app_link": "Not grouped with itx-005; no blood-count checkup item"
     }
   },
   {
@@ -250,7 +248,7 @@
         "If both drugs must continue, confirm a gastric protection plan at follow-up (whether to add a gastroprotective drug is a medical decision)",
         "This check is triggered when an SSRI medicine is entered"
       ],
-      "app_link": "medications cross-check on addition; part of the gastric protection alert group with itx-004 / fdg-001"
+      "app_link": "medications nsaid + ssri interaction check (both must be on the list); no gastro-protection group"
     }
   },
   {
@@ -280,9 +278,8 @@
       "action": [
         "\"One is not enough\" is a follow-up topic, not a reason to add a drug — poorly controlled pain is itself an indication to see your doctor (linked to R08)",
         "Include OTC painkillers (ibuprofen bought at the pharmacy and the like) in the medication list too",
-        "When any member of the gastric protection alert group (this entry plus the related food–drug and aspirin-combination entries) is triggered, the whole group is shown"
       ],
-      "app_link": "medications anti-inflammatory drug count (≥2 drugs active simultaneously triggers the whole group); group-level warning bar on the \"My - Medications\" page"
+      "app_link": "medications checklist: this entry shows when ≥2 anti-inflammatory drugs are active (only in the med edit form); no group-level warning bar and no “My › Medications” page (the entry is “Med list”)"
     }
   },
   {
@@ -311,11 +308,11 @@
         "2015 review: One thing that is definite is that live vaccines are contraindicated during treatment with these agents."
       ],
       "action": [
-        "Add a live vaccine record → if the medication list contains a biologic (TNF inhibitor or JAK inhibitor): this entry is shown and physician confirmation is required first",
+        "Saving a live-vaccine record with doctor confirmation = pending creates a high-severity alert; no pop-up and no forced confirmation; independent of whether biologics are on the list",
         "Non-live vaccines (inactivated / recombinant) are not restricted by this entry (ACR: may be given as usual)",
         "Vaccination timing window prompt: TNF inhibitors — last injection → wait 1 dosing interval → vaccinate → resume 4 weeks later; JAK inhibitors — hold 1 week before vaccination → vaccinate → resume 4 weeks later (confirm with your physician)"
       ],
-      "app_link": "vaccine_records entry validation (live × biologic active → mandatory doctor_confirm); checkup_items vaccine item; vaccine topic on the follow-up preparation page"
+      "app_link": "vaccine_records entry check (LIVE × doctor_confirm=pending → alert); no vaccine checkup items; no vaccine agenda item on the follow-up prep page"
     }
   },
   {
@@ -344,10 +341,10 @@
       ],
       "action": [
         "Both drugs on the list → prompt \"the combination is common; monitor blood counts and liver and kidney function as prescribed\" — neither alarmist nor hiding the warning",
-        "Follow-up checklist linkage: the blood count / liver and kidney cycles for MTX users are scheduled as usual (same pattern as the sulfasalazine entry)",
+        "With the follow-up list: the app does not auto-schedule blood count/liver-kidney items for MTX users",
         "This entry is not an \"avoid the combination\" recommendation — in AS clinical practice MTX + NSAIDs commonly coexist, and the app does not make decisions for your doctor"
       ],
-      "app_link": "medications dual-drug detection (MTX active + NSAID active → medium alert card); checkup_items(lab) linkage"
+      "app_link": "medications two-drug check (MTX active + NSAID active → checklist entry); no checkup_items(lab) linkage"
     }
   },
   {
@@ -377,12 +374,12 @@
         "ACR 2022 body text: For patients with RMD, holding immunosuppressive medication for an appropriate period before and 4 weeks after live attenuated virus vaccination is conditionally recommended. (Table 5: Glucocorticoids — 4 weeks before vaccination / 4 weeks after vaccination)"
       ],
       "action": [
-        "When a corticosteroid is on the medication list and a non-live vaccine (other than influenza) is entered → show this entry; confirm with your doctor whether the \"prednisone equivalent ≥20 mg/day\" threshold is met (this app does not parse doses; see the wording note below)",
-        "When a corticosteroid is on the list and a live vaccine is entered → show this entry + physician confirmation; this is a class-level recommendation independent of corticosteroid dose",
+        "The app currently gives no prompt for non-live vaccines; confirm with your doctor whether the \"prednisone equivalent ≥20 mg/day\" threshold is met (this app does not parse doses; see the wording note below)",
+        "Recording a live vaccine while on steroids creates the live-vaccine alert (the same alert for everyone, not steroid-specific); this entry is not triggered",
         "Note: ACR's \"≥20 mg/day\" is only a dose condition, and a full-text search of the guideline for \"14 days\" returns 0 hits — there is no such thing as \"must be used continuously for 2 weeks\"; the older title's \"more than 2 weeks / ≥14 days\" has been removed from this entry",
         "Honest wording: this app does not parse mg/day and cannot convert to equivalent doses (the older wording \"dose and duration taken automatically from the medication list\" did not match the implementation and has been deleted); ACR's * footnote is Or the equivalent dose of any other glucocorticoid formulation"
       ],
-      "app_link": "vaccine_records × medications corticosteroid combination validation (prompt whenever a corticosteroid is on the list; the dose is judged by the doctor); forms the two-entry vaccine group with itx-010 (biologic / corticosteroid trigger conditions)"
+      "app_link": "itx-012 appears in the checklist only when editing a steroid (glucocorticoid_high_dose × live_vaccine); no vaccine_records joint check"
     }
   },
   {
@@ -411,10 +408,8 @@
       ],
       "action": [
         "Dual-class detection on the medication list → prompt \"intensify blood pressure monitoring when starting an NSAID\" (required by the FDA text)",
-        "Link the vitals blood pressure item to the medication list: when an NSAID or an antihypertensive is added, generate a suggestion for more frequent BP monitoring (a follow-up topic)",
-        "Elderly / renal impairment users (profile flag) → the risk is displayed upgraded to high"
       ],
-      "app_link": "medications dual-class detection; vitals(bp) monitoring suggestion; follow-up topic generation (linked to the edu-001 cardiovascular group)"
+      "app_link": "medications two-class check (nsaid + antihypertensive); vitals has BP fields but no linkage; no visit agenda items; profile has no age/renal fields"
     }
   },
   {
@@ -442,11 +437,10 @@
         "AAFP (American Academy of Family Physicians) PUD review the URL of the specific article could not be verified, so it is marked unverified: Recommended therapies for preventing PUD in these patients include misoprostol and proton pump inhibitors."
       ],
       "action": [
-        "High-risk features met (age / ulcer history / concomitant corticosteroid or anticoagulant / high dose) → a follow-up topic \"is a gastric protection plan needed?\" is generated automatically",
         "The app does not advise buying a PPI to take long-term on your own — it should be prescribed by a doctor (long-term PPI use itself raises deprescribing issues)",
         "This is a positive entry: combining is protection, not risk — payload.risk_level=low with positive_interaction flagged"
       ],
-      "app_link": "follow-up topic generation; gastric protection group display linkage (positive entry within the group); medications high-risk feature calculation"
+      "app_link": "Positive interaction entry appears only when both an NSAID and a PPI are on the list; no high-risk computation, no visit agenda items, no gastro-protection group"
     }
   },
   {
@@ -475,11 +469,10 @@
         "FDA: Do not take FOSAMAX at bedtime or before getting up for the day."
       ],
       "action": [
-        "medication_plans generation rule: the alendronate check-in is placed in a separate \"after getting up in the morning\" slot (before breakfast and morning medicines)",
-        "Automatic detection of conflicts with calcium supplement check-in times in supplements (alert if the interval is <30 min)",
+        "Timing conflicts between supplements (e.g. calcium) and medications get a generic prompt from SupplementTiming; there is no <30 min check-in conflict detection specific to this entry",
         "FDA warning in parallel: chest pain / new or worsening heartburn / difficulty swallowing after taking the dose → stop the drug and contact your doctor (red_flag)"
       ],
-      "app_link": "medication_plans morning slot rule; supplements conflict detection; medications(osteoporosis tag group)"
+      "app_link": "No medication_plans early-morning slot rule; no osteoporosis tag group; SupplementTiming only gives generic supplement-medication conflict prompts"
     }
   }
 ]

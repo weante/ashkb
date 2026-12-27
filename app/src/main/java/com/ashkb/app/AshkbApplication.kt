@@ -394,7 +394,14 @@ class AshkbApplication : Application() {
           * （接种前 1 周、接种后 4 周）——JAK 药单经 `biologic` 家族键命中本条，原标题只写了 TNF 的「1 个给药间隔」；
           * 标题 / 摘要 / action 同步改为「TNF 抑制剂 1 个给药间隔、JAK 抑制剂 1 周、接种后均 4 周」。中英同步。
           */
-        internal const val KB_SEED_VERSION = 16
+        /**
+         * 17 = v1.3.12（审查报告 B17 余量）：kb-promise-audit 逐条核了 51 条中英知识库的「app 行为承诺」——
+         * 4 条 OK、47 条 WRONG，共 92 处文案按「最小修改」改：action / steps 里没有入口的引导（复诊议题、
+         * 忌口清单种子、食谱标签、运动模板分区、自动弹卡…）删除或改为如实描述；app_link 改成「应用现状」；
+         * condition / note / red_flag 同口径。其中 `itx-012` 的「非活疫苗提示」保留为医嘱提醒句（不删）。
+         * 只改用户可见文案，结构、条数、来源链接未动；`fdg-004` 三条 action 全删后为空数组（UI 隐藏该节）。
+         */
+        internal const val KB_SEED_VERSION = 17
 
         private const val PREFS = "app_prefs"
         private const val KEY_SEED_VERSION = "kb_seed_version"
