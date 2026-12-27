@@ -85,6 +85,11 @@
             android:name=".reminder.SupplementReminderReceiver"
             android:exported="false" />
 
+        <!-- v1.3.14（P1-1）：每日续排锚点闹钟触发 -->
+        <receiver
+            android:name=".reminder.DailyAnchorReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".reminder.BootReceiver"
             android:exported="true">
@@ -94,6 +99,8 @@
                 <!-- P5 可靠性：系统时间 / 时区变更后 RTC 闹钟失效，必须重排 -->
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <!-- v1.3.14（P1-1）：跨日后补一次全量续排 -->
+                <action android:name="android.intent.action.DATE_CHANGED" />
                 <!-- P5 可靠性：精确闹钟权限回授后从 setWindow 升级回 setExact -->
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>

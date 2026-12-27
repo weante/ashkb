@@ -89,10 +89,11 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.nextEscalationAt(base, LocalDateTime.now()), escalation + 1
                 )
             }
-            // v1.0.60 B8：免打扰时段静默投递（不响不震，通知栏仍可见）
-            val silent = NotificationHelper.isInDndNow(context)
             // v1.0.61 B9：末级升级 → 强提醒（全屏 Intent）。（`strong` 的说明见 NotificationHelper）
             val strong = !snooze && ReminderScheduler.isStrongEscalation(escalation)
+            // v1.0.60 B8：免打扰时段静默投递（不响不震，通知栏仍可见）
+            // v1.3.14（P2-8）：末级强提醒是「漏服最后一道防线」，不受免打扰静音降级——照常响铃/震动。
+            val silent = !strong && NotificationHelper.isInDndNow(context)
             NotificationHelper.postMedReminder(
                 context, medId, slotKey, slotTime, slotDate, med.name, med.dose, escalation, silent, strong
             )

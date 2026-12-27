@@ -49,6 +49,8 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> true
             // 用户手动改时钟 / 换时区：已排的 RTC 闹钟时刻全部失效
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> true
+            // v1.3.14（P1-1）：跨日也补一次全量续排（部分 ROM 会发 DATE_CHANGED；没有的靠每日锚点）
+            Intent.ACTION_DATE_CHANGED -> true
             // Android 12+：用户从系统设置回授精确闹钟权限 → 从 setWindow 升级回 setExact
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> true
             else -> false

@@ -39,6 +39,11 @@ object ExerciseReminderScheduler {
 
     data class Slot(val date: LocalDate, val escalation: Int, val fire: LocalDateTime)
 
+    /** v1.3.14（P2-5）：该槽位的计划触发时刻（接收器宽限窗验真用，与 [slotsFor] 同一公式）。 */
+    fun scheduledAt(date: LocalDate, escalation: Int): LocalDateTime =
+        LocalDateTime.of(date, LocalTime.of(BASE_HOUR, BASE_MINUTE))
+            .plusMinutes(ESCALATION_STEP_MINUTES * escalation)
+
     /**
      * 纯函数：排**今日 + 明日**的 18:00 首次提醒与 20:00 / 22:00 升级重查（仅未过点）。
      *  - plan == null || !plan.isActive → 不排

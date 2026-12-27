@@ -19,6 +19,7 @@ import com.ashkb.app.domain.KbSeedRefresh
 import com.ashkb.app.domain.LabBoundaryTolerance
 import com.ashkb.app.reminder.BasdaiReminderScheduler
 import com.ashkb.app.reminder.CheckupReminderScheduler
+import com.ashkb.app.reminder.DailyRescheduleAnchor
 import com.ashkb.app.reminder.EmergencyLockscreenPublisher
 import com.ashkb.app.reminder.ExerciseReminderScheduler
 import com.ashkb.app.reminder.MissedDoseReminder
@@ -37,12 +38,23 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
 class AshkbApplication : Application() {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * v1.3.14（P2-4）：全部提醒链重排的互斥门。
+     *
+     * 开机广播与冷启动是两条并发路径（还有回前台续排）：两者都会先 cancelAllFuture 再逐个
+     * 重排——若 A 刚取消完、B 也取消后又排好，A 的取消可能把 B 刚排的闹钟清掉。串行化后
+     * 「一轮重排」的读-改-写不再互相穿插。
+     */
+    private val rescheduleGate = Mutex()
 
     /**
      * 启动期例行工作的句柄（[onCreate] 里那批异步初始化）。
@@ -198,6 +210,16 @@ class AshkbApplication : Application() {
         today: LocalDate,
         now: LocalDateTime,
         purgeGhostSlots: Boolean,
+    ): ReminderHealth.RunReport = rescheduleGate.withLock {
+        rescheduleAllChainsLocked(db, meds, today, now, purgeGhostSlots)
+    }
+
+    private suspend fun rescheduleAllChainsLocked(
+        db: AppDatabase,
+        meds: List<Medication>,
+        today: LocalDate,
+        now: LocalDateTime,
+        purgeGhostSlots: Boolean,
     ): ReminderHealth.RunReport {
         // 启动即重排未来 7 天闹钟（覆盖跨日 / 杀后台遗漏）
         // v1.0.43：带上「今日已打卡槽位」——rescheduleAll 会重建今日未打卡槽位尚未到时的
@@ -286,6 +308,11 @@ class AshkbApplication : Application() {
         runCatching {
             healthRepository.checkFlareDayAlert(today)
             healthRepository.checkReviewDue(today.toString())
+        }
+        // v1.3.14（P1-1）：每天固定时刻的「每日续排锚点」——每次都重注册下一次（固定
+        // requestCode 幂等）。不加这一条，7 天滚动窗口滑完后所有提醒链都断掉。
+        runCatching { DailyRescheduleAnchor.schedule(this, now) }.onFailure {
+            Log.w("ASHKB", "daily reschedule anchor failed", it)
         }
         return report
     }

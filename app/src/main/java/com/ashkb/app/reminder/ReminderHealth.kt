@@ -14,35 +14,43 @@ import java.time.format.DateTimeFormatter
  *
  * 本台账只做一件事：把注册尝试与失败落盘，供自检页展示与事后排查。
  * **纯本地、不上报**，与项目「零网络」红线一致。
+ *
+ * v1.3.14（P2-6）：原先 [AlarmRegister] 用进程内累计计数器 + `persist` 落盘——进程重启后
+ * 计数器归零，下一次成功就会把上一进程的失败记录冲掉；成功后也不清 `lastError`。
+ * 现在改为**按轮**落盘（[persistRound]）：每次 `reschedule` 结束都把该轮 [RunReport]
+ * 原样写进 prefs，[snapshot] 读到的就是「最近一轮」的独立结论，与进程存活无关。
  */
 object ReminderHealth {
     private const val PREF = "reminder_health"
-    private const val K_AT = "last_run_at"
-    private const val K_SOURCE = "last_source"
-    private const val K_ATTEMPTED = "last_attempted"
-    private const val K_FAILED = "last_failed"
-    private const val K_ERROR = "last_error"
+    private const val K_ROUND_AT = "last_round_at"
+    private const val K_ROUND_SOURCE = "last_round_source"
+    private const val K_ROUND_ATTEMPTED = "last_round_attempted"
+    private const val K_ROUND_FAILED = "last_round_failed"
+    private const val K_ROUND_ABORTED = "last_round_aborted"
+    private const val K_ROUND_ERROR = "last_round_error"
+    private const val K_ROUND_FALLBACK = "last_round_fallback"
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("MM-dd HH:mm")
 
-    /** 自检页展示用的快照。 */
+    /** 自检页展示用的快照（**最近一轮重排**，见 [persistRound]）。 */
     data class Snapshot(
         val at: String?,
         val source: String?,
         val attempted: Int,
         val failed: Int,
         val lastError: String?,
+        val aborted: Boolean = false,
+        val fallback: Int = 0,
     ) {
-        /** 有失败即需用户注意（自检页据此显示红项）。 */
-        val hasFailure: Boolean get() = failed > 0
+        /** 有失败（或整轮被中断）即需用户注意（自检页据此显示红项）。 */
+        val hasFailure: Boolean get() = failed > 0 || aborted
     }
 
     /**
      * v1.2.11（缺陷工单 B09）：**一轮重排**的注册结果。
      *
-     * 与 [Snapshot] 的分工：快照是**跨轮次累计**台账（自检页展示「最近一次重排」的累计尝试/失败），
-     * 它回答不了「刚才这次保存有没有把提醒排上」——而这正是 B09 要回答的问题。原实现里
-     * 保存路径把整段重排 `runCatching` 掉，于是「数据存进去了、提醒没排上」全程无声。
+     * 与 [Snapshot] 的分工：快照是**最近一轮**的落盘记录（自检页展示用），
+     * 它回答不了「刚才这次保存有没有把提醒排上」——而这正是 B09 要回答的问题。
      *
      * [attempted] 为 0 表示这一轮**没有需要排的槽位**（药单为空、补剂改成每周、全部已打卡），
      * 这不是失败，[ok] 仍为 true。
@@ -52,6 +60,8 @@ object ReminderHealth {
         val failed: Int,
         val aborted: Boolean = false,
         val firstError: String? = null,
+        /** v1.3.14（P2-6）：本轮走了非精确闹钟回退（`setAndAllowWhileIdle`）的槽位数。 */
+        val fallback: Int = 0,
     ) {
         /**
          * 这一轮是否全部排上。
@@ -72,22 +82,26 @@ object ReminderHealth {
     fun snapshot(context: Context): Snapshot {
         val p = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         return Snapshot(
-            at = p.getString(K_AT, null),
-            source = p.getString(K_SOURCE, null),
-            attempted = p.getInt(K_ATTEMPTED, 0),
-            failed = p.getInt(K_FAILED, 0),
-            lastError = p.getString(K_ERROR, null),
+            at = p.getString(K_ROUND_AT, null),
+            source = p.getString(K_ROUND_SOURCE, null),
+            attempted = p.getInt(K_ROUND_ATTEMPTED, 0),
+            failed = p.getInt(K_ROUND_FAILED, 0),
+            lastError = p.getString(K_ROUND_ERROR, null),
+            aborted = p.getBoolean(K_ROUND_ABORTED, false),
+            fallback = p.getInt(K_ROUND_FALLBACK, 0),
         )
     }
 
-    /** 由 [AlarmRegister] 调用；每次注册尝试后落盘（`apply` 异步，代价可忽略）。 */
-    internal fun persist(context: Context, source: String, attempted: Int, failed: Int, lastError: String?) {
+    /** 由 [AlarmRegister.reschedule] 在一轮结束时调用；把本轮结论原样落盘（`apply` 异步）。 */
+    internal fun persistRound(context: Context, source: String, report: RunReport) {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-            .putString(K_AT, LocalDateTime.now().format(TIME_FMT))
-            .putString(K_SOURCE, source)
-            .putInt(K_ATTEMPTED, attempted)
-            .putInt(K_FAILED, failed)
-            .putString(K_ERROR, lastError)
+            .putString(K_ROUND_AT, LocalDateTime.now().format(TIME_FMT))
+            .putString(K_ROUND_SOURCE, source)
+            .putInt(K_ROUND_ATTEMPTED, report.attempted)
+            .putInt(K_ROUND_FAILED, report.failed)
+            .putBoolean(K_ROUND_ABORTED, report.aborted)
+            .putString(K_ROUND_ERROR, report.firstError)
+            .putInt(K_ROUND_FALLBACK, report.fallback)
             .apply()
     }
 }

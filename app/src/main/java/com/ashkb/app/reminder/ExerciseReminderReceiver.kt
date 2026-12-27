@@ -32,12 +32,19 @@ class ExerciseReminderReceiver : BroadcastReceiver() {
         goAsyncWithWake(context, "exercise") {
             val db = AppDatabase.get(context)
             val today = LocalDate.now()
-            // 跨日残留兜底：extra date ≠ 今日 → 取消
-            if (dateStr != today.toString()) {
+            // v1.3.14（P2-5）：按 extra 的**槽位日**验真，不再按触发日——闹钟被 Doze 拖到
+            // 次日凌晨才放出来时，旧写法会把本该响的提醒当跨日残留撤下。宽限窗 90 分钟。
+            val parsedDate = runCatching { LocalDate.parse(dateStr) }.getOrNull()
+            if (parsedDate == null) {
                 NotificationHelper.cancelExercise(context, dateStr, escalation)
                 return@goAsyncWithWake
             }
-            val hasLogged = db.exerciseLogDao().byDate(today.toString()).isNotEmpty()
+            val scheduled = ExerciseReminderScheduler.scheduledAt(parsedDate, escalation)
+            if (dateStr != today.toString() && !TriggerGrace.within(scheduled)) {
+                NotificationHelper.cancelExercise(context, dateStr, escalation)
+                return@goAsyncWithWake
+            }
+            val hasLogged = db.exerciseLogDao().byDate(dateStr).isNotEmpty()
             if (hasLogged) {
                 NotificationHelper.cancelExercise(context, dateStr, escalation)
                 return@goAsyncWithWake

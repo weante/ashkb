@@ -532,6 +532,13 @@
     <string name="reminder_selfcheck_title">提醒可靠性自检</string>
     <string name="reminder_check_states">各项状态</string>
     <string name="reminder_alarm_registration">闹钟注册（最近一次重排）</string>
+    <string name="reminder_channel_status">提醒渠道</string>
+    <string name="notification_off_banner_title">通知已被关闭</string>
+    <string name="notification_off_banner_body">提醒通知发不出去：系统通知权限被拒或通知总开关被关。请到系统设置里为本应用重新开启通知，否则到点不会提醒。</string>
+    <string name="notification_off_banner_action">去通知设置</string>
+    <string name="reminder_channel_silenced">已静音：%1$s——请到系统通知设置里重新开启</string>
+    <string name="reminder_alarm_fallback">闹钟精度：部分回退为不精确</string>
+    <string name="reminder_alarm_fallback_desc">本轮 %1$d 个槽位走了非精确闹钟回退——省电模式下可能晚数小时，建议开启「精确闹钟」权限</string>
     <string name="reminder_alarm_none">尚未重排过——打开应用或改药单后会写入台账</string>
     <string name="reminder_alarm_ok">尝试注册 %1$d 个 · 无失败（%2$s）</string>
     <string name="reminder_alarm_failed">⚠️ 尝试注册 %1$d 个 · 失败 %2$d 个（最近：%3$s）——提醒可能不会响，请检查系统「精确闹钟」与小米权限管理</string>

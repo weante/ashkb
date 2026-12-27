@@ -36,18 +36,6 @@ import kotlinx.coroutines.CancellationException
  */
 internal object AlarmRegister {
 
-    /**
-     * 累计台账（跨轮次）用的计数器。
-     *
-     * **刻意保持非线程安全**：它服务的是 [ReminderHealth] 的「最近一次重排」展示，
-     * 语义本就是近似值（多链并行时后写的覆盖先写的）。真正需要精确的**单轮**计数走
-     * [current] 的 `ThreadLocal`，两者互不干扰。
-     */
-    private var source: String = "?"
-    private var attempted: Int = 0
-    private var failed: Int = 0
-    private var lastError: String? = null
-
     /** 一轮重排内的注册计数（B09）。可变、非线程安全——只在 [reschedule] 的 block 内、单线程上使用。 */
     internal class RunTally {
         var attempted: Int = 0
@@ -56,12 +44,16 @@ internal object AlarmRegister {
             private set
         var firstError: String? = null
             private set
+        /** v1.3.14（P2-6）：本轮走了非精确闹钟回退（`setAndAllowWhileIdle`）的槽位数。 */
+        var fallback: Int = 0
+            private set
 
         private var aborted: Boolean = false
 
         /** 记一次注册结果；失败时保留**首个**错误（后续失败通常同因，首个最有诊断价值）。 */
-        fun record(ok: Boolean, error: String?) {
+        fun record(ok: Boolean, error: String?, degraded: Boolean = false) {
             attempted++
+            if (degraded) fallback++
             if (ok) return
             failed++
             if (firstError == null) firstError = error
@@ -78,6 +70,7 @@ internal object AlarmRegister {
             failed = failed,
             aborted = aborted,
             firstError = firstError,
+            fallback = fallback,
         )
     }
 
@@ -103,7 +96,6 @@ internal object AlarmRegister {
         val tally = RunTally()
         val prev = current.get()
         current.set(tally)
-        this.source = source
         try {
             block()
         } catch (e: CancellationException) {
@@ -114,7 +106,10 @@ internal object AlarmRegister {
         } finally {
             current.set(prev)
         }
-        return tally.toReport()
+        val report = tally.toReport()
+        // v1.3.14（P2-6）：按轮落盘——快照读到的永远是「最近一轮」的独立结论（进程重启不丢）。
+        ReminderHealth.persistRound(context, source, report)
+        return report
     }
 
     fun set(
@@ -125,8 +120,9 @@ internal object AlarmRegister {
         exact: Boolean,
         source: String,
     ): Boolean {
-        this.source = source
-        attempted++
+        // v1.3.14（P2-6）：是否走了非精确闹钟回退（exact=false 或 SecurityException 当场降级）
+        var degraded = !exact
+        var error: String? = null
         val result = runCatching {
             if (exact) {
                 try {
@@ -134,6 +130,7 @@ internal object AlarmRegister {
                 } catch (denied: SecurityException) {
                     // v1.3.13（P1-3）：授权在「查 canScheduleExactAlarms」到「真正注册」之间被收回时，
                     // 旧实现只记一次失败就放弃。这里当场降级重试一次——照常响，只是不精确。
+                    degraded = true
                     CrashLogger.recordNonFatal(context, "精确闹钟被拒，降级为免待机唤醒（$source）", denied)
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
                 }
@@ -143,19 +140,14 @@ internal object AlarmRegister {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             }
         }.fold(
-            onSuccess = {
-                ReminderHealth.persist(context, source, attempted, failed, lastError)
-                true
-            },
+            onSuccess = { true },
             onFailure = { e ->
-                failed++
-                lastError = e.message ?: e.javaClass.simpleName
+                error = e.message ?: e.javaClass.simpleName
                 CrashLogger.recordNonFatal(context, "闹钟注册失败（$source）", e)
-                ReminderHealth.persist(context, source, attempted, failed, lastError)
                 false
             },
         )
-        current.get()?.record(result, if (result) null else lastError)
+        current.get()?.record(result, error, degraded)
         return result
     }
 }

@@ -92,7 +92,10 @@ import com.ashkb.app.domain.SupplementLogStatus
 import com.ashkb.app.domain.SupplementTodayPlan
 import com.ashkb.app.domain.SupplementTodaySlot
 import com.ashkb.app.domain.TodayMedsEmpty
+import com.ashkb.app.reminder.NotificationHelper
 import com.ashkb.app.reminder.SupplementReminderScheduler
+import com.ashkb.app.reminder.SystemSetupGuides
+import com.ashkb.app.ui.GlobalMessages
 import com.ashkb.app.ui.components.AlertBanner
 import com.ashkb.app.ui.components.DisclaimerNote
 import com.ashkb.app.ui.components.EmptyState
@@ -220,6 +223,9 @@ fun TodayScreen(
                 scheduledCount = items.count { !it.isPrn },
             )
         }
+
+        // v1.3.14（P2-7）：通知被拒 / 总开关被关后，今日页顶部常驻入口——一键去系统通知设置
+        item { NotificationOffBanner() }
 
         // ---- v1.0.65 B12：极简模式横幅（发作期输入减负；退出入口就在此处）----
         item { MinimalModeBanner(vm = vm, visible = isMinimal) }
@@ -536,6 +542,42 @@ private fun MinimalModeBanner(vm: TodayViewModel, visible: Boolean) {
         onAction = { vm.exitMinimalMode() },
         // 不可见时整块不占位（AnimatedVisibility 收起），与旧实现的 `if (isMinimal)` 等效
         visible = visible,
+    )
+}
+
+/**
+ * v1.3.14（P2-7）：**通知发不出来时的常驻横幅**。
+ *
+ * 旧实现只在冷启动那一刻请求一次 POST_NOTIFICATIONS（被拒后不再弹窗，也不再提），
+ * 用户之后只能自己想起去系统设置——「提醒没响」的根因有一半在这里。
+ * 现在今日页顶部按 [NotificationHelper.canPost]（33+ 权限 + 总开关同口径）常驻一条告警，
+ * 回前台（ON_RESUME）重读状态；点按钮直接进本应用的通知设置页。
+ */
+@Composable
+private fun NotificationOffBanner() {
+    val context = LocalContext.current
+    val settingsOpenFailed = stringResource(R.string.settings_open_failed)
+    var canPost by remember { mutableStateOf(NotificationHelper.canPost(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) canPost = NotificationHelper.canPost(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    AlertBanner(
+        tone = StatusTone.Warning,
+        icon = Icons.Rounded.WarningAmber,
+        title = stringResource(R.string.notification_off_banner_title),
+        body = stringResource(R.string.notification_off_banner_body),
+        actionLabel = stringResource(R.string.notification_off_banner_action),
+        onAction = {
+            if (!SystemSetupGuides.openNotificationSettings(context)) {
+                GlobalMessages.post(settingsOpenFailed)
+            }
+        },
+        visible = !canPost,
     )
 }
 

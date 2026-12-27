@@ -52,6 +52,13 @@ object SystemSetupGuides {
     fun openExactAlarmSettings(context: Context): Boolean =
         openAppSettings(context, Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
 
+    /** v1.3.14（P2-7）：打开本应用的「通知设置」页。 */
+    fun openNotificationSettings(context: Context): Boolean = runCatching {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        })
+    }.isSuccess
+
     /**
      * v1.0.71：打开「强提醒（全屏）」设置页。
      *

@@ -84,6 +84,13 @@ fun ReminderCheckScreen(onBack: () -> Unit) {
                     if (state.notifOk) stringResource(R.string.permission_granted) else stringResource(R.string.reminder_no_permission),
                     state.notifOk,
                 )
+                // v1.3.14（P2-6）：总开关开着也可能单条渠道被静音——逐渠道 importance 也要看
+                CheckRow(
+                    stringResource(R.string.reminder_channel_status),
+                    if (state.channelsOk) stringResource(R.string.permission_granted)
+                    else stringResource(R.string.reminder_channel_silenced, state.silencedChannels.joinToString(" / ")),
+                    state.channelsOk,
+                )
                 CheckRow(
                     stringResource(R.string.reminder_exact_alarm),
                     if (state.exactOk) stringResource(R.string.reminder_exact_ok) else stringResource(R.string.reminder_no_exact),
@@ -107,7 +114,7 @@ fun ReminderCheckScreen(onBack: () -> Unit) {
                 CheckRow(
                     stringResource(R.string.reminder_alarm_registration),
                     when {
-                        health.attempted == 0 -> stringResource(R.string.reminder_alarm_none)
+                        health.at == null -> stringResource(R.string.reminder_alarm_none)
                         health.hasFailure -> stringResource(
                             R.string.reminder_alarm_failed,
                             health.attempted, health.failed, health.lastError ?: "—",
@@ -116,6 +123,14 @@ fun ReminderCheckScreen(onBack: () -> Unit) {
                     },
                     state.alarmsOk,
                 )
+                // v1.3.14（P2-6）：非精确闹钟回退（setAndAllowWhileIdle）也如实报给用户
+                if (health.fallback > 0) {
+                    CheckRow(
+                        stringResource(R.string.reminder_alarm_fallback),
+                        stringResource(R.string.reminder_alarm_fallback_desc, health.fallback),
+                        false,
+                    )
+                }
 
                 Spacer(Modifier.height(Spacing.md))
                 // v1.0.62 C11：动作按钮改纵向满宽——从 2 个增到最多 4 个后横向 Row 会溢出
@@ -252,6 +267,9 @@ internal data class ReminderCheckState(
     val exactOk: Boolean,
     val fullScreenOk: Boolean,
     val batteryOk: Boolean,
+    /** v1.3.14（P2-6）：关键提醒渠道有没有被系统静音（importance == NONE）。 */
+    val channelsOk: Boolean,
+    val silencedChannels: List<String>,
     /** v1.0.73（P0-1）：最近一次闹钟重排是否出现过注册失败——「权限显示已授权」也可能一条都没排上。 */
     val alarmsOk: Boolean,
     /**
@@ -263,8 +281,8 @@ internal data class ReminderCheckState(
      */
     val health: ReminderHealth.Snapshot,
 ) {
-    val passed: Int get() = listOf(notifOk, exactOk, fullScreenOk, batteryOk, alarmsOk).count { it }
-    val total: Int get() = 5
+    val passed: Int get() = listOf(notifOk, exactOk, fullScreenOk, batteryOk, channelsOk, alarmsOk).count { it }
+    val total: Int get() = 6
 }
 
 /**
@@ -309,7 +327,12 @@ private fun readReminderCheckState(context: Context, health: ReminderHealth.Snap
     val batteryOk = SystemSetupGuides.isIgnoringBatteryOptimizations(context)
     // v1.0.73（P0-1）：闹钟注册台账——权限全绿也可能「一条都没排上」（小米 MIUIOP(10014) 默认 ignore）
     val alarmsOk = !health.hasFailure
-    return ReminderCheckState(notifOk, exactOk, fullScreenOk, batteryOk, alarmsOk, health)
+    // v1.3.14（P2-6）：总通知开关（canPost）之外，还要看关键提醒渠道是否被静音
+    val silencedChannels = NotificationHelper.silencedChannelNames(context)
+    val channelsOk = silencedChannels.isEmpty()
+    return ReminderCheckState(
+        notifOk, exactOk, fullScreenOk, batteryOk, channelsOk, silencedChannels, alarmsOk, health,
+    )
 }
 
 /** 状态三重编码：图标 + 文字 + 颜色（此前是裸 `"✓"` / `"!"`）。 */

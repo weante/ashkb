@@ -123,19 +123,19 @@ class MedEditDerivedDataTest {
     }
 
     @Test
-    fun `仅用新药单重排无法取消旧时刻闹钟——这条钉住上一步的必要性`() {
+    fun `按上一轮登记表重排，仅用新药单也能淘汰旧时刻闹钟`() {
         val before = med("med-批次6-alarm-2", "08:00")
         val after = before.copy(takeTimes = """["20:00"]""")
 
         ReminderScheduler.rescheduleAll(ctx, listOf(before), emptySet(), now)
-        // 只按新药单重排（漏掉「先按旧药单取消」这一步）
+        // v1.3.14（P2-4）：第一轮写下的登记表让这一轮能认出已淘汰的旧时刻槽位
         ReminderScheduler.rescheduleAll(ctx, listOf(after), emptySet(), now)
 
-        assertTrue(
-            "如果这里变成 false，说明 request code 的派生方式变了——" +
-                "此时应重新审视 MeViewModel.saveMedication 里那次「按旧药单取消」是否还需要",
+        assertFalse(
+            "上一轮登记表里的旧时刻槽位没有被淘汰——它会继续在 8 点提醒一条已改到晚间的药",
             alarmLocalTimes().any { it.toLocalTime() == LocalTime.of(8, 0) },
         )
+        assertTrue("新时刻没有排上提醒", alarmLocalTimes().any { it.toLocalTime() == LocalTime.of(20, 0) })
     }
 
     // ---- 夹具 ----

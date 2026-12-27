@@ -6,6 +6,8 @@ import android.content.Intent
 import com.ashkb.app.AshkbApplication
 import com.ashkb.app.data.db.AppDatabase
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * 补剂提醒闹钟触发（v1.2.4）。
@@ -37,7 +39,19 @@ class SupplementReminderReceiver : BroadcastReceiver() {
         goAsyncWithWake(context, "supplement") {
             val db = AppDatabase.get(context)
             val today = LocalDate.now()
-            if (dateStr != today.toString()) {
+            // v1.3.14（P2-5）：按 extra 的**槽位日**验真，不再按触发日——闹钟被 Doze 拖到
+            // 次日凌晨才放出来时，旧写法会把本该响的提醒当跨日残留撤下。宽限窗 90 分钟。
+            val parsedDate = runCatching { LocalDate.parse(dateStr) }.getOrNull()
+            if (parsedDate == null) {
+                NotificationHelper.cancelSupplement(context, supId, dateStr, time)
+                return@goAsyncWithWake
+            }
+            val scheduled = runCatching { LocalDateTime.of(parsedDate, LocalTime.parse(time)) }.getOrNull()
+            if (scheduled == null) {
+                NotificationHelper.cancelSupplement(context, supId, dateStr, time)
+                return@goAsyncWithWake
+            }
+            if (dateStr != today.toString() && !TriggerGrace.within(scheduled)) {
                 NotificationHelper.cancelSupplement(context, supId, dateStr, time)
                 return@goAsyncWithWake
             }
@@ -49,14 +63,14 @@ class SupplementReminderReceiver : BroadcastReceiver() {
             // v1.2.11（缺陷工单 A01）：第四道校验——`time` 是否仍是**当前**的合法槽位。
             // 闹钟取消可能因进程被杀 / prefs 写入失败 / 用户清数据而漏掉；宁可静默不响，
             // 也不要发出「已经不需要」的提醒（改时刻、删时刻、每日改每周、归档都会造成这种哑闹钟）。
-            if (!SupplementReminderScheduler.isCurrentSlot(sup, time)) {
+            if (!SupplementReminderScheduler.isCurrentSlot(sup, time, parsedDate)) {
                 NotificationHelper.cancelSupplement(context, supId, dateStr, time)
                 return@goAsyncWithWake
             }
             // v1.3.1（P1 修复）：第五道校验——**这一剂**是否已结算，而不是「今天有没有打过卡」。
             // 按槽位判断后，07:30 提前吃掉的只是 08:00 那一剂，20:00 的提醒照旧要响。
             val logs = db.supplementLogDao().byDate(dateStr)
-            if (SupplementReminderScheduler.isSettledBy(logs, sup, time, today)) {
+            if (SupplementReminderScheduler.isSettledBy(logs, sup, time, parsedDate)) {
                 NotificationHelper.cancelSupplement(context, supId, dateStr, time)
                 return@goAsyncWithWake
             }

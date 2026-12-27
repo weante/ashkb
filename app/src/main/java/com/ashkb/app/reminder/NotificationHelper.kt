@@ -147,7 +147,10 @@ object NotificationHelper {
             }
         }.getOrDefault(0)
         if (count >= 2) {
-            val summary = NotificationCompat.Builder(context, CHANNEL_SYS)
+            // v1.3.14（P2-9）：摘要原来建在 CHANNEL_SYS（IMPORTANCE_DEFAULT）上，又设了
+            // GROUP_ALERT_SUMMARY → 多条提醒折叠时**只有摘要发声**，而摘要走的是低优先级通道。
+            // 改到用药提醒通道 CHANNEL_MED（IMPORTANCE_HIGH），摘要照常响铃/震动。
+            val summary = NotificationCompat.Builder(context, CHANNEL_MED)
                 .setSmallIcon(R.drawable.ic_stat_pill)
                 .setGroup(GROUP_REMINDERS)
                 .setGroupSummary(true)
@@ -173,6 +176,26 @@ object NotificationHelper {
                 androidx.core.content.ContextCompat.checkSelfPermission(
                     context, Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED)
+
+    /**
+     * v1.3.14（P2-6）：自检页的「关键提醒渠道被静音」检测。
+     *
+     * 总开关开着、权限也授了，用户仍可能把某一个通知渠道的 importance 调成 NONE
+     * （= 该渠道完全不提醒）。旧自检页只看 [canPost]，对这种静音全绿。返回被静音渠道的
+     * 显示名（空 = 没有静音渠道）。
+     */
+    fun silencedChannelNames(context: Context): List<String> {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ids = listOf(
+            CHANNEL_MED, CHANNEL_SUPPLEMENT, CHANNEL_CHECKUP, CHANNEL_EXERCISE,
+            CHANNEL_SEDENTARY, CHANNEL_QUESTIONNAIRE, CHANNEL_SYS,
+        )
+        return ids.mapNotNull { id ->
+            nm.getNotificationChannel(id)
+                ?.takeIf { it.importance == NotificationManager.IMPORTANCE_NONE }
+                ?.name?.toString()
+        }
+    }
 
     /**
      * 投递前的能力闸门：**现在真的能发出通知吗**。

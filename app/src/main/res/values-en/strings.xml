@@ -537,6 +537,13 @@
     <string name="reminder_selfcheck_title">Reminder reliability self-check</string>
     <string name="reminder_check_states">Status of each item</string>
     <string name="reminder_alarm_registration">Alarm registration (most recent reschedule)</string>
+    <string name="reminder_channel_status">Reminder channels</string>
+    <string name="notification_off_banner_title">Notifications are turned off</string>
+    <string name="notification_off_banner_body">Reminders cannot be delivered: the notification permission is denied or notifications are turned off in system settings. Turn on notifications for this app, or reminders will not fire when due.</string>
+    <string name="notification_off_banner_action">Open notification settings</string>
+    <string name="reminder_channel_silenced">Silenced: %1$s — turn it back on in system notification settings</string>
+    <string name="reminder_alarm_fallback">Alarm precision: some fell back to inexact</string>
+    <string name="reminder_alarm_fallback_desc">%1$d slots this round fell back to inexact alarms — they may be delayed for hours in battery saver. Consider enabling the Exact alarms permission.</string>
     <string name="reminder_alarm_none">Not rescheduled yet — a log entry is written when you open the app or change the medication list</string>
     <string name="reminder_alarm_ok">Tried to register %1$d · no failures (%2$s)</string>
     <string name="reminder_alarm_failed">⚠️ Tried to register %1$d · %2$d failed (most recent: %3$s) — reminders may not go off. Please check the system \"Exact alarms\" setting and Xiaomi permission management.</string>

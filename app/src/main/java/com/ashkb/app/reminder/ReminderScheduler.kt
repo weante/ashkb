@@ -40,6 +40,25 @@ object ReminderScheduler {
     const val SNOOZE_ESCALATION = 1
 
     /**
+     * v1.3.14（P1-2）：**当天已过点、未结算**槽位的补发宽限窗（小时）。
+     *
+     * 重排（冷启动 / 解锁回前台 / 每日锚点）时，若一个槽位的整条升级链都已过点
+     * （原定 +60 也早于 now），旧实现什么都不排 → 用户当天再也收不到提醒。
+     * 在宽限窗内（自槽位原定时刻起 6 小时）立刻补发一次 escalation = 0 的提醒。
+     */
+    const val CATCHUP_GRACE_HOURS = 6L
+
+    /** v1.3.14（P1-2）：补发去重闸门（同一槽位同一天只补一次，避免每次重排都轰炸）。 */
+    private const val CATCHUP_PREF = "reminder_catchup"
+
+    /** v1.3.14（P2-4）：上一轮已排 requestCode 的登记表（见 [rescheduleAll]）。 */
+    private const val ROSTER_PREF = "app_prefs"
+    private const val ROSTER_KEY = "alarm_roster_med"
+
+    /** 本轮重排里成功/尝试过的 requestCode 收集器（仅 [rescheduleAll] 内非 null）。 */
+    private val roundCodes = ThreadLocal<MutableSet<Int>?>()
+
+    /**
      * v1.0.61 B9：末级升级 = **强提醒**（全屏 Intent）。
      *
      * 语义：升级链最后一级（esc == [MAX_ESCALATION]）是「漏服的最后一道防线」——
@@ -86,12 +105,40 @@ object ReminderScheduler {
         // 调用方据此把「数据已保存」与「提醒排上了没有」分开报告。行为本身一字未改。
         return AlarmRegister.reschedule(context, "med") {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            cancelAllFuture(context, meds, now.toLocalDate())
             val today = now.toLocalDate()
+            // v1.3.14（P2-4）：不再「先全量取消、再全量重建」——中间那一刻一条提醒都没有。
+            // 先按稳定 requestCode + FLAG_UPDATE_CURRENT 全量重设，再按登记表只取消
+            // 上一轮有、这一轮没有的「已淘汰槽位」。首次运行（没有登记表）沿用旧的全量清扫。
+            val prefs = context.getSharedPreferences(ROSTER_PREF, Context.MODE_PRIVATE)
+            val prev = readRoster(prefs)
+            if (!prefs.contains(ROSTER_KEY)) cancelAllFuture(context, meds, today)
+            val round = mutableSetOf<Int>()
+            roundCodes.set(round)
+            try {
+                scheduleFirstReminders(context, am, meds, today, now)
+                rescheduleTodayEscalations(context, am, meds, today, now, settledSlotRefs)
+                rescheduleCrossMidnightEscalations(context, am, meds, today, now)
+            } finally {
+                roundCodes.set(null)
+            }
+            cancelRetired(context, am, prev - round)
+            prefs.edit().putStringSet(ROSTER_KEY, round.map { it.toString() }.toSet()).apply()
+        }
+    }
 
-            scheduleFirstReminders(context, am, meds, today, now)
-            rescheduleTodayEscalations(context, am, meds, today, now, settledSlotRefs)
-            rescheduleCrossMidnightEscalations(context, am, meds, today, now)
+    private fun readRoster(prefs: android.content.SharedPreferences): Set<Int> =
+        prefs.getStringSet(ROSTER_KEY, null)?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
+
+    /** 取消「上一轮登记过、这一轮没重设」的槽位（已淘汰的旧槽位）。 */
+    private fun cancelRetired(context: Context, am: AlarmManager, retired: Set<Int>) {
+        retired.forEach { code ->
+            val pi = PendingIntent.getBroadcast(
+                context, code,
+                Intent(context, ReminderReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) ?: return@forEach
+            am.cancel(pi)
+            pi.cancel()
         }
     }
 
@@ -176,6 +223,21 @@ object ReminderScheduler {
             // 而不是它触发时所在的明天。
             if (fire.isAfter(now)) schedule(context, am, med.id, slot.key, time, today, fire, esc)
         }
+        // v1.3.14（P1-2）：整条升级链都已过点（原定 +60 也早于 now）→ 旧实现什么都不排，
+        // 用户今天再也收不到这一剂。宽限窗（原定起 6 小时）内立刻补发一次 escalation = 0；
+        // 同一槽位同一天只补一次（prefs 闸门，防每次重排都轰炸）。
+        if (base.plusMinutes(ESCALATION_STEP_MINUTES * MAX_ESCALATION).isAfter(now)) return
+        if (now.isAfter(base.plusHours(CATCHUP_GRACE_HOURS))) return
+        if (!claimCatchUpOnce(context, med.id, slot.key, today)) return
+        schedule(context, am, med.id, slot.key, time, today, now, escalation = 0)
+    }
+
+    private fun claimCatchUpOnce(context: Context, medId: String, slotKey: String?, date: LocalDate): Boolean {
+        val prefs = context.getSharedPreferences(CATCHUP_PREF, Context.MODE_PRIVATE)
+        val key = "$date|$medId|$slotKey"
+        if (prefs.getBoolean(key, false)) return false
+        prefs.edit().putBoolean(key, true).apply()
+        return true
     }
 
     /**
@@ -279,6 +341,8 @@ object ReminderScheduler {
         val exact = am.canScheduleExactAlarms()
         // v1.0.73（P0-1）：统一走 AlarmRegister——失败留档 + 计数，绝不静默
         AlarmRegister.set(context, am, at, pi, exact, "med")
+        // v1.3.14（P2-4）：登记本轮排过的 requestCode（供「只取消已淘汰槽位」用）
+        roundCodes.get()?.add(reqCode(medId, slotKey, slotDate, escalation, false))
     }
 
     fun cancelAllFuture(context: Context, meds: List<Medication>, today: LocalDate = LocalDate.now()) {
