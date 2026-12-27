@@ -99,7 +99,11 @@ fun TrendChart(
     thresholdInclusive: Boolean = false,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
-    if (points.isEmpty()) {
+    // v1.3.13（Zcode P1-8）：非有限值（NaN / ±∞，历史脏数据可能已入库）不参与绘图与摘要——
+    // 否则 niceScale 得 NaN、fmtValue 的 roundToInt() 直接抛 IllegalArgumentException 崩页。
+    val pts = remember(points) { points.filter { it.value.isFinite() } }
+
+    if (pts.isEmpty()) {
         EmptyState(
             icon = Icons.Outlined.ShowChart,
             title = stringResource(R.string.common_no_data),
@@ -156,11 +160,11 @@ fun TrendChart(
     val maxIntervals = (plotHeightPx / (tickHeightPx + tickGapPx))
         .toInt().coerceIn(2, MAX_TICK_INTERVALS)
 
-    val summary = remember(points, threshold, thresholdInclusive) {
-        summarizeValues(points, threshold, thresholdInclusive)
+    val summary = remember(pts, threshold, thresholdInclusive) {
+        summarizeValues(pts, threshold, thresholdInclusive)
     }
-    val scale = remember(points, threshold, maxIntervals) {
-        niceScale(points.map { it.value }, threshold, maxIntervals)
+    val scale = remember(pts, threshold, maxIntervals) {
+        niceScale(pts.map { it.value }, threshold, maxIntervals)
     }
     val vMin = scale.first
     val vMax = scale.second
@@ -192,37 +196,37 @@ fun TrendChart(
     ).maxOrNull() ?: 0f) + with(density) { Spacing.sm.toPx() }
 
     // ---- X 轴定位：优先按日期真实间隔 ----
-    val dayOffsets = remember(points) { dayOffsetsOf(points) }
+    val dayOffsets = remember(pts) { dayOffsetsOf(pts) }
     val spanDays = (dayOffsets?.lastOrNull() ?: 0L).coerceAtLeast(0L)
 
-    val xTickItems = remember(points, axisStyle, dayOffsets, spanDays) {
-        val idx = midTickIndex(points.size, dayOffsets, spanDays)
-        listOf(0, idx, points.lastIndex).distinct().map { i ->
+    val xTickItems = remember(pts, axisStyle, dayOffsets, spanDays) {
+        val idx = midTickIndex(pts.size, dayOffsets, spanDays)
+        listOf(0, idx, pts.lastIndex).distinct().map { i ->
             i to textMeasurer.measure(
-                dateTick(points.first().date, points.last().date, points[i].date),
+                dateTick(pts.first().date, pts.last().date, pts[i].date),
                 axisStyle,
             )
         }
     }
 
-    val lastValueLayout = remember(points, unit, lastValueStyle, textMeasurer) {
-        textMeasurer.measure(fmtValue(points.last().value) + unit, lastValueStyle)
+    val lastValueLayout = remember(pts, unit, lastValueStyle, textMeasurer) {
+        textMeasurer.measure(fmtValue(pts.last().value) + unit, lastValueStyle)
     }
 
-    var selected by remember(points) { mutableStateOf<Int?>(null) }
+    var selected by remember(pts) { mutableStateOf<Int?>(null) }
 
     // 选中的「日期」对应的**全部**下标（同日多值时不止一个）——一起高亮、一起读数
-    val selectedIndices = remember(selected, points) {
-        selected?.let { sameDateIndices(points, it) }
+    val selectedIndices = remember(selected, pts) {
+        selected?.let { sameDateIndices(pts, it) }
     }
 
-    val selectedLayout = remember(selectedIndices, points, unit, axisStyle) {
+    val selectedLayout = remember(selectedIndices, pts, unit, axisStyle) {
         selectedIndices?.let { indices ->
             val txt = selectionText(
-                firstDate = points.first().date,
-                lastDate = points.last().date,
-                date = points[indices.first()].date,
-                values = indices.map { points[it].value },
+                firstDate = pts.first().date,
+                lastDate = pts.last().date,
+                date = pts[indices.first()].date,
+                values = indices.map { pts[it].value },
                 unit = unit,
             )
             textMeasurer.measure(txt, axisStyle.copy(color = bubbleFg))
@@ -230,9 +234,9 @@ fun TrendChart(
     }
 
     // 入场动画只对「新数据」播一次：页签切换（HorizontalPager 回收视口外页面）或旋转屏回来时，
-    // points 内容未变则直接呈现终态、不重播。dataKey 用内容 hash（List.hashCode 按元素计算），
+    // pts 内容未变则直接呈现终态、不重播。dataKey 用内容 hash（List.hashCode 按元素计算），
     // 上游 Room 流重新发射的新 List 实例只要内容相同也不触发。
-    val dataKey = remember(points) { points.hashCode() }
+    val dataKey = remember(pts) { pts.hashCode() }
     val progress = remember { Animatable(0f) }
     var playedKey by rememberSaveable { mutableIntStateOf(Int.MIN_VALUE) }
     LaunchedEffect(dataKey) {
@@ -247,7 +251,7 @@ fun TrendChart(
 
     // v1.2.6（i18n）：摘要里的「升至/降至/持平于」与整句文案都在 summarize 内按当前语言解析
     // （该函数已改为 @Composable，故不能再放进 remember 的 lambda 里）。
-    val a11y = summarize(label, points, unit, threshold, summary)
+    val a11y = summarize(label, pts, unit, threshold, summary)
 
     Column(modifier) {
         ReadoutRow(summary = summary, unit = unit, threshold = threshold, accent = accent)
@@ -256,16 +260,16 @@ fun TrendChart(
                 .fillMaxWidth()
                 .height(chartHeight)
                 .semantics { contentDescription = a11y }
-                .pointerInput(points, axisWidthPx, dayOffsets, spanDays) {
+                .pointerInput(pts, axisWidthPx, dayOffsets, spanDays) {
                     detectHorizontalDragGestures(
                         onDragStart = { off ->
-                            selected = nearestIndex(off.x, points.size, axisWidthPx, size.width.toFloat(), dayOffsets, spanDays)
+                            selected = nearestIndex(off.x, pts.size, axisWidthPx, size.width.toFloat(), dayOffsets, spanDays)
                         },
                         onDragEnd = { selected = null },
                         onDragCancel = { selected = null },
                     ) { change, _ ->
                         change.consume()
-                        selected = nearestIndex(change.position.x, points.size, axisWidthPx, size.width.toFloat(), dayOffsets, spanDays)
+                        selected = nearestIndex(change.position.x, pts.size, axisWidthPx, size.width.toFloat(), dayOffsets, spanDays)
                     }
                 },
         ) {
@@ -277,14 +281,14 @@ fun TrendChart(
             val gridPx = Size.divider.toPx()
 
             fun xAt(i: Int): Float = when {
-                points.size == 1 -> (left + right) / 2f
+                pts.size == 1 -> (left + right) / 2f
                 dayOffsets != null && spanDays > 0L -> {
                     // v1.0.46：clamp 防御未按日期排序的输入——中段出现比末点更晚的日期时，
                     // 不加 clamp 会画到绘图区右边界之外（数据层目前均升序，纯防御）。
                     val r = (dayOffsets[i] / spanDays.toFloat()).coerceIn(0f, 1f)
                     left + (right - left) * r
                 }
-                else -> left + (right - left) * i / (points.size - 1).toFloat()
+                else -> left + (right - left) * i / (pts.size - 1).toFloat()
             }
             fun yAt(v: Float): Float =
                 bottom - (bottom - top) * ((v - vMin) / (vMax - vMin)).coerceIn(0f, 1f)
@@ -292,8 +296,8 @@ fun TrendChart(
             val thrY = threshold?.let { yAt(it) }
 
             // 点太密时只留末点，否则圆点会糊成一条粗带
-            val minGapPx = if (points.size > 1) {
-                (1 until points.size).minOf { xAt(it) - xAt(it - 1) }
+            val minGapPx = if (pts.size > 1) {
+                (1 until pts.size).minOf { xAt(it) - xAt(it - 1) }
             } else {
                 Float.MAX_VALUE
             }
@@ -345,17 +349,17 @@ fun TrendChart(
             }
 
             // ---- 数据线（按进度从左到右描出）+ 渐变填充 ----
-            val visible = (points.size * progress.value).roundToInt().coerceIn(1, points.size)
+            val visible = (pts.size * progress.value).roundToInt().coerceIn(1, pts.size)
             linePath.reset()
             for (i in 0 until visible) {
                 val px = xAt(i)
-                val py = yAt(points[i].value)
+                val py = yAt(pts[i].value)
                 if (i == 0) linePath.moveTo(px, py) else linePath.lineTo(px, py)
             }
 
-            if (points.size == 1) {
+            if (pts.size == 1) {
                 // 单点：画水平参考线，不画折线
-                val y = yAt(points[0].value)
+                val y = yAt(pts[0].value)
                 drawLine(accent.copy(alpha = 0.45f), Offset(left, y), Offset(right, y), linePx)
             } else if (visible > 1) {
                 fillPath.reset()
@@ -366,18 +370,18 @@ fun TrendChart(
                 drawPath(path = fillPath, brush = fillBrush)
             }
 
-            if (points.size > 1) {
+            if (pts.size > 1) {
                 drawPath(path = linePath, color = accent, style = lineStroke)
             }
 
             // ---- 数据点标记（稀疏时才逐点画）----
             if (showDots && visible > 1) {
                 for (i in 0 until visible - 1) {
-                    drawCircle(accent, dotPx * 0.55f, Offset(xAt(i), yAt(points[i].value)))
+                    drawCircle(accent, dotPx * 0.55f, Offset(xAt(i), yAt(pts[i].value)))
                 }
             }
 
-            val selIdx = selected?.coerceIn(0, points.lastIndex)
+            val selIdx = selected?.coerceIn(0, pts.lastIndex)
 
             // ---- 末点高亮 + 数值（不拖动也能读数）----
             // v1.0.46：仅入场动画播完后绘制——动画期间折线尚未扫到末点，末点圆与数值气泡
@@ -386,16 +390,16 @@ fun TrendChart(
             // 设计稿 §5.10「端点白环强调」。原实现是 accent 实心 + surfaceContainerLowest 内芯，
             // 在批次 A 的冷白底上"内芯"与背景同色，看起来像空心圆环；改成外圈白环 + 内芯实心后，
             // 末点在折线与渐变填充之上仍是最高对比的一点。
-            if (visible >= points.size) {
-                val lastIdx = points.lastIndex
+            if (visible >= pts.size) {
+                val lastIdx = pts.lastIndex
                 val lx = xAt(lastIdx)
-                val ly = yAt(points[lastIdx].value)
+                val ly = yAt(pts[lastIdx].value)
                 // 白环：先画一圈比点大的背景色，再把实心点压上去
                 drawCircle(cs.surfaceContainerLowest, dotPx * 1.5f, Offset(lx, ly))
                 drawCircle(accent, dotPx * 0.9f, Offset(lx, ly))
 
                 // 拖动选中时（且选中的正是最后那天）不画末点数值，避免与气泡叠字
-                if (selIdx == null || points[selIdx].date != points[lastIdx].date) {
+                if (selIdx == null || pts[selIdx].date != pts[lastIdx].date) {
                     val padBoxH = Spacing.xs.toPx()
                     val padBoxV = Spacing.xxs.toPx()
                     val bw = lastValueLayout.size.width + padBoxH * 2
@@ -424,7 +428,7 @@ fun TrendChart(
                 val x = xAt(selIdx)
                 drawLine(cs.outline, Offset(x, top), Offset(x, bottom), gridPx)
                 selectedIndices?.forEach { i ->
-                    val y = yAt(points[i].value)
+                    val y = yAt(pts[i].value)
                     // 与末点同一套：白环 + 实心点（批次 D「换图」）
                     drawCircle(cs.surfaceContainerLowest, dotPx * 1.6f, Offset(x, y))
                     drawCircle(accent, dotPx, Offset(x, y))
@@ -451,7 +455,7 @@ fun TrendChart(
             xTickItems.forEachIndexed { k, (i, l) ->
                 val x = when {
                     k == 0 -> left
-                    i == points.lastIndex -> right - l.size.width
+                    i == pts.lastIndex -> right - l.size.width
                     else -> xAt(i) - l.size.width / 2f
                 }
                 drawText(l, topLeft = Offset(x, bottom + padTick))

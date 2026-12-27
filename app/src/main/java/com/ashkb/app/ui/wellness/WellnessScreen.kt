@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.ashkb.app.domain.toFiniteDoubleOrNull
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ import com.ashkb.app.data.entity.SupplementLog
 import com.ashkb.app.data.entity.Vitals
 import com.ashkb.app.data.repo.nowIso
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.BodyLimits
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.domain.Labels
 import com.ashkb.app.domain.ScheduleCalc
@@ -1041,7 +1043,7 @@ private fun VitalsSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
 
     // v1.0.73（D4）：保存前必须「至少一项数值」且每项落在生理可信区间内。
     // 此前空表单可直接提交，而 saveVitals 是**同日覆盖**——一次误提交会抹掉当天已录的血压/心率。
-    val tempVal = temp.trim().toDoubleOrNull()
+    val tempVal = temp.trim().toFiniteDoubleOrNull()
     val sysVal = sys.trim().toIntOrNull()
     val diaVal = dia.trim().toIntOrNull()
     val hrVal = hr.trim().toIntOrNull()
@@ -1106,12 +1108,31 @@ private fun VitalsSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * v1.3.13（Zcode 审计 P1-8）：体测表单的可保存判据——每个非空字段必须是有限数且落在可信区间内。
+ * 抽成顶层纯函数：BodyMeasureSheet 的圈复杂度本来就在 detekt 阈值边缘，内联会触发 CyclomaticComplexMethod。
+ */
+private fun bodyMeasureInputsOk(height: String, waist: String, hip: String, bmi: String): Boolean {
+    fun fieldOk(text: String, ok: (Double) -> Boolean): Boolean {
+        if (text.isBlank()) return true
+        val v = text.toFiniteDoubleOrNull() ?: return false
+        return ok(v)
+    }
+    return fieldOk(height) { BodyLimits.heightOk(it) } &&
+        fieldOk(waist) { BodyLimits.girthOk(it) } &&
+        fieldOk(hip) { BodyLimits.girthOk(it) } &&
+        fieldOk(bmi) { BodyLimits.bmiOk(it) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeightSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val current by vm.weightToday.collectAsStateWithLifecycle()
     var weight by rememberSaveable { mutableStateOf(current?.weightKg?.toString() ?: "") }
     var notes by rememberSaveable { mutableStateOf(current?.notes ?: "") }
+    // v1.3.13（Zcode 审计 P1-8）：此前保存恒可点、没有任何区间门禁（NaN/Infinity 也能落库）。
+    val weightVal = weight.toFiniteDoubleOrNull()
+    val weightOk = weightVal != null && BodyLimits.weightOk(weightVal)
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。
     // 不用真 backdrop-blur 的理由见 GlassSheet 的注释；内容区一字未改（SheetColumn 照旧）。
@@ -1120,11 +1141,18 @@ private fun WeightSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
             Text(stringResource(R.string.vitals_record_weight), style = MaterialTheme.typography.titleLarge)
             AshkbTextField(weight, { weight = it }, label = { Text(stringResource(R.string.vitals_weight_field)) }, singleLine = true)
             AshkbTextField(notes, { notes = it }, label = { Text(stringResource(R.string.common_notes_optional)) })
+            if (weight.isNotBlank() && !weightOk) {
+                Text(
+                    stringResource(R.string.vitals_invalid_weight),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             SheetSaveButton(
                 text = stringResource(R.string.common_save),
-                enabled = weight.toDoubleOrNull() != null,
+                enabled = weightOk,
                 onClick = {
-                    weight.toDoubleOrNull()?.let { w ->
+                    weightVal?.takeIf { BodyLimits.weightOk(it) }?.let { w ->
                         vm.saveWeight(w, notes.ifBlank { null })
                         onDismiss()
                     }
@@ -1147,11 +1175,17 @@ private fun BodyMeasureSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
 
     // U2：身高 + 最新体重齐备 → BMI 自动回填（仍可手动覆盖）；身高明显异常（<50 或 >250cm）不参与计算
     val weightKg = weightList.firstOrNull()?.weightKg
-    val heightNum = height.toDoubleOrNull()
+    val heightNum = height.toFiniteDoubleOrNull()
     val autoBmi = if (weightKg != null && heightNum != null && heightNum in 50.0..250.0) {
         String.format(java.util.Locale.US, "%.1f", weightKg / ((heightNum / 100) * (heightNum / 100)))
     } else null
     LaunchedEffect(autoBmi) { if (autoBmi != null) bmi = autoBmi }
+    // v1.3.13（Zcode 审计 P1-8）：任一格非空就必须是可解析的有限数且落在可信区间内，
+    // 否则不允许保存（此前 toDoubleOrNull 静默把 "NaN" 或越界值送往仓储）。
+    val waistVal = waist.toFiniteDoubleOrNull()
+    val hipVal = hip.toFiniteDoubleOrNull()
+    val bmiVal = bmi.toFiniteDoubleOrNull()
+    val bodyOk = bodyMeasureInputsOk(height, waist, hip, bmi)
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。
     // 不用真 backdrop-blur 的理由见 GlassSheet 的注释；内容区一字未改（SheetColumn 照旧）。
@@ -1169,14 +1203,23 @@ private fun BodyMeasureSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AshkbTextField(notes, { notes = it }, label = { Text(stringResource(R.string.common_notes_optional)) })
+            if (!bodyOk) {
+                Text(
+                    stringResource(R.string.vitals_invalid_body_range),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             SheetSaveButton(
                 text = stringResource(R.string.common_save),
+                enabled = bodyOk,
                 onClick = {
+                    if (!bodyOk) return@SheetSaveButton
                     vm.saveBodyMeasure(
-                        heightCm = height.toDoubleOrNull(),
-                        waistCm = waist.toDoubleOrNull(),
-                        hipCm = hip.toDoubleOrNull(),
-                        bmi = bmi.toDoubleOrNull(),
+                        heightCm = heightNum,
+                        waistCm = waistVal,
+                        hipCm = hipVal,
+                        bmi = bmiVal,
                         notes = notes.ifBlank { null },
                     )
                     onDismiss()
@@ -1429,9 +1472,9 @@ private fun saveSupplement(
             isArchived = current?.isArchived ?: false,
             notes = basics.notes.ifBlank { null },
             // 非数字 / 空串一律落地为 null（不抛异常）；单位 trim 后空串同样为 null
-            doseAmount = basics.doseAmount.trim().toDoubleOrNull(),
+            doseAmount = basics.doseAmount.trim().toFiniteDoubleOrNull(),
             doseUnit = basics.doseUnit.trim().ifBlank { null },
-            dailyMax = basics.dailyMax.trim().toDoubleOrNull(),
+            dailyMax = basics.dailyMax.trim().toFiniteDoubleOrNull(),
             // v1.2.13：上限单位与单次剂量单位各存各的。空串落 null =「沿用单次
             // 剂量单位」，这样存量补剂（此列必然为 null）行为与修复前一致。
             dailyMaxUnit = basics.dailyMaxUnit.trim().ifBlank { null },

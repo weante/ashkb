@@ -1,11 +1,9 @@
 package com.ashkb.app.ui.me
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -37,13 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 import com.ashkb.app.R
 import com.ashkb.app.domain.XiaomiCompat
+import com.ashkb.app.reminder.NotificationHelper
 import com.ashkb.app.reminder.ReminderHealth
 import com.ashkb.app.reminder.ReminderTest
 import com.ashkb.app.reminder.SystemSetupGuides
@@ -293,11 +291,10 @@ internal fun rememberReminderCheckState(): ReminderCheckState {
     return remember(refreshTick, health) { readReminderCheckState(context, health) }
 }
 
-// POST_NOTIFICATIONS 是 API 33 的编译期常量字符串，运行时不会解析字段；minSdk 31 下读该常量安全。
-@android.annotation.SuppressLint("InlinedApi")
 private fun readReminderCheckState(context: Context, health: ReminderHealth.Snapshot): ReminderCheckState {
-    val notifOk = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
+    // v1.3.13（P0-2）：与投递闸门同一判据——含 33 以下的版本守卫与系统通知总开关，
+    // 否则 Android 12/12L 上自检页会把「能发通知」误报成未授权。
+    val notifOk = NotificationHelper.canPost(context)
     val exactOk = run {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         // minSdk 31 ⇒ canScheduleExactAlarms（API 31+）恒可用

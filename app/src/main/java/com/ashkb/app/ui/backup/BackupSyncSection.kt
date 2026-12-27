@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashkb.app.data.db.AttachmentSyncCounts
 import com.ashkb.app.R
+import com.ashkb.app.ui.components.DestructiveAction
 import com.ashkb.app.ui.components.SectionCard
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
@@ -39,6 +40,7 @@ import com.ashkb.app.ui.theme.Spacing
 @Composable
 internal fun WebDavSection(vm: BackupViewModel, busy: Boolean, onOpenSheet: () -> Unit) {
     val davUrl by vm.davUrl.collectAsStateWithLifecycle()
+    val attachOrphans by vm.attachOrphans.collectAsStateWithLifecycle()
     val davUser by vm.davUser.collectAsStateWithLifecycle()
 
     SectionCard(
@@ -78,6 +80,7 @@ internal fun AttachSyncSection(vm: BackupViewModel) {
     val attachVerifyMsg by vm.attachVerifyMsg.collectAsStateWithLifecycle()
     val attachRunning by vm.attachOperationRunning.collectAsStateWithLifecycle()
     val davUrl by vm.davUrl.collectAsStateWithLifecycle()
+    val attachOrphans by vm.attachOrphans.collectAsStateWithLifecycle()
 
     SectionCard(title = stringResource(R.string.attach_sync_section)) {
         AttachSyncToggle(
@@ -103,6 +106,11 @@ internal fun AttachSyncSection(vm: BackupViewModel) {
             enabled = attachSyncEnabled,
             msg = attachSyncMsg,
             verifyMsg = attachVerifyMsg,
+        )
+        AttachOrphanCleanup(
+            orphans = attachOrphans,
+            running = attachRunning,
+            onConfirm = { vm.deleteRemoteOrphans() },
         )
     }
 }
@@ -246,6 +254,40 @@ private fun AttachSyncStatus(
             style = MaterialTheme.typography.bodySmall,
             color = if (ok) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/**
+ * v1.3.13（P0-3）：远端多余附件清单 + 显式确认删除。
+ *
+ * 旧行为在 24 小时保护期一过就自动删除这些文件；现在只列出、不删，只有用户在这里点
+ * 「删除」并在确认框里再确认一次，才会调用 [BackupViewModel.deleteRemoteOrphans]。
+ */
+@Composable
+private fun AttachOrphanCleanup(
+    orphans: List<String>,
+    running: Boolean,
+    onConfirm: () -> Unit,
+) {
+    if (orphans.isEmpty()) return
+    Spacer(Modifier.height(Spacing.sm))
+    Text(
+        stringResource(R.string.attach_orphan_list_title, orphans.size),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        orphans.joinToString("\n"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!running) {
+        DestructiveAction(
+            label = stringResource(R.string.attach_orphan_delete_button, orphans.size),
+            confirmTitle = stringResource(R.string.attach_orphan_confirm_title),
+            confirmBody = stringResource(R.string.attach_orphan_confirm_body, orphans.size),
+            onConfirm = onConfirm,
         )
     }
 }

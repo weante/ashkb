@@ -20,6 +20,9 @@ internal object LabBoundary {
 
     /** 单侧越界判定：`high` 优先于 `low`（与既有 `when` 分支顺序一致）。 */
     fun judge(value: Double, refLow: Double?, refHigh: Double?, lowInclusive: Boolean, highInclusive: Boolean): String? {
+        // v1.3.13（Zcode 审计 P1-8）：NaN / ±Infinity 与任何界比较都是 false，
+        // 不挡住就会落到下面的 "normal"——把无法判读的值悄悄标成正常。
+        if (!value.isFinite()) return null
         val overHigh = refHigh != null &&
             if (highInclusive) value > refHigh else value >= refHigh
         val underLow = refLow != null &&

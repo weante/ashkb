@@ -51,11 +51,12 @@ class TrendThresholdInclusiveWiringTest {
         val src = readSource("app/src/main/java/com/ashkb/app/ui/components/TrendChart.kt")
 
         assertTrue(src.contains("thresholdInclusive: Boolean = false"))
+        // v1.3.13（P1-8）：入口先滤掉非有限值，函数体里的序列改名为 pts（过滤后的列表）。
         assertTrue(
             "remember 的键必须含 thresholdInclusive，否则切换序列时会复用旧摘要",
-            src.contains("remember(points, threshold, thresholdInclusive)"),
+            src.contains("remember(pts, threshold, thresholdInclusive)"),
         )
-        assertTrue(src.contains("summarizeValues(points, threshold, thresholdInclusive)"))
+        assertTrue(src.contains("summarizeValues(pts, threshold, thresholdInclusive)"))
         assertTrue(src.contains("if (thresholdInclusive) it >= th else it > th"))
     }
 }

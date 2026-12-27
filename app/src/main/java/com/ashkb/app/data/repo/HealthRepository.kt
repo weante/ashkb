@@ -30,6 +30,7 @@ import com.ashkb.app.data.entity.VaccineRecord
 import com.ashkb.app.data.entity.Vitals
 import com.ashkb.app.data.entity.WeightLog
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.BodyLimits
 import com.ashkb.app.domain.CheckupDeletion
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.domain.DerivedAlerts
@@ -949,6 +950,9 @@ class HealthRepository(private val context: Context) {
     fun observeWeightToday(date: String): Flow<WeightLog?> = weightDao.observeByDate(date)
 
     suspend fun saveWeight(date: String, weightKg: Double, notes: String?) = db.withTransaction {
+        // v1.3.13（Zcode 审计 P1-8）：仓储兜底——NaN / ±Infinity 与超出生理可信区间的体重一律拒绝
+        // （界面 WeightSheet 用同一组区间做门禁）。
+        require(BodyLimits.weightOk(weightKg)) { "体重超出可信范围（20–500 kg）" }
         val existing = weightDao.byDate(date)
         val log = if (existing != null) existing.copy(weightKg = weightKg, notes = notes, recordedAt = nowIso())
         else WeightLog(id = Ids.new("wgt"), date = date, recordedAt = nowIso(), weightKg = weightKg, notes = notes)
@@ -963,6 +967,11 @@ class HealthRepository(private val context: Context) {
     fun observeBodyMeasureRecent(limit: Int = 10): Flow<List<BodyMeasure>> = bodyMeasureDao.observeRecent(limit)
 
     suspend fun saveBodyMeasure(input: BodyMeasure) = db.withTransaction {
+        // v1.3.13（Zcode 审计 P1-8）：仓储兜底——任一非空字段非有限或越出生理可信区间即拒绝。
+        require(input.heightCm == null || BodyLimits.heightOk(input.heightCm)) { "身高超出可信范围（50–250 cm）" }
+        require(input.waistCm == null || BodyLimits.girthOk(input.waistCm)) { "腰围超出可信范围（30–300 cm）" }
+        require(input.hipCm == null || BodyLimits.girthOk(input.hipCm)) { "臀围超出可信范围（30–300 cm）" }
+        require(input.bmi == null || BodyLimits.bmiOk(input.bmi)) { "BMI 超出可信范围（8–100）" }
         // v1.0.80（批次 6）：「改」必须**覆盖当天那一行**，而不是再插一行。
         // 旧实现无论有无 id 都 upsert 传入值（表单新增时 id 恒为空），于是同一天改一次就多一行——
         // 「最近记录」里堆着一串同一天的重复值，用户只能一条条删；而体征 / 体重早就是同日覆盖语义。

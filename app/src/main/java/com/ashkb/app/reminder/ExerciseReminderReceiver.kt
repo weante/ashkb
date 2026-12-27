@@ -6,10 +6,6 @@ import android.content.Intent
 import com.ashkb.app.AshkbApplication
 import com.ashkb.app.data.db.AppDatabase
 import java.time.LocalDate
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /**
  * 运动提醒闹钟触发（v1.0.59 B5）。
@@ -33,27 +29,22 @@ class ExerciseReminderReceiver : BroadcastReceiver() {
         val escalation = intent.getIntExtra(EXTRA_ESCALATION, 0)
         val app = context.applicationContext as? AshkbApplication ?: return
 
-        val result = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val db = AppDatabase.get(context)
-                val today = LocalDate.now()
-                // 跨日残留兜底：extra date ≠ 今日 → 取消
-                if (dateStr != today.toString()) {
-                    NotificationHelper.cancelExercise(context, dateStr, escalation)
-                    return@launch
-                }
-                val hasLogged = db.exerciseLogDao().byDate(today.toString()).isNotEmpty()
-                if (hasLogged) {
-                    NotificationHelper.cancelExercise(context, dateStr, escalation)
-                    return@launch
-                }
-                // v1.0.60 B8：免打扰时段静默投递
-                val silent = NotificationHelper.isInDndNow(context)
-                NotificationHelper.postExerciseReminder(context, dateStr, escalation, silent)
-            } finally {
-                result.finish()
+        goAsyncWithWake(context, "exercise") {
+            val db = AppDatabase.get(context)
+            val today = LocalDate.now()
+            // 跨日残留兜底：extra date ≠ 今日 → 取消
+            if (dateStr != today.toString()) {
+                NotificationHelper.cancelExercise(context, dateStr, escalation)
+                return@goAsyncWithWake
             }
+            val hasLogged = db.exerciseLogDao().byDate(today.toString()).isNotEmpty()
+            if (hasLogged) {
+                NotificationHelper.cancelExercise(context, dateStr, escalation)
+                return@goAsyncWithWake
+            }
+            // v1.0.60 B8：免打扰时段静默投递
+            val silent = NotificationHelper.isInDndNow(context)
+            NotificationHelper.postExerciseReminder(context, dateStr, escalation, silent)
         }
     }
 }

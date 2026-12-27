@@ -300,7 +300,10 @@ internal fun BasdaiDialog(
                 ScoreRow(stringResource(R.string.basdai_q3_peripheral), q3) { q3 = it }
                 ScoreRow(stringResource(R.string.basdai_q4_tenderness), q4) { q4 = it }
                 ScoreRow(stringResource(R.string.basdai_q5_stiffness), q5) { q5 = it }
-                ScoreRow(stringResource(R.string.basdai_q6_stiffness), q6) { q6 = it }
+                ScoreRow(
+                    stringResource(R.string.basdai_q6_stiffness), q6,
+                    highLabel = stringResource(R.string.basdai_q6_scale_high),
+                ) { q6 = it }
                 AshkbTextField(
                     value = note, onValueChange = { note = it },
                     label = { Text(stringResource(R.string.common_notes_optional)) }, modifier = Modifier.fillMaxWidth(),

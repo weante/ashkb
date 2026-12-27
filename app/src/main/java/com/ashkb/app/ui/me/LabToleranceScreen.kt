@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+import com.ashkb.app.domain.toFiniteFloatOrNull
 import com.ashkb.app.R
 import com.ashkb.app.domain.LabBoundaryTolerance
 import com.ashkb.app.ui.components.AshkbTextField
@@ -216,7 +217,7 @@ private fun ToleranceAddRow(onAdd: (String, Float?) -> Boolean) {
         )
         TextButton(
             onClick = {
-                val parsed = percent.trim().toFloatOrNull()
+                val parsed = percent.trim().toFiniteFloatOrNull()
                 // 清空的条件是**父级接收了**，不是「百分比能解析」——后者在名称留空、
                 // 百分比越界这两种校验失败的情况下同样成立，会把用户刚填的两格擦掉。
                 if (onAdd(name, parsed)) {

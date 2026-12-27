@@ -53,6 +53,27 @@ object BasdaiReminderScheduler {
     }
 
     /**
+     * 纯函数（v1.3.13，P0-4）：闹钟触发时，这一级提醒是否仍然有效。
+     *
+     * 旧验真拿 [nextDueDate]（逾期 / 未评估时返回**今天**）与 extra 的 dueDate 比较：
+     * 于是 dueDate = 昨天的升级重查（esc=1 / esc=2）在触发当天必然算出「today」而不相等 → 被取消。
+     * BASDAI 的 +1 / +2 天两次重查因此**从未真正响过**（首日 esc=0 正常）。
+     *
+     * 新口径分两段：
+     *  1. 同一天：只要 [nextDueDate] 仍算成 dueDate 就放行——涵盖首次评估（latest 为空）与
+     *     逾期补提醒（nextDueDate 把过去的日子折算成今天）这两种合法场景；
+     *  2. 升级重查（dueDate 已过去，至多 [MAX_ESCALATION] 天）：latest 未变且周期未变
+     *     （latest.date + cycleDays == dueDate）才放行。用户做了评估 / 改了周期后旧链立即作废。
+     */
+    fun slotStillValid(latest: BasdaiRecord?, cycleDays: Long, dueDate: LocalDate, today: LocalDate): Boolean {
+        if (dueDate.isAfter(today)) return false
+        if (nextDueDate(latest, cycleDays, today) == dueDate) return true
+        if (today.isAfter(dueDate.plusDays(MAX_ESCALATION.toLong()))) return false
+        val lastDate = latest?.let { runCatching { LocalDate.parse(it.date) }.getOrNull() } ?: return true
+        return lastDate.plusDays(cycleDays) == dueDate
+    }
+
+    /**
      * 纯函数：排 dueDate 20:00 + +1/+2 天 20:00 升级重查（仅未过点）。
      */
     fun slotsFor(dueDate: LocalDate, now: LocalDateTime): List<Slot> {

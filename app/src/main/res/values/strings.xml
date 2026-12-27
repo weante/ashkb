@@ -57,7 +57,7 @@
     <string name="backup_restore_mode_full">完整回滚</string>
     <string name="backup_restore_mode_full_desc">先清空全部数据，再按备份重建——真正回到备份时点。备份时点之后新增的数据将全部丢失（误恢复可用 pre-restore 快照兜底找回）。</string>
     <string name="backup_restore_mode_merge">按表合并</string>
-    <string name="backup_restore_mode_merge_desc">只覆盖备份里包含的表，其余数据保持现状。适合想把旧备份的部分数据合回来的场景。</string>
+    <string name="backup_restore_mode_merge_desc">备份里包含的表整表覆盖（先清空，再按备份写回）；备份里没有的表保持现状。适合想把旧备份里的若干张表整表取回来的场景。</string>
     <string name="backup_restore_mode_title">恢复方式（二选一）</string>
     <string name="backup_restore_overwrite_note">然后覆盖写入主库并做行数 + SHA-256 双校验。</string>
     <string name="backup_restore_title">恢复（五步含退路）</string>
@@ -79,10 +79,11 @@
     <string name="basdai_q3_peripheral">Q3 外周关节痛程度</string>
     <string name="basdai_q4_tenderness">Q4 触痛部位程度（按压痛）</string>
     <string name="basdai_q5_stiffness">Q5 晨僵程度</string>
-    <string name="basdai_q6_stiffness">Q6 晨僵时长（0=无，10=全天）</string>
+    <string name="basdai_q6_stiffness">Q6 晨僵时长（0=无，10=2 小时或以上）</string>
+    <string name="basdai_q6_scale_high">≥2 小时</string>
     <string name="basdai_self_high">自评偏高</string>
     <string name="basdai_title">BASDAI 疾病活动度自评</string>
-    <string name="basdai_weekly_note">回顾最近一周的感受作答（0=无，10=最重）。6 题全部作答后才会计算总分。</string>
+    <string name="basdai_weekly_note">回顾最近一周的感受作答（0=无，10=最重）。第 6 题问的是晨僵持续时长（0=无，10=2 小时或以上），不是严重程度。6 题全部作答后才会计算总分。</string>
     <string name="basdai_incomplete_note">已作答 %1$d/6 题——6 题全部作答才会计算总分（BASDAI 需完整施测，缺题不计分）</string>
     <string name="checkup_add_item">添加项目</string>
     <string name="checkup_add_item_button">添加复诊项目</string>
@@ -710,6 +711,8 @@
     <string name="vitals_heart_rate">心率</string>
     <string name="vitals_need_one_value">至少填写一项数值再保存（空表单会把当天已录的数据覆盖掉）</string>
     <string name="vitals_invalid_range">数值超出可信范围：体温 30–45 ℃ · 收缩压 50–300 · 舒张压 30–200 · 心率 20–250（且收缩压须大于舒张压）</string>
+    <string name="vitals_invalid_weight">体重需在 20–500 kg 之间</string>
+    <string name="vitals_invalid_body_range">数值超出可信范围：身高 50–250 cm · 腰围/臀围 30–300 cm · BMI 8–100（留空表示未测）</string>
     <string name="vitals_heart_rate_field">心率 (次/分)</string>
     <string name="vitals_height_cm">身高 (cm)</string>
     <string name="vitals_height_short">身高</string>
@@ -1220,7 +1223,7 @@
     <string name="attach_sync_done">附件同步完成：%1$s</string>
     <string name="attach_sync_failed">附件同步失败：%1$s</string>
     <string name="attach_verify_button">校验远端</string>
-    <string name="attach_verify_note">比对服务器与本地记录：远端缺失的自动补传，服务器上多余的（本地已无记录）一并清理——坚果云可在回收站找回。</string>
+    <string name="attach_verify_note">比对服务器与本地记录：远端缺失的自动补传；服务器上多余的（本地已无记录）只列出清单，由你确认后才删除。</string>
     <string name="attach_verify_done">远端校验完成：%1$s</string>
     <string name="attach_verify_failed">远端校验失败：%1$s</string>
     <string name="med_dose_state_label">服药状态</string>

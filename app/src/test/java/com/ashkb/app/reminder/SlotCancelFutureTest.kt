@@ -3,6 +3,9 @@ package com.ashkb.app.reminder
 import android.app.AlarmManager
 import android.app.Application
 import android.content.Context
+import com.ashkb.app.data.entity.Medication
+import com.ashkb.app.domain.ScheduleCalc
+import com.ashkb.app.domain.toScheduleSpec
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -71,5 +74,28 @@ class SlotCancelFutureTest {
         ReminderScheduler.cancelSlotFuture(context, "med-a", null, null, date)
         ReminderScheduler.cancelSlotFuture(context, "med-a", null, null, date)
         assertTrue(alarmTimes().isEmpty())
+    }
+
+    /**
+     * v1.3.13（P1-5）：`cancelAllFuture` 是重排（打卡 / 改药单 / 冷启动 / 开机）前的清场，
+     * 以前它把 snooze 也一并 cancel 掉、重排却只重建常规链——用户刚点的「稍后」会在任何一次
+     * 重排后静默消失。现在它只清常规升级链，snooze 必须原样留下。
+     */
+    @Test
+    fun `cancelAllFuture clears escalations but keeps a pending snooze`() {
+        val med = Medication(
+            id = "med-snooze", name = "测试药", nameKey = "test", medClass = "OTHER",
+            route = "oral", dose = "1 片", frequency = "DAILY",
+            takeTimes = """["08:00"]""", startDate = "2026-01-01",
+            createdAt = "2026-01-01T00:00:00", updatedAt = "2026-01-01T00:00:00",
+        )
+        val slot = ScheduleCalc.slotsFor(med.toScheduleSpec(), date).first { it.time == "08:00" }
+        ReminderScheduler.scheduleEscalation(context, med.id, slot.key, "08:00", date, at(8, 30), 1)
+        ReminderScheduler.scheduleSnooze(context, med.id, slot.key, "08:00", date, minutes = 15)
+        assertEquals("前置：升级链 + snooze 各一条", 2, alarmTimes().size)
+
+        ReminderScheduler.cancelAllFuture(context, listOf(med), today = date)
+
+        assertEquals("常规升级链被清掉，用户刚点的 snooze 必须留下", 1, alarmTimes().size)
     }
 }

@@ -296,11 +296,11 @@ object ReminderScheduler {
                             .plusMinutes(ESCALATION_STEP_MINUTES * esc)
                         am.cancel(pending(context, med.id, slot.key, time, date, fire, esc))
                     }
-                    // snooze 是独立的一次性闹钟（escalation 用哨兵值），也要一并取消
-                    val snoozeFire = LocalDateTime.of(date, LocalTime.parse(time))
-                    am.cancel(
-                        pending(context, med.id, slot.key, time, date, snoozeFire, SNOOZE_ESCALATION, snooze = true)
-                    )
+                    // v1.3.13（P1-5）：**不取消 snooze**。它是用户刚在全屏提醒里点「稍后」排下的一次性
+                    // 闹钟（escalation 用哨兵值），此前这里把它连同普通升级一起 cancel 掉、而重排
+                    // 只重建 esc=0..MAX 的常规链，于是「稍后」排上的那次提醒会在任何一次重排
+                    // （打卡、改药单、冷启动、开机）后静默消失。snooze 自己触发时仍会验真
+                    // （已结算 / 已归档 → 静默取消通知），留着它最多是一次空响，不会骚扰。
                 }
             }
         }

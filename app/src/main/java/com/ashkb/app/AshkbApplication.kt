@@ -97,8 +97,9 @@ class AshkbApplication : Application() {
                     val exports = File(filesDir, "exports")
                     if (exports.isDirectory) exports.listFiles()?.forEach { it.delete() }
                 }
-                importKbSeedIfNeeded(this@AshkbApplication)
-                // v1.0.39：B3 食谱种子（10 条）+ B7 康复计划模板（4/8/12 周）——均按固定 id 幂等，
+                // v1.3.13（P2-1）：上次进程被杀残留的恢复临时库是明文，冷启动先清掉
+                runCatching { com.ashkb.app.data.backup.RestoreTempDatabase.sweepStale(this@AshkbApplication) }
+                importKbSeedIfNeeded(this@AshkbApplication)                // v1.0.39：B3 食谱种子（10 条）+ B7 康复计划模板（4/8/12 周）——均按固定 id 幂等，
                 // 重复启动不会重复种入；用户自建内容不受影响
                 recipeRepository.seedIfMissing()
                 healthRepository.seedExercisePlans()
@@ -201,10 +202,17 @@ class AshkbApplication : Application() {
         // 启动即重排未来 7 天闹钟（覆盖跨日 / 杀后台遗漏）
         // v1.0.43：带上「今日已打卡槽位」——rescheduleAll 会重建今日未打卡槽位尚未到时的
         // 升级重查，避免每次冷启动都清掉当天的 +30 / +60 提醒
+        // v1.3.13（P1-4）：settledSlotRefs 是 suspend 查库——旧写法在 rescheduleAll 的
+        // runCatching 之外求值，一旦查库抛异常，整段重排（含后面的物化与五条链）全部跳过。
+        // 读失败时退化为空集合（本轮不跳过任何槽位的升级重查），并留档。
+        val settledRefs = runCatching { medicationRepository.settledSlotRefs(today) }.getOrElse { expected ->
+            CrashLogger.recordNonFatal(this, "读取今日已结算槽位失败", expected)
+            emptySet()
+        }
         val report = ReminderScheduler.rescheduleAll(
             // v1.2.9（裁决项 2 = A）：已结算集合（done / partial / skipped）——
             // partial / skipped 的槽位同样不该被重建升级重查。
-            this, meds, medicationRepository.settledSlotRefs(today),
+            this, meds, settledRefs,
         )
         // v1.0.77（批次 3b）：**与提醒同批**物化计划槽位快照（今天-1 .. 今天+7）。
         // 挂在这个位置而不是 ReminderScheduler 里：那是提醒层，不该反向依赖 DAO；
@@ -232,8 +240,10 @@ class AshkbApplication : Application() {
         // v1.0.59 B5：三源提醒——各自 runCatching 兜底，互不影响（与 BootReceiver 对称）
         // 审核卡 C1-11：关闭分支的 cancelAllFuture 同样要兜底——它也查库、也走 AlarmManager binder，
         // 一旦抛出，下面的 BASDAI / 补剂 / 锁屏急救卡 / 久坐链全部跳过，异常还会冒到恢复流程报「恢复失败」。
-        val cfg = ReminderConfigRepository(this)
-        if (cfg.checkupEnabled()) {
+        // v1.3.13（P1-4）：prefs 读取也在 runCatching 之外——旧写法若这里抛异常，
+        // 复诊 / BASDAI / 运动 / 补剂 / 锁屏 / 久坐 / 例行检查全部跳过。读不到就按各链默认。
+        val cfg = runCatching { ReminderConfigRepository(this) }.getOrNull()
+        if (cfg?.checkupEnabled() == true) {
             runCatching {
                 CheckupReminderScheduler.rescheduleAll(
                     this, db.checkupRecordDao().listAll(), today, now,
@@ -244,10 +254,11 @@ class AshkbApplication : Application() {
         }
         runCatching {
             BasdaiReminderScheduler.rescheduleAll(
-                this, db.basdaiDao().latest(), cfg.basdaiCycleDays(), today, now,
+                this, db.basdaiDao().latest(),
+                cfg?.basdaiCycleDays() ?: BasdaiReminderScheduler.DEFAULT_CYCLE_DAYS, today, now,
             )
         }
-        if (cfg.exerciseEnabled()) {
+        if (cfg?.exerciseEnabled() == true) {
             runCatching {
                 val activePlan = db.exercisePlanDao().active()
                 val hasLogged = db.exerciseLogDao().byDate(today.toString()).isNotEmpty()

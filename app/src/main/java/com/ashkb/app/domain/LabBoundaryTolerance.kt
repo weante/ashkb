@@ -56,7 +56,7 @@ object LabBoundaryTolerance {
             if (idx <= 0) return@forEach
             val name = line.substring(0, idx).trim()
             if (name.isEmpty()) return@forEach
-            val percent = line.substring(idx + 1).trim().toFloatOrNull() ?: return@forEach
+            val percent = line.substring(idx + 1).trim().toFiniteFloatOrNull() ?: return@forEach
             val ratio = percent / PERCENT_SCALE
             if (ratio < MIN_RATIO || ratio > MAX_RATIO) return@forEach
             out[name] = ratio

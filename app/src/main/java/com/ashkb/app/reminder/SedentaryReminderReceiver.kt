@@ -3,6 +3,7 @@ package com.ashkb.app.reminder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.ashkb.app.CrashLogger
 import com.ashkb.app.data.repo.ReminderConfigRepository
 import com.ashkb.app.domain.SedentaryReminder
 import java.time.LocalDateTime
@@ -17,14 +18,20 @@ import java.time.LocalDateTime
  */
 class SedentaryReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val cfg = ReminderConfigRepository(context)
-        val now = LocalDateTime.now()
-        val inWindow = cfg.sedentaryEnabled() &&
-            SedentaryReminder.isWithinWindow(now, cfg.sedentaryStartHour(), cfg.sedentaryEndHour())
-        if (inWindow) {
-            NotificationHelper.postSedentaryReminder(context, NotificationHelper.isInDndNow(context))
+        try {
+            val cfg = ReminderConfigRepository(context)
+            val now = LocalDateTime.now()
+            val inWindow = cfg.sedentaryEnabled() &&
+                SedentaryReminder.isWithinWindow(now, cfg.sedentaryStartHour(), cfg.sedentaryEndHour())
+            if (inWindow) {
+                NotificationHelper.postSedentaryReminder(context, NotificationHelper.isInDndNow(context))
+            }
+            // 不论是否发过通知都续链：窗口外触发（陈旧闹钟）也要把下一棒交出去
+            SedentaryReminderScheduler.scheduleNext(context, now)
+        } catch (expected: Throwable) {
+            // v1.3.13（P1-4）：同步 receiver 同样统一留档——旧实现任何异常都直接抛给系统，
+            // 既没有记录，续链（下一棒）也一并没排上
+            CrashLogger.recordNonFatal(context, "提醒接收器异常（sedentary）", expected)
         }
-        // 不论是否发过通知都续链：窗口外触发（陈旧闹钟）也要把下一棒交出去
-        SedentaryReminderScheduler.scheduleNext(context, now)
     }
 }

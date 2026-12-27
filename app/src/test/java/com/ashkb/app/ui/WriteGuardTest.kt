@@ -74,7 +74,8 @@ class WriteGuardTest {
     /** 仍在用裸 `viewModelScope.launch` 的 ViewModel 及允许的调用数（只读流 / 自带专门文案）。 */
     private val allowedRawLaunches = mapOf(
         // 备份恢复、导出导入、附件同步：每个 launch 都在 try/catch 里给出具体失败文案。
-        "BackupViewModel.kt" to 18,
+        // v1.3.13（P0-3）：附件远端多余清单的「用户确认后删除」多一个自带文案的 launch。
+        "BackupViewModel.kt" to 19,
         // 报表生成：同样各自 try/catch，且不是写库。
         "ReportViewModel.kt" to 6,
         // 紧急卡导出 PDF（try/catch）。

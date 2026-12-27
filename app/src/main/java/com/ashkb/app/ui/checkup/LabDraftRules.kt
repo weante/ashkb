@@ -1,5 +1,7 @@
 package com.ashkb.app.ui.checkup
 
+import com.ashkb.app.domain.toFiniteDoubleOrNull
+
 /**
  * v1.2.11（缺陷工单 A07）：化验表单的输入校验。
  *
@@ -17,7 +19,7 @@ package com.ashkb.app.ui.checkup
 internal object LabDraftRules {
 
     /** 留空合法（= 未填）；非空必须是数字。 */
-    fun numberOrNull(raw: String): Double? = raw.trim().toDoubleOrNull()
+    fun numberOrNull(raw: String): Double? = raw.trim().toFiniteDoubleOrNull()
 
     /** 非空且不是数字 —— 表单该报字段错、且不许保存。 */
     fun invalidNumber(raw: String): Boolean = raw.isNotBlank() && numberOrNull(raw) == null

@@ -62,7 +62,7 @@
     <string name="backup_restore_mode_full">Full rollback</string>
     <string name="backup_restore_mode_full_desc">Clears all data first, then rebuilds from the backup—truly returning to the point in time of the backup. Any data added after that point is lost (an accidental restore can be recovered from the pre-restore snapshot).</string>
     <string name="backup_restore_mode_merge">Merge by table</string>
-    <string name="backup_restore_mode_merge_desc">Only overwrites the tables included in the backup; everything else stays as it is. Useful when you want to merge part of an old backup back in.</string>
+    <string name="backup_restore_mode_merge_desc">Each table included in the backup is overwritten as a whole (cleared, then written back from the backup); tables not in the backup stay as they are. Useful when you want to restore whole tables from an older backup.</string>
     <string name="backup_restore_mode_title">Restore method (choose one)</string>
     <string name="backup_restore_overwrite_note">Then it overwrites the main database and runs row-count + SHA-256 dual verification.</string>
     <string name="backup_restore_title">Restore (five steps with an undo path)</string>
@@ -84,10 +84,11 @@
     <string name="basdai_q3_peripheral">Q3 Peripheral joint pain</string>
     <string name="basdai_q4_tenderness">Q4 Tenderness (pain on pressure)</string>
     <string name="basdai_q5_stiffness">Q5 Morning stiffness severity</string>
-    <string name="basdai_q6_stiffness">Q6 Morning stiffness duration (0=none, 10=all day)</string>
+    <string name="basdai_q6_stiffness">Q6 Morning stiffness duration (0=none, 10=2 hours or more)</string>
+    <string name="basdai_q6_scale_high">≥2 hours</string>
     <string name="basdai_self_high">Self-assessment high</string>
     <string name="basdai_title">BASDAI disease activity self-assessment</string>
-    <string name="basdai_weekly_note">Answer based on how you felt over the past week (0=none, 10=worst). The total score is calculated only after all 6 questions are answered.</string>
+    <string name="basdai_weekly_note">Answer based on how you felt over the past week (0=none, 10=worst). Question 6 asks how long morning stiffness lasts (0=none, 10=2 hours or more), not how severe it is. The total score is calculated only after all 6 questions are answered.</string>
     <string name="basdai_incomplete_note">Answered %1$d/6—the total score is calculated only after all 6 questions are answered (BASDAI must be completed in full; missing answers score nothing)</string>
     <string name="checkup_add_item">Add item</string>
     <string name="checkup_add_item_button">Add follow-up item</string>
@@ -715,6 +716,8 @@
     <string name="vitals_heart_rate">Heart rate</string>
     <string name="vitals_need_one_value">Enter at least one value before saving (an empty form would overwrite today\'s existing data)</string>
     <string name="vitals_invalid_range">Value out of plausible range: temperature 30–45 ℃ · systolic 50–300 · diastolic 30–200 · heart rate 20–250 (and systolic must be higher than diastolic)</string>
+    <string name="vitals_invalid_weight">Weight must be between 20 and 500 kg</string>
+    <string name="vitals_invalid_body_range">Value out of plausible range: height 50–250 cm · waist/hip 30–300 cm · BMI 8–100 (leave blank if not measured)</string>
     <string name="vitals_heart_rate_field">Heart rate (bpm)</string>
     <string name="vitals_height_cm">Height (cm)</string>
     <string name="vitals_height_short">Height</string>
@@ -1174,7 +1177,7 @@
     <string name="attach_sync_done">Attachment sync complete: %1$s</string>
     <string name="attach_sync_failed">Attachment sync failed: %1$s</string>
     <string name="attach_verify_button">Verify remote</string>
-    <string name="attach_verify_note">Compares the server with local records: anything missing remotely is re-uploaded automatically, and anything extra on the server (no longer present locally) is cleaned up too — Nutstore files can be recovered from its recycle bin.</string>
+    <string name="attach_verify_note">Compares the server with local records: anything missing remotely is re-uploaded automatically; anything extra on the server (no longer present locally) is only listed, and deleted only after you confirm.</string>
     <string name="attach_verify_done">Remote verification complete: %1$s</string>
     <string name="attach_verify_failed">Remote verification failed: %1$s</string>
     <string name="med_dose_state_label">Medication status</string>

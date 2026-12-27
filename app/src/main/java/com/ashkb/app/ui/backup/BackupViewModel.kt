@@ -744,6 +744,13 @@ class BackupViewModel(
     private val _attachVerifyMsg = MutableStateFlow<Pair<Boolean, String>?>(null)
     val attachVerifyMsg: StateFlow<Pair<Boolean, String>?> = _attachVerifyMsg.asStateFlow()
 
+    /**
+     * v1.3.13（P0-3）：最近一次远端校验发现的「远端有、本地无记录」附件路径（未删除）。
+     * 只有用户在界面上明确确认后，[deleteRemoteOrphans] 才会删除它们；新的同步/校验会重置本清单。
+     */
+    private val _attachOrphans = MutableStateFlow<List<String>>(emptyList())
+    val attachOrphans: StateFlow<List<String>> = _attachOrphans.asStateFlow()
+
     fun setAttachSyncEnabled(on: Boolean) {
         repo.setAttachmentSyncEnabled(on)
         _attachSyncEnabled.value = on
@@ -757,6 +764,7 @@ class BackupViewModel(
         viewModelScope.launch {
             _attachSyncMsg.value = null
             _attachSyncStage.value = null
+            _attachOrphans.value = emptyList()
             try {
                 val r = repo.syncAttachments { p ->
                     // onProgress 在 IO 线程回调：只写 MutableStateFlow（线程安全），不要碰 UI
@@ -775,7 +783,8 @@ class BackupViewModel(
 
     /**
      * v1.0.36：远端校验与补传。比对服务器文件集与本地记录：
-     * 远端缺失的补传、远端多余的清理（本地已无记录）。与同步共用进度流，两者互斥。
+     * 远端缺失的补传；远端多余的文件（本地已无记录）只列出清单，须经用户确认后由
+     * [deleteRemoteOrphans] 删除（v1.3.13，P0-3）。与同步共用进度流，两者互斥。
      */
     fun verifyAttachments() {
         // v1.2.15（P1-4）：与 syncAttachments 共用同一道闸——「同步跑着时不能起校验」由它保证，
@@ -785,11 +794,42 @@ class BackupViewModel(
         viewModelScope.launch {
             _attachVerifyMsg.value = null
             _attachSyncStage.value = null
+            _attachOrphans.value = emptyList()
             try {
                 val r = repo.verifyAttachments { p ->
                     _attachSyncStage.value = if (p.total > 0) "${p.phase} ${p.done}/${p.total}" else p.phase
                 }
                 _attachVerifyMsg.value = true to r.detail
+                // v1.3.13（P0-3）：远端多余文件只列出，等用户确认后再删——默认永不自动删。
+                _attachOrphans.value = r.orphanPaths
+            } catch (e: Exception) {
+                _attachVerifyMsg.value = false to errText(e)
+            } finally {
+                _attachSyncStage.value = null
+                _attachOperationRunning.value = false
+                refreshAttachStats()
+            }
+        }
+    }
+
+    /**
+     * v1.3.13（P0-3）：用户确认后删除 [attachOrphans] 列出的远端多余附件。
+     * 与同步/校验共用同一道互斥闸；完成后只把真正删掉的路径从清单移除。
+     */
+    fun deleteRemoteOrphans() {
+        if (_attachOperationRunning.value) return
+        val targets = _attachOrphans.value
+        if (targets.isEmpty()) return
+        _attachOperationRunning.value = true
+        viewModelScope.launch {
+            _attachVerifyMsg.value = null
+            _attachSyncStage.value = null
+            try {
+                val r = repo.deleteRemoteOrphans(targets)
+                _attachOrphans.value = r.remaining
+                _attachVerifyMsg.value = (r.failed == 0) to app.getString(
+                    R.string.attach_orphan_delete_done, r.deleted, r.failed
+                )
             } catch (e: Exception) {
                 _attachVerifyMsg.value = false to errText(e)
             } finally {

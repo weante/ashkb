@@ -1,3 +1,20 @@
+## [v1.3.13] — 2026-12-27 · Zcode 独立审计批次：4 个 P0 + 5 个 P1 + 1 个 P2 修复
+
+采纳第三方（Zcode）独立审计里「不需要用户决定、可直接修」的 10 项：BASDAI 量表锚点与升级链验真、Android 12 提醒通知闸门、远端校验误删附件、提醒可靠性（精确闹钟降级 / Receiver 唤醒锁与留档 / snooze 被重排清掉）、按表合并语义、非有限数值入库存库、恢复临时库冷启动清扫。库结构不变（仍 v22）；`KB_SEED_VERSION` 不变（仍 17）；版本 1.3.12 / 145 → **1.3.13 / 146**，README、README.en、HANDOFF-STATUS 同步。
+
+- **P0-1 BASDAI Q6 晨僵时长锚点**：量表原写「10=全天」，标准口径是「10=≥2 小时」。`basdai_q6_stiffness` 改为「Q6 晨僵时长（0=无，10=2 小时或以上）」，新增 `basdai_q6_scale_high`「≥2 小时」作为量表高端标签；`ScoreRow` 增加 `highLabel` 参数（Q6 传高端标签），`basdai_weekly_note` 补一句「第 6 题问的是晨僵持续时长，不是严重程度」；中英同步。新增 `BasdaiStiffnessAnchorGuardTest`。
+- **P0-2 `NotificationHelper.canPost()` 版本守卫**：原实现只查 `POST_NOTIFICATIONS` 权限（API 33+），Android 12/12L 上直接走不到正确分支，全部提醒可能一条都发不出。改为与投递闸门共用同一份判据 `canNotify`（含 `SDK_INT < 33` 守卫与系统通知总开关），`ReminderCheckScreen` 的自检也用同一判据。新增 `NotificationGateVersionGuardTest`。
+- **P0-3 远端校验不再自动删除远端附件**：旧逻辑在恢复较旧备份 24 小时后点「远端校验」，会把服务器上真实存在、但本地已无记录的附件永久删掉。`verifyAttachments` 现在只**列出**远端多余文件（`attachOrphans`，`attach_verify_note` 文案同步），新增 `deleteRemoteOrphans(paths)` 需用户在同步区看到清单后点删除并二次确认（`BackupViewModel.deleteRemoteOrphans` + `AttachOrphanCleanup`）；自动删除路径与 24h 宽限逻辑移除。
+- **P0-4 BASDAI 升级链验真**：旧验真拿 `nextDueDate`（逾期 / 未评估时返回今天）与 extra 的 dueDate 直接比较，导致 +1 / +2 天升级重查被自己必然取消。新增纯函数 `BasdaiReminderScheduler.slotStillValid(latest, cycleDays, dueDate, today)`：同日仍按 `nextDueDate` 比对，跨日升级重查按「这次周期内没有新记录」判有效；`BasdaiReminderReceiver` 改用它。新增 `BasdaiSlotValidityTest`。
+- **P1-3 精确闹钟权限降级与撤权竞态**：`AlarmRegister` 在无 `SCHEDULE_EXACT_ALARM`（Android 13+ 默认）时，旧实现用 `setWindow`（不是 AllowWhileIdle，Doze 里会推迟很久）；改为 `setAndAllowWhileIdle`，仍能在 Doze 下响。授权在「查 canScheduleExactAlarms」到「真正注册」之间被收回时不再静默丢注册（重查 / 留档）。新增 `ReminderAlarmFallbackTest`。
+- **P1-4 Receiver 异步工作统一入口**：新增 `BroadcastReceiver.goAsyncWithWake`（`goAsync` + 唤醒锁 + 异常 `CrashLogger.recordNonFatal` 留档 + `finally` 必释放）；7 个异步 Receiver 全部改用它（4 个原本没持 WakeLock 的也有了）；`ReminderReceiver` 改为先排下一级升级重查再发通知（旧顺序下通知抛异常会阻断其余 7 条链）；同步 Receiver 的异常也统一留档。新增 `ReminderDurabilityGuardTest`。
+- **P1-5 重排不再取消在途 snooze**：`ReminderScheduler` 的 `cancelAllFuture` 不再顺手清掉用户刚点「稍后」排下的一次性 snooze（改由 snooze 自身的触发 / 结算路径处理）；`SlotCancelFutureTest` 期望同步更新。
+- **P1-6 「按表合并」语义与恢复演练**：`MERGE_TABLES` 按 UI 承诺实现为「备份里包含的表整表覆盖（先清空再写回），备份里没有的表保持现状」；旧实现是「按表合并且必然回滚」，与文案相反。`backup_restore_mode_merge_desc` 文案中英同步；恢复演练改走生产 `FULL_ROLLBACK` 路径（`BackupEngine.restore`）。新增 `MergeRestoreOverwriteTest`。
+- **P1-8 非有限数值 / 超可信区间**：新建 `domain/StrictNumber.kt`（`toFiniteDoubleOrNull` / `toFiniteFloatOrNull`：只认十进制字面、整串匹配、拒绝 NaN / ±Infinity / 1e999 / 0x…），8 个数值输入入口全部换用；`LabBoundary.judge` 对非有限值返回 null。新建 `domain/BodyLimits.kt`（体重 20–500 kg、身高 50–250 cm、腰围 / 臀围 30–300 cm、BMI 8–100），`HealthRepository.saveWeight` / `saveBodyMeasure` 开头 `require`；Wellness 体重与体测表单不合格时禁用保存并提示（`vitals_invalid_weight` / `vitals_invalid_body_range`）。`TrendChart` / `SmallTrendChart` 先 `filter { it.value.isFinite() }`，历史脏数据不再让 `roundToInt()` 崩。新增 `StrictNumberTest`、`BodyLimitsTest`、`BodyRangeGuardTest`、`ChartFiniteFilterWiringTest`。
+- **P2-1 残留明文临时库冷启动清扫**：`RestoreTempDatabase.sweepStale(context)` 在 `AshkbApplication.onCreate` 调用，删掉上次进程被杀 / 崩溃残留的恢复临时库（只认 `RestoreTempDatabase` 自己的文件名前缀，不碰主库与用户文件）。新增 `RestoreTempSweepTest`。
+- 顺带：`BackupRepository` 里的顶层 `nowIso()` 与 `MedicationRepository` 包级 `nowIso()` 重名，改名 `backupNowIso()`；`BackupRepository` 的附件 / 合并小工具挪到文件级让成员函数数回到 detekt 阈值内。
+- **未做**：Zcode 审计其余项（P1-1 / P1-2 每日锚点与重启宽限、P1-7、P1-9–P1-13、P2 余项、P3）留待后续批次；处理记录见 `ashkb-review-merged.md` 新增的第 9 节。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**212 个测试类 / 1621 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.12 为 201 / 1576），detekt 0、lint 0、verifySpecSync 通过。
 ## [v1.3.12] — 2026-12-27 · B17 余量：51 条知识库的「app 行为承诺」逐条核对，47 条空头文案改为如实描述
 
 继续处理审查 B 档余量里的 B17：v1.3.8 只改了已确认的 `emr-002` / `itx-010`，其余条目里仍写着没有入口的「复诊议题 / 忌口清单种子 / 食谱标签 / 运动分区 / 自动弹卡」。这一版把 5 个中文种子 + 5 个英文种子共 51 条逐条对照代码核对，按「最小修改」改了 47 条、共 92 处用户可见文案（中英同步）。库结构、条数、来源链接未动；`KB_SEED_VERSION` 16 → 17（已装用户下次冷启动会走一次种子核对），版本 1.3.11 / 144 → **1.3.12 / 145**，README、README.en、HANDOFF-STATUS 同步。

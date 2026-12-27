@@ -162,11 +162,17 @@ object NotificationHelper {
         }
     }
 
+    // v1.3.13（P0-2）：**必须与 canNotify 同口径**——旧实现只查 POST_NOTIFICATIONS 权限，
+    // 漏了「33 以下该权限不存在、checkSelfPermission 恒为 DENIED」与「系统设置里关掉了通知」
+    // 两种情形。minSdk 31，Android 12/12L 上旧写法恒为 false，九类通知在入口就静默 return，
+    // 闹钟链看似正常、用户零提醒。这里补齐版本守卫与总开关，9 处调用点与自检页共用它。
     @android.annotation.SuppressLint("InlinedApi") // 见下：编译期常量字符串，运行时不会解析字段
     fun canPost(context: Context): Boolean =
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context, Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
+        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < API_POST_NOTIFICATIONS ||
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED)
 
     /**
      * 投递前的能力闸门：**现在真的能发出通知吗**。
@@ -181,11 +187,8 @@ object NotificationHelper {
      *     为 false）——此时权限是授过的，只查权限会误判成「能发」。
      */
     private fun canNotify(context: Context): Boolean {
-        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < API_POST_NOTIFICATIONS ||
-                ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED)
+        // v1.3.13（P0-2）：判据只留一份，canPost 与投递闸门共用，避免再漂移。
+        val allowed = canPost(context)
         // 发不出去时留一条可诊断的日志：否则「提醒没响」在日志里查无实据。
         if (!allowed) Log.w("ASHKB", "通知未投递：通知被关闭或未授予 POST_NOTIFICATIONS")
         return allowed

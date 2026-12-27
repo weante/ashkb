@@ -113,7 +113,6 @@ class BackupRepository(
         val UI_MODES = setOf(MinimalMode.MODE_NORMAL, MinimalMode.MODE_MINIMAL)
         val DISEASE_STAGES = setOf("stable", "controlled", "flare", "unknown")
     }
-    private fun nowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     fun observeLedger(): Flow<List<BackupLedger>> = ledgerDao.observeRecent()
 
@@ -199,7 +198,7 @@ class BackupRepository(
                 id = Ids.new("led"), ledgerType = type.name,
                 status = if (ok) LedgerStatus.SUCCESS.name else LedgerStatus.FAILED.name,
                 target = target, fileName = fileName, rowTotal = rows,
-                verifyOk = verifyOk, detail = detail?.take(500), createdAt = nowIso(),
+                verifyOk = verifyOk, detail = detail?.take(500), createdAt = backupNowIso(),
             )
         )
     }
@@ -225,10 +224,10 @@ class BackupRepository(
 
     /** 全量加密备份到本机（协议 §3 全量导出：ashkb-YYYYMMDD.ashkb）。 */
     suspend fun backupLocal(password: CharArray): BackupOutcome = withContext(Dispatchers.IO) {
-        val exported = BackupEngine.export(supportDb(), nowIso())
+        val exported = BackupEngine.export(supportDb(), backupNowIso())
         // v3：用稳定 vault key 加密（附件与备份同密钥域，换机后附件才解得开）
         val bytes = VaultCipher.encryptV3(vaultKeyOrThrow(), password, recoverySlot(), exported.payload,
-            BackupEngine.schemaVersion(supportDb()), nowIso())
+            BackupEngine.schemaVersion(supportDb()), backupNowIso())
         val dir = File(context.filesDir, "backups").apply { mkdirs() }
         // 同日多次备份保留时分秒后缀
         val name = "ashkb-${LocalDate.now()}" +
@@ -255,10 +254,10 @@ class BackupRepository(
         requireHttps(url) // R3：旧版本存的 http:// 配置给出明确报错，而非网络层异常
         val client = WebDavClient(url, user, pass, context)
         onStage(context.getString(R.string.backup_stage_export_db))
-        val exported = BackupEngine.export(supportDb(), nowIso())
+        val exported = BackupEngine.export(supportDb(), backupNowIso())
         onStage(context.getString(R.string.backup_stage_encrypt))
         val bytes = VaultCipher.encryptV3(vaultKeyOrThrow(), password, recoverySlot(), exported.payload,
-            BackupEngine.schemaVersion(supportDb()), nowIso())
+            BackupEngine.schemaVersion(supportDb()), backupNowIso())
         // X2：文件名带时间戳——同一天多次备份不再互相覆盖（旧按日命名 PUT 同名即覆盖）
         val name = "ashkb-backup-" +
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")) +
@@ -448,11 +447,11 @@ class BackupRepository(
                 // 立刻出作用域；旧写法把 snapshot 留在整个 try 里，后面的恢复（再解析一棵树）
                 // 会与这份快照明文同时压在堆上。
                 val snapBytes = run {
-                    val snapshot = BackupEngine.export(supportDb(), nowIso())
+                    val snapshot = BackupEngine.export(supportDb(), backupNowIso())
                     // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开
                     VaultCipher.encryptV3(
                         vaultKeyOrThrow(), snapshotPassword, recoverySlot(), snapshot.payload,
-                        BackupEngine.schemaVersion(supportDb()), nowIso())
+                        BackupEngine.schemaVersion(supportDb()), backupNowIso())
                 }
                 val dir = File(context.filesDir, "backups").apply { mkdirs() }
                 // v1.2.11（缺陷工单 B07）：**同名绝不覆盖**。
@@ -524,7 +523,7 @@ class BackupRepository(
      * 演练口令随机即弃，不落盘；副本用后即删；台账照旧登记 DRILL。
      */
     suspend fun drill(): DrillReport = withContext(Dispatchers.IO) {
-        val now = nowIso()
+        val now = backupNowIso()
         // WAL checkpoint 让主库文件自包含（-wal 日志并回主文件），副本才是完整快照；
         // checkpoint 属 SQLite 例行整理，不改库的逻辑内容
         runCatching { supportDb().query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() } }
@@ -543,7 +542,12 @@ class BackupRepository(
                 BackupEngine.schemaVersion(copy), now)
             val decrypted = VaultCipher.decrypt(drillPass.toCharArray(), bytes)
             // 3. 副本上恢复写入 + 双校验
-            val verify = BackupEngine.restore(context, copy, decrypted.payload)
+            // v1.3.13（P1-6）：演练必须走用户默认的完整回滚语义——旧写法走 MERGE_TABLES，
+            // 副本上「备份里包含的表」与导出时一致所以侥幸通过，却把 MERGE 的真实问题
+            // （本地多出的行导致整表摘要比对失败）挡在演练之外，演练结果不可信。
+            val verify = BackupEngine.restore(
+                context, copy, decrypted.payload, BackupEngine.RestoreMode.FULL_ROLLBACK,
+            )
             // 4. 复核：副本重新导出与首次导出逐字节比对
             val after = BackupEngine.export(copy, now)
             val roundtripOk = before.payload == after.payload
@@ -607,7 +611,7 @@ class BackupRepository(
         // 有了版本号，导入侧才能区分「旧文件 → 缺键保原值」与「新文件 → 缺键就是空」。
         // 读到不带 `format_version` 的文件一律按 v1 处理（历史文件全部属于这一代）。
         o.put("format_version", PROFILE_JSON_VERSION)
-        o.put("exported_at", nowIso())
+        o.put("exported_at", backupNowIso())
         db.profileDao().get()?.let { p ->
             o.put("profile", JSONObject().apply {
                 put("display_name", p.displayName)
@@ -717,7 +721,7 @@ class BackupRepository(
         }
         val profile = (existing ?: com.ashkb.app.data.entity.Profile(
             id = 1, displayName = displayName, diagnosis = diagnosis,
-            createdAt = nowIso(), updatedAt = nowIso(),
+            createdAt = backupNowIso(), updatedAt = backupNowIso(),
         )).copy(
             displayName = displayName,
             diagnosis = diagnosis,
@@ -748,7 +752,7 @@ class BackupRepository(
         db.withTransaction {
             db.profileDao().upsert(profile)
             root.optJSONArray("medications")?.let { arr ->
-                val now = nowIso()
+                val now = backupNowIso()
                 for (i in 0 until arr.length()) {
                     upsertImportedMedication(arr.getJSONObject(i), now, isV2, i + 1)
                     medCount++
@@ -976,16 +980,16 @@ class BackupRepository(
         val uploaded: Int,
         /** 本地有记录但远端缺失的应补传总数 */
         val missingTotal: Int,
-        /** 本次清理的远端多余文件数 */
+        /** 本次由用户显式确认后删除的远端多余文件数；[verifyAttachments] 本身恒为 0（v1.3.13，P0-3） */
         val orphanDeleted: Int,
-        /** 远端多余文件总数（本地无记录） */
+        /** 远端多余文件总数（本地无记录）——只列出，不再自动删除（v1.3.13，P0-3） */
         val orphanTotal: Int,
         /** 本地文件已丢失、无从补传的数量 */
         val noLocal: Int,
-        /** v1.3.3（审查 A8）：本次因保护期跳过的远端孤儿数（恢复后 24 小时内不删） */
-        val orphanGrace: Boolean = false,
         val failed: Int,
         val detail: String,
+        /** 远端多余的附件路径清单（未删除）；由界面展示、用户确认后交给 [deleteRemoteOrphans] */
+        val orphanPaths: List<String> = emptyList(),
     )
 
     /**
@@ -1034,35 +1038,67 @@ class BackupRepository(
                 .onFailure { failed++ }
         }
 
-        // ② 清孤儿：远端有文件、本地无记录
-        // v1.3.3（审查 A8）：刚恢复过备份时 24 小时内不删——那批「孤儿」里可能有备份之后新增的真实附件。
+        // ② 远端多余文件：只报告，**不删除**（v1.3.13，P0-3）。
+        // 旧实现在 24 小时保护期一过就把「远端有、本地无记录」的文件永久 DELETE：恢复较旧备份后，
+        // 备份时点之后新增的真实附件在本地已无记录，24 小时后点一次校验就没了；多设备共用同一
+        // WebDAV 时也会互删对方新增的附件。现在只列出清单，由用户在界面上明确确认后调用
+        // [deleteRemoteOrphans] 才删，默认永不自动删远端附件。
         val orphans = plan.orphans.toList()
-        val orphanGrace = AttachmentOrphanGrace.inGrace(context)
-        var orphanDeleted = 0
-        if (!orphanGrace) {
-            orphans.forEachIndexed { idx, path ->
-                onProgress(AttachmentSyncProgress(context.getString(R.string.backup_stage_attach_cleanup), idx, orphans.size, failed))
-                runCatching { client.deleteAttachment(path) }
-                    .onSuccess { orphanDeleted++ }
-                    .onFailure { failed++ }
-            }
-        }
 
         // ③ 收尾墓碑（远端已确认不在 → 物理删行）
         failed += clearTombstones(client).failed
 
         onProgress(AttachmentSyncProgress(context.getString(R.string.backup_stage_remote_verify_done), 0, 0, failed))
         val detail = context.getString(
-            R.string.backup_detail_remote_verify, remote.size, uploaded, missing.size,
-            orphanDeleted, orphans.size
+            R.string.backup_detail_remote_verify, remote.size, uploaded, missing.size, orphans.size
         ) +
             if (noLocal > 0) context.getString(R.string.backup_detail_remote_local_missing, noLocal) else "" +
-            if (orphanGrace) context.getString(R.string.backup_detail_orphan_grace) else "" +
             if (failed > 0) context.getString(R.string.backup_detail_attach_failed, failed) else ""
         log(LedgerType.ATTACH, failed == 0, "webdav", null, uploaded, failed == 0,
             context.getString(R.string.backup_detail_remote_verify_prefix, detail))
-        AttachmentVerifyResult(remote.size, uploaded, missing.size, orphanDeleted, orphans.size, noLocal,
-            orphanGrace, failed, detail)
+        AttachmentVerifyResult(remote.size, uploaded, missing.size, 0, orphans.size, noLocal,
+            failed, detail, orphans)
+    }
+
+    /** v1.3.13（P0-3）：[deleteRemoteOrphans] 的返回值。 */
+    data class OrphanDeleteResult(
+        /** 本次真正删除成功的文件数 */
+        val deleted: Int,
+        /** 删除失败的文件数 */
+        val failed: Int,
+        /** 删除后仍留在远端、仍属「本地无记录」的路径（供界面继续列出） */
+        val remaining: List<String>,
+    )
+
+    /**
+     * v1.3.13（P0-3）：**仅在用户明确确认后**删除远端多余附件。
+     *
+     * 安全约束（任何一条不满足就不删）：
+     *  1. 路径必须是 [AttachmentPath.isManagedRemotePath] 认可的形状（不碰目录下其它文件）；
+     *  2. 重新拉取远端清单，只删「此刻仍在远端」的路径；
+     *  3. 重新读本地记录，只删「此刻本地仍无记录」的路径——校验与确认之间若恢复过备份、
+     *     或同步刚补传了某条记录，对应文件不会被误删。
+     * 不碰本地数据库、不碰墓碑行。
+     */
+    suspend fun deleteRemoteOrphans(paths: List<String>): OrphanDeleteResult = withContext(Dispatchers.IO) {
+        if (paths.isEmpty()) return@withContext OrphanDeleteResult(0, 0, emptyList())
+        val (url, user, pass) = webdavConfig()
+        if (url.isBlank()) throw WebDavClient.DavException(context.getString(R.string.backup_err_no_webdav))
+        requireHttps(url)
+        val client = WebDavClient(url, user, pass, context)
+        val remote = client.listAttachmentRemotePaths()
+        val known = attachments.withRemotePath().mapNotNull { it.remotePath }.toSet()
+        val targets = paths.filter { AttachmentPath.isManagedRemotePath(it) && it in remote && it !in known }
+        val deletedPaths = mutableSetOf<String>()
+        var failed = 0
+        targets.forEach { path ->
+            runCatching { client.deleteAttachment(path) }
+                .onSuccess { deletedPaths.add(path) }
+                .onFailure { failed++ }
+        }
+        val stillRemote = runCatching { client.listAttachmentRemotePaths() }.getOrNull()
+        val remaining = targets.filter { it !in deletedPaths && (stillRemote == null || it in stillRemote) }
+        OrphanDeleteResult(deletedPaths.size, failed, remaining)
     }
 
     /**
@@ -1120,3 +1156,6 @@ private fun canonicalChoice(
 /** v1.3.8（B11）：读一个可选字符串键；缺键或 JSON null 都返回 null（不把 null 变成字面量 "null"）。 */
 private fun optionalText(o: JSONObject, key: String): String? =
     if (!o.has(key) || o.isNull(key)) null else o.optString(key)
+
+/** v1.3.13：从类里挪到文件级，BackupRepository 成员函数数回到 detekt 阈值以内。 */
+private fun backupNowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)

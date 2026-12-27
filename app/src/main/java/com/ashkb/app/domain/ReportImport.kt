@@ -167,7 +167,7 @@ object ReportImportParser {
         val aiMark = markAbnormal(mark)
         return LabImportRow(
             testName = name,
-            value = valueText.toDoubleOrNull(),
+            value = valueText.toFiniteDoubleOrNull(),
             valueText = valueText,
             unit = unit,
             refLow = refLow,
@@ -185,11 +185,11 @@ object ReportImportParser {
         val s = ref.trim().replace("–", "-").replace("—", "-").replace("－", "-")
             .replace("~", "-").replace("～", "-")
         val m = Regex("^([0-9.]+)\\s*-\\s*([0-9.]+)$").find(s)
-        if (m != null) return m.groupValues[1].toDoubleOrNull() to m.groupValues[2].toDoubleOrNull()
+        if (m != null) return m.groupValues[1].toFiniteDoubleOrNull() to m.groupValues[2].toFiniteDoubleOrNull()
         val upper = Regex("^[≤<＜]\\s*([0-9.]+)$").find(s)
-        if (upper != null) return null to upper.groupValues[1].toDoubleOrNull()
+        if (upper != null) return null to upper.groupValues[1].toFiniteDoubleOrNull()
         val lower = Regex("^[≥>＞]\\s*([0-9.]+)$").find(s)
-        if (lower != null) return lower.groupValues[1].toDoubleOrNull() to null
+        if (lower != null) return lower.groupValues[1].toFiniteDoubleOrNull() to null
         return null to null
     }
 

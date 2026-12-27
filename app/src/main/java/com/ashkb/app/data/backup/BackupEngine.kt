@@ -377,6 +377,14 @@ object BackupEngine {
                 RestoreMode.FULL_ROLLBACK -> tableNames(temp)
                 RestoreMode.MERGE_TABLES -> tables.keys().asSequence().filter { it in targetTables }.toList()
             }
+            // v1.3.13（P1-6）：MERGE_TABLES = 「备份里包含的表整表覆盖，其余表保持现状」。
+            // 旧实现只 INSERT OR REPLACE、不清表——本地在备份之后新增的行会残留，于是
+            // 下面「写回后与迁移结果一致」的整表摘要比对必然失败 → 整个恢复回滚；
+            // 而界面文案承诺的是「只覆盖备份里包含的表」。与 FULL_ROLLBACK 一样，先清空
+            // 要覆盖的表（同一事务内，失败一并回滚），语义与文案一致。
+            if (mode == RestoreMode.MERGE_TABLES) {
+                for (t in copyNames) db.execSQL("DELETE FROM `$t`")
+            }
             for (t in copyNames) copyTable(temp, db, t)
             // 按列名排序取摘要：迁移库（ALTER 追加列）与 Room 新装库（实体声明序）列序不同，值相同
             for (t in copyNames) {

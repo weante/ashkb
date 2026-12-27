@@ -44,9 +44,8 @@
     <string name="backup_stage_attach_reupload">Re-uploading missing attachments</string>
     <string name="backup_stage_attach_cleanup">Cleaning up extra remote files</string>
     <string name="backup_stage_remote_verify_done">Remote verification complete</string>
-    <string name="backup_detail_remote_verify">%1$d remote file(s); re-uploaded %2$d / missing %3$d; extra files deleted %4$d / total %5$d</string>
+    <string name="backup_detail_remote_verify">%1$d remote file(s); re-uploaded %2$d / missing %3$d; extra on server %4$d (not deleted, needs confirmation)</string>
     <string name="backup_detail_remote_local_missing">; %1$d local file(s) missing (cannot re-upload)</string>
-    <string name="backup_detail_orphan_grace">; extra-file cleanup paused (a restore just finished; remote extras are kept for 24 h)</string>
     <string name="backup_detail_remote_verify_prefix">Remote verification: %1$s</string>
     <string name="backup_err_dav_base_https">The WebDAV base URL must be an https:// address (currently %1$s://)</string>
     <string name="backup_err_dav_method">This Android network stack cannot send the %1$s method (reflection override failed); WebDAV folder operations are unavailable</string>
@@ -105,4 +104,8 @@
     <string name="backup_snapshot_password">Snapshot password (the one used for that restore)</string>
     <string name="backup_snapshot_undo">Undo with this snapshot</string>
     <string name="backup_snapshot_missing">No usable pre-restore snapshot found</string>
-</resources>
+    <string name="attach_orphan_list_title">%1$d file(s) remain on the server with no local record (not deleted):</string>
+    <string name="attach_orphan_delete_button">Delete these extra remote files (%1$d)</string>
+    <string name="attach_orphan_confirm_title">Delete extra remote files?</string>
+    <string name="attach_orphan_confirm_body">This permanently deletes %1$d file(s) on the server that have no local record. Local data is not touched. This cannot be undone (Nutstore files can be recovered from its recycle bin).</string>
+    <string name="attach_orphan_delete_done">Deleted %1$d extra remote file(s) (failed %2$d)</string></resources>

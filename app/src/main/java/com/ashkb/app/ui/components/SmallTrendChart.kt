@@ -75,6 +75,9 @@ fun SmallTrendChart(
     caveat: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    // v1.3.13（Zcode P1-8）：非有限值（NaN / ±∞）不参与小图量程与末值——fmtMini 的 roundToInt() 会崩。
+    val pts = remember(points) { points.filter { it.value.isFinite() } }
+
     val cs = MaterialTheme.colorScheme
     // v1.2.10（UI 2.0 批次 D「换图」）：阈值线改用 **danger**，与 [TrendChart] 同口径。
     // 原用 warning 是语义错位——阈值是「越过去就不正常」的界线，而 warning 表达的是
@@ -98,14 +101,14 @@ fun SmallTrendChart(
         Brush.verticalGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent))
     }
 
-    val lastLabel = remember(points, unit) {
-        points.lastOrNull()?.let { fmtMini(it.value) + unit }
+    val lastLabel = remember(pts, unit) {
+        pts.lastOrNull()?.let { fmtMini(it.value) + unit }
     }
     // 文案在组合期取（stringResource 不能在 remember 的计算块里调用）
-    val a11y = if (points.isEmpty()) {
+    val a11y = if (pts.isEmpty()) {
         "$title $emptyText"
     } else {
-        stringResource(R.string.report_small_chart_a11y, title, lastLabel ?: "", points.size)
+        stringResource(R.string.report_small_chart_a11y, title, lastLabel ?: "", pts.size)
     }
 
     val clickModifier = if (onClick != null) {
@@ -131,7 +134,7 @@ fun SmallTrendChart(
             }
         }
 
-        if (points.isEmpty()) {
+        if (pts.isEmpty()) {
             Box(
                 Modifier.fillMaxWidth().height(Size.chartMiniHeight),
                 contentAlignment = Alignment.Center,
@@ -142,8 +145,8 @@ fun SmallTrendChart(
         }
 
         // 量程：与共享横轴无关（各指标量纲不同），故每单元独立。maxIntervals=3 → 只取端点两个标签
-        val scale = remember(points, threshold) {
-            val base = points.map { it.value }
+        val scale = remember(pts, threshold) {
+            val base = pts.map { it.value }
             niceScale(if (threshold != null) base + threshold else base, null, 3)
         }
         val vMin = scale.first
@@ -154,8 +157,8 @@ fun SmallTrendChart(
         // 趋势页有 10+ 个 mini cell 同时重绘，于是**每帧**都要：对每个点做 3 次 LocalDate.parse、
         // 新建一个 List（mapNotNull）、new 2 个 Path。现在只在数据 / 窗口 / 量程变化时算一次，
         // draw 里只剩「相对坐标 × 画布尺寸」的乘加。
-        val miniPoints = remember(points, fromDate, toDate, vMin, vMax) {
-            miniPointsOf(points, fromDate, toDate, vMin, vMax)
+        val miniPoints = remember(pts, fromDate, toDate, vMin, vMax) {
+            miniPointsOf(pts, fromDate, toDate, vMin, vMax)
         }
         // Path 复用（照搬 [TrendChart] 的 linePath / fillPath）：draw 里 reset() 重填，不再每帧新建
         val linePath = remember { Path() }

@@ -8,10 +8,6 @@ import com.ashkb.app.AshkbApplication
 import com.ashkb.app.data.db.AppDatabase
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /**
  * 开机 / 应用更新 / 系统时间变更 / 时区变更 / 精确闹钟权限授予后：重建全部精确闹钟。
@@ -28,34 +24,25 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (!shouldRebuildFor(action)) return
 
-        // v1.0.73（P1-3）：本 receiver 要重建全部闹钟（含 5 条提醒链），必须持唤醒锁，
-        // 否则 CPU 中途休眠会导致整批闹钟只排了一半
-        val lock = WakeLock.acquire(context)
-        val result = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                NotificationHelper.ensureChannels(context)
-                val app = context.applicationContext as AshkbApplication
-                val db = AppDatabase.get(context)
-                val meds = db.medicationDao().listActive()
-                val today = LocalDate.now()
-                val now = LocalDateTime.now()
-                // purgeGhostSlots = false：这是删历史数据的存量清理，交给启动期那条路径
-                // 一次性执行即可，开机 / 换时区不必重复扫。
-                app.rescheduleAllChains(db, meds, today, now, purgeGhostSlots = false)
+        // v1.3.13（P1-4）：异步工作统一走 goAsyncWithWake——goAsync + 唤醒锁 + 异常留档 + 必定释放
+        goAsyncWithWake(context, "boot") {
+            NotificationHelper.ensureChannels(context)
+            val app = context.applicationContext as AshkbApplication
+            val db = AppDatabase.get(context)
+            val meds = db.medicationDao().listActive()
+            val today = LocalDate.now()
+            val now = LocalDateTime.now()
+            // purgeGhostSlots = false：这是删历史数据的存量清理，交给启动期那条路径
+            // 一次性执行即可，开机 / 换时区不必重复扫。
+            app.rescheduleAllChains(db, meds, today, now, purgeGhostSlots = false)
 
-                // 权限回授场景顺手把 sys 通道告知一声（通道存在才发，免打扰用户）
-                if (action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
-                    val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                    if (am.canScheduleExactAlarms()) NotificationHelper.ensureChannels(context)
-                }
-            } finally {
-                lock?.let { runCatching { if (it.isHeld) it.release() } }
-                result.finish()
+            // 权限回授场景顺手把 sys 通道告知一声（通道存在才发，免打扰用户）
+            if (action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED) {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                if (am.canScheduleExactAlarms()) NotificationHelper.ensureChannels(context)
             }
         }
     }
-
     internal companion object {
         /** 哪些系统广播要求重排全部提醒链（纯函数，便于单测钉住口径）。 */
         fun shouldRebuildFor(action: String?): Boolean = when (action) {

@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.ashkb.app.domain.toFiniteDoubleOrNull
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -301,11 +302,11 @@ private data class LabDraft(
         backfill = existing?.backfill ?: false,
         checkupId = existing?.checkupId ?: checkupId,
         testName = testName.trim(),
-        value = value.trim().toDoubleOrNull(),
+        value = value.trim().toFiniteDoubleOrNull(),
         valueText = valueText.ifBlank { null },
         unit = unit.ifBlank { null },
-        refLow = refLow.trim().toDoubleOrNull(),
-        refHigh = refHigh.trim().toDoubleOrNull(),
+        refLow = refLow.trim().toFiniteDoubleOrNull(),
+        refHigh = refHigh.trim().toFiniteDoubleOrNull(),
         // v1.2.11（缺陷工单 A06）：手工表单的上下界一律**包含边界**（表单里没有 `<`/`≤` 的输入位），
         // 原样带过 `existing` 的严格标志没有意义——用户在这里改了数值，语义就回到「含边界」。
         // AI 导入路径（ReportImportParser）才区分 `<5` 与 `≤5`，那条路径不经本函数。

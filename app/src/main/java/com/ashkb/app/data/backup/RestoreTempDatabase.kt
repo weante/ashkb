@@ -45,6 +45,9 @@ internal class RestoreTempDatabase private constructor(
 
         private const val SCHEMA_ASSET_DIR = "com.ashkb.app.data.db.AppDatabase"
 
+        /** 临时库文件名前缀（v1.3.13 P2-1：冷启动清扫只认这个前缀）。 */
+        const val TEMP_PREFIX = "ashkb-restore-tmp-"
+
         /**
          * 按 [schemaVersion] 的导出 schema 建一个临时库，`user_version` 也就是该版本。
          * 调用方写库并校验通过后调用 [migrateToCurrent]，最后 [Closeable.close] 清理。
@@ -52,7 +55,7 @@ internal class RestoreTempDatabase private constructor(
         fun open(context: Context, schemaVersion: Int): RestoreTempDatabase {
             val effective = schemaVersion.coerceAtLeast(OLDEST_AVAILABLE_SCHEMA)
             val statements = schemaStatements(context, effective)
-            val name = "ashkb-restore-tmp-${UUID.randomUUID()}"
+            val name = "$TEMP_PREFIX${UUID.randomUUID()}"
             val config = SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(name)
                 .callback(object : SupportSQLiteOpenHelper.Callback(effective) {
@@ -73,6 +76,20 @@ internal class RestoreTempDatabase private constructor(
                 }
                 throw e
             }
+        }
+
+        /**
+         * v1.3.13（P2-1）：冷启动清扫——删掉上次进程被杀 / 崩溃残留的**明文**临时库文件。
+         *
+         * [open] 的失败分支与 [Closeable.close] 都会清理，但进程被系统直接杀掉时两者都来不及跑；
+         * 临时库里是解密后的备份明文（整库数据），不能无限期留在 databases/ 目录里。
+         * 只删以 [TEMP_PREFIX] 开头的文件（连同 SQLite 的 -wal / -shm / -journal 伴生文件），
+         * 不碰主库与其它任何文件。
+         */
+        fun sweepStale(context: Context): Int {
+            val dir = context.getDatabasePath("ashkb.db").parentFile ?: return 0
+            val stale = dir.listFiles()?.filter { it.name.startsWith(TEMP_PREFIX) } ?: return 0
+            return stale.count { runCatching { it.delete() }.getOrDefault(false) }
         }
 
         /** 读取导出 schema JSON 里的建表 / 索引 / 初始化 SQL，替换 Room 的 `${TABLE_NAME}` 占位符。 */

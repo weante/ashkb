@@ -129,9 +129,18 @@ internal object AlarmRegister {
         attempted++
         val result = runCatching {
             if (exact) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                } catch (denied: SecurityException) {
+                    // v1.3.13（P1-3）：授权在「查 canScheduleExactAlarms」到「真正注册」之间被收回时，
+                    // 旧实现只记一次失败就放弃。这里当场降级重试一次——照常响，只是不精确。
+                    CrashLogger.recordNonFatal(context, "精确闹钟被拒，降级为免待机唤醒（$source）", denied)
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                }
             } else {
-                am.setWindow(AlarmManager.RTC_WAKEUP, at, 15 * 60_000L, pi)
+                // v1.3.13（P1-3）：旧实现降级用 setWindow——它**不是** AllowWhileIdle，Doze 期间会被
+                // 推迟到维护窗口；同样是「降级」，这里改用 setAndAllowWhileIdle，保住免待机唤醒。
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             }
         }.fold(
             onSuccess = {

@@ -1,6 +1,6 @@
 # HANDOFF-STATUS
 
-截至 **v1.3.12（versionCode 145）** · versionCode 145 / versionName 1.3.12
+截至 **v1.3.13（versionCode 146）** · versionCode 146 / versionName 1.3.13
 
 - 版本、SDK、构建配置的唯一事实来源：`patient-health-app/app/build.gradle.kts`
 - 发布前必须通过 `verifySpecSync`（定义见 `patient-health-app/build.gradle.kts`）

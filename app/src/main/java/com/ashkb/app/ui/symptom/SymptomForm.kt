@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.ashkb.app.domain.toFiniteDoubleOrNull
 import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -128,7 +129,7 @@ internal fun SymptomFormCard(
                     SymptomFormState(
                         morningStiffnessMin = stiffnessMin.toIntOrNull(),
                         nightPain = nightPain, painScore = painScore,
-                        feverish = feverish, feverTemp = feverTemp.toDoubleOrNull(),
+                        feverish = feverish, feverTemp = feverTemp.toFiniteDoubleOrNull(),
                         eyeSymptom = eye, neuroRedFlag = neuro,
                         mood = mood, sleep = sleepScore, fatigue = fatigue,
                         notes = notes.ifBlank { null },
@@ -159,12 +160,18 @@ internal fun SymptomFormCard(
  * 改为 `ScoreInput`：大号等宽数字 + 48dp ± 按钮 + 滑杆。
  */
 @Composable
-internal fun ScoreRow(label: String, value: Int?, onChange: (Int?) -> Unit) {
+internal fun ScoreRow(
+    label: String,
+    value: Int?,
+    highLabel: String = stringResource(R.string.symptom_scale_worst),
+    onChange: (Int?) -> Unit,
+) {
     ScoreInput(
         value = value ?: 0,
         onValueChange = { onChange(it) },
         label = if (value == null) stringResource(R.string.symptom_record_hint, label) else label,
         unrecorded = value == null,
+        highLabel = highLabel,
         tone = ::painTone,
     )
     if (value != null) {
