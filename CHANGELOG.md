@@ -1,3 +1,19 @@
+## [v1.3.11] — 2026-12-27 · B8 余量：待确认的备份只留密文，不再常驻整库明文
+
+继续处理审查 B 档余量里的 B8 后半段：v1.3.8 修了主线程 IO 与二次解析，但「验真通过 → 用户点执行恢复」这段等待里，解密出来的整库明文一直挂在 `BackupViewModel._pendingRestore` 上。这一版把它改成只持密文原件，并顺手把整表摘要与解密中间副本的额外内存开销去掉。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.10 / 143 → **1.3.11 / 144**，README、README.en、HANDOFF-STATUS 同步。
+
+- **待确认态只持密文**（`BackupRepository.PendingBackup` / `BackupViewModel`）：
+  - 新增 `BackupRepository.PendingBackup(bytes, schemaVersion, createdAt, totalRows)`：只放密文原件（用户刚选 / 刚撤的那份字节）与待确认块要展示的三项摘要。
+  - `_pendingRestore` / `pendingRestore` 的类型由 `DecryptedFile?` 改为 `PendingBackup?`；`verifyBytes` 不再把 `decryptAndSelfCheck` 返回的 `DecryptedFile` 整个存进状态（`d.payload` 随函数返回失去引用）。
+  - `doRestore()` 用同一份密文 + 口令重新走 `repo.decryptAndSelfCheck(pending.bytes, pass)` 再 `repo.restore(d, pass, mode)`：明文只在恢复那一段存在，解出来立刻交给 `restore`，不再写进任何状态。验真与执行之间改的只是「待确认时不保留明文」，格式 / 自校验 / 密钥域检查一字未动。
+  - `BackupRestoreSection.RestorePendingBlock` 入参同步改为 `PendingBackup`；`finally` / `onCleared()` 的清理与注释同步（密文与口令一并放掉）。
+- **整表摘要流式化**（`BackupEngine.sortedLinesSha256`）：`tableSha` / `canonicalTableSha` / `decryptAndSelfCheck` 的整表 SHA 不再先 `sorted().joinToString("\n").toByteArray()`（为了取摘要再拼出整表 String + UTF-8 字节数组两份副本），改为排序后逐行喂 `MessageDigest`（行间补 `'\n'`）；与旧算法逐字节等价，老备份的 `table_sha` 照旧对得上。
+- **解密中间副本用完即清**（`VaultCipher`）：`decryptV1` / `decryptSlotted` 在 `String(plain, UTF_8)` 造好后立刻 `plain.fill(0)`，不让明文字节数组作为第二份明文继续留在堆上。
+- **pre-restore 快照的明文尽早出作用域**（`BackupRepository.restore`）：整库明文快照限定在 `run { … }` 块内，加密成密文后立刻释放；不再与后面的恢复（再解析一棵树）同时压在堆上。
+- 测试：新增 `BackupPendingMemoryTest`（7 条）：流式摘要与旧 `joinToString("\n")` 算法逐字节等价（空表 / 单行 / 乱序 / 重复行 / 中文与转义 / 行内换行）、与输入顺序无关、`PendingBackup` 无 `payload` 字段、`_pendingRestore` 类型为 `PendingBackup?` 且 `verifyBytes` 不再存 `d`、`doRestore` 先用 `pending.bytes` 重新解密再 `restore`、`VaultCipher` 两处 `plain.fill(0)`、`BackupEngine` 不再出现整表 join 串。
+- `KNOWN-GAPS.md`：B8 说明更新。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**201 个测试类 / 1576 条 / 0 失败 / 0 错误 / 1 跳过**，detekt 0、lint 0、verifySpecSync 通过。
+
 ## [v1.3.10] — 2026-12-27 · B20 补剂计划槽位接进报表（计划口径成为主指标）
 
 继续处理审查 B 档余量里的 B20：`planned_supplement_slots` 自建库起只写不读（死表），补剂完成度一直拿「已记录条数」当分母，漏记的剂数不进统计。这一版把物化、改排期作废、报表读取接上，报表补剂卡与用药卡统一用 `DoseCompletionBlock`。库结构不变（`ASHKB_DB_VERSION` 仍 22）；版本 1.3.9 / 142 → **1.3.10 / 143**，README、README.en、HANDOFF-STATUS 同步。

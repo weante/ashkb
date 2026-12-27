@@ -312,6 +312,24 @@ class BackupRepository(
     // ======================= 恢复 =======================
 
     /**
+     * v1.3.11（B8 余量）：核验通过、**等待用户确认**的备份只留密文原件与展示用摘要。
+     *
+     * 旧实现把 [decryptAndSelfCheck] 返回的 [DecryptedFile]（含整库明文字符串 payload）直接
+     * 放进 `BackupViewModel._pendingRestore`——从「验真通过」常驻到用户点「执行恢复」/取消为止，
+     * 待确认多久，这份明文就在堆上留多久。现在待确认态只持密文 [bytes]（与所选文件等大、
+     * 不可读）和几项摘要；用户拍板后由 `BackupViewModel.doRestore` 用同一份密文 + 口令
+     * 再走一次 [decryptAndSelfCheck]，明文只在恢复那一刻短暂存在。
+     */
+    class PendingBackup(
+        /** 密文原件（只读：即调用方验真时传入的那份字节，待确认期间原样保留）。 */
+        val bytes: ByteArray,
+        val schemaVersion: Int,
+        val createdAt: String,
+        /** 自校验顺手累加的总行数（见 [DecryptedFile.totalRows]）。 */
+        val totalRows: Int,
+    )
+
+    /**
      * v1.2.7（批次 14 / R5）：[vaultKey] 只**携带**、不在校验阶段采纳——采纳由 [restore] 负责。
      * 见 [decryptAndSelfCheck] 的说明。
      */
@@ -364,7 +382,8 @@ class BackupRepository(
                     throw BackupEngine.BackupException(
                         context.getString(R.string.backup_err_selfcheck_rows, t, rows.size, m.getInt("rows"))
                     )
-                val sha = BackupEngine.sha256Hex(rows.sorted().joinToString("\n").toByteArray())
+                // v1.3.11（B8 余量）：流式取摘要（不再拼整表 join 串 + 其字节数组两份副本）
+                val sha = BackupEngine.sortedLinesSha256(rows)
                 if (sha != m.getString("sha256"))
                     throw BackupEngine.BackupException(context.getString(R.string.backup_err_selfcheck_sha, t))
                 totalRows += rows.size
@@ -425,11 +444,16 @@ class BackupRepository(
             val adoptedVaultKey = decrypted.vaultKey?.takeIf { vaultKeys.adoptIfAbsent(it) }
             try {
                 // 1. pre-restore 快照（退路）
-                val snapshot = BackupEngine.export(supportDb(), nowIso())
-                // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开
-                val snapBytes = VaultCipher.encryptV3(
-                    vaultKeyOrThrow(), snapshotPassword, recoverySlot(), snapshot.payload,
-                    BackupEngine.schemaVersion(supportDb()), nowIso())
+                // v1.3.11（B8 余量）：整库明文的快照只在下面这个 run 块里活着——加密成密文后
+                // 立刻出作用域；旧写法把 snapshot 留在整个 try 里，后面的恢复（再解析一棵树）
+                // 会与这份快照明文同时压在堆上。
+                val snapBytes = run {
+                    val snapshot = BackupEngine.export(supportDb(), nowIso())
+                    // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开
+                    VaultCipher.encryptV3(
+                        vaultKeyOrThrow(), snapshotPassword, recoverySlot(), snapshot.payload,
+                        BackupEngine.schemaVersion(supportDb()), nowIso())
+                }
                 val dir = File(context.filesDir, "backups").apply { mkdirs() }
                 // v1.2.11（缺陷工单 B07）：**同名绝不覆盖**。
                 //

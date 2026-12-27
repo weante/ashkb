@@ -88,7 +88,25 @@ object BackupEngine {
     private const val MAX_REPORTED_BAD_NAMES = 5
 
     fun sha256Hex(data: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+        hex(MessageDigest.getInstance("SHA-256").digest(data))
+
+    private fun hex(digest: ByteArray): String = digest.joinToString("") { "%02x".format(it) }
+
+    /**
+     * v1.3.11（B8 余量）：整表摘要的流式算法——行按字典序排序后逐行喂给 MessageDigest
+     * （行间补一个 '\n'），与旧写法 `sha256Hex(lines.sorted().joinToString("\n").toByteArray())`
+     * 逐字节等价，但不再为了取摘要先拼出一份整表大小的 String（ART 上是 UTF-16）和它的
+     * UTF-8 字节数组：核验一张大表时那曾是多出来的两份整表副本。
+     */
+    fun sortedLinesSha256(lines: List<String>): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val sorted = lines.sorted()
+        for ((i, line) in sorted.withIndex()) {
+            if (i > 0) md.update('\n'.code.toByte())
+            md.update(line.toByteArray(Charsets.UTF_8))
+        }
+        return hex(md.digest())
+    }
 
     /**
      * v1.2.10（审查 CRITICAL-2）：**本机恢复文件一次读入的上限**。
@@ -226,10 +244,8 @@ object BackupEngine {
     }
 
     /** 行序无关的表摘要：每行 JSON 串按字典序排序后拼接取 SHA-256（协议 §5 逐表排序序列化）。 */
-    private fun tableSha(rows: List<JSONObject>): String {
-        val lines = rows.map { it.toString() }.sorted()
-        return sha256Hex(lines.joinToString("\n").toByteArray(Charsets.UTF_8))
-    }
+    private fun tableSha(rows: List<JSONObject>): String =
+        sortedLinesSha256(rows.map { it.toString() })
 
     // ======================= 恢复 =======================
 
@@ -381,13 +397,11 @@ object BackupEngine {
         }
 
     /** 行序无关、列序无关的摘要：用于写回自证（迁移库与 Room 新装库的列序不同）。 */
-    private fun canonicalTableSha(rows: List<JSONObject>): String {
-        val lines = rows.map { row ->
+    private fun canonicalTableSha(rows: List<JSONObject>): String =
+        sortedLinesSha256(rows.map { row ->
             val cols = row.keys().asSequence().sorted().toList()
             JSONObject().apply { cols.forEach { put(it, row.opt(it)) } }.toString()
-        }.sorted()
-        return sha256Hex(lines.joinToString("\n").toByteArray(Charsets.UTF_8))
-    }
+        })
 
     /** 临时库上的短事务：写入备份行 + 双校验，失败即作废整个临时库。 */
     private inline fun SupportSQLiteDatabase.beginRestoreTransaction(block: () -> VerifyResult): VerifyResult {

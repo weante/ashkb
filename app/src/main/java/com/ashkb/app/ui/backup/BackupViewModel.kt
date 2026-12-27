@@ -111,9 +111,13 @@ class BackupViewModel(
     }
 
     // ---- 恢复流程状态（协议 §6 五步） ----
-    /** 已旁路解密 + 自校验通过的备份（尚未写入主库）。 */
-    private val _pendingRestore = MutableStateFlow<BackupRepository.DecryptedFile?>(null)
-    val pendingRestore: StateFlow<BackupRepository.DecryptedFile?> = _pendingRestore
+    /**
+     * 已旁路解密 + 自校验通过的备份（尚未写入主库）。
+     * v1.3.11（B8 余量）：这里只留密文原件 + 摘要（[BackupRepository.PendingBackup]），
+     * 不再持有解密后的整库明文——明文只在验真、以及用户确认后重新解密执行恢复的那一段存在。
+     */
+    private val _pendingRestore = MutableStateFlow<BackupRepository.PendingBackup?>(null)
+    val pendingRestore: StateFlow<BackupRepository.PendingBackup?> = _pendingRestore
     private val _pendingFileName = MutableStateFlow<String?>(null)
     val pendingFileName: StateFlow<String?> = _pendingFileName
     private val _restoreResult = MutableStateFlow<BackupEngine.VerifyResult?>(null)
@@ -375,7 +379,7 @@ class BackupViewModel(
     }
 
     /**
-     * 解密 + 自校验 + 落到 `_pendingRestore`（恢复链路的公共前半段）。
+     * 解密 + 自校验 + 把待恢复的密文与摘要落到 `_pendingRestore`（恢复链路的公共前半段）。
      *
      * 抽出来是为了让**撤销快照**走完全同一条路径（工单第 2 条「复用 `verifyBackup` 的
      * 解密、自校验和 A05 密钥域检查」）：撤销与普通恢复的差别只在「字节从哪来」，
@@ -390,7 +394,14 @@ class BackupViewModel(
         origin: RestoreOrigin,
     ) {
         val d = repo.decryptAndSelfCheck(bytes, password.toCharArray())
-        _pendingRestore.value = d
+        // v1.3.11（B8 余量）：落到状态里的只有密文原件 + 展示摘要。解出来的整库明文 `d.payload`
+        // 随本函数返回即失去引用（旧实现把 `d` 整个存进来，明文常驻到确认/取消为止）。
+        _pendingRestore.value = BackupRepository.PendingBackup(
+            bytes = bytes,
+            schemaVersion = d.schemaVersion,
+            createdAt = d.createdAt,
+            totalRows = d.totalRows,
+        )
         _pendingFileName.value = fileName
         _restoreOrigin.value = origin
         _restoreResult.value = null
@@ -454,7 +465,7 @@ class BackupViewModel(
         // 仓库层本批次也加了 Mutex（真正的保证在那里），这一行只是让第二次点击干脆不排队、
         // 也不重复设置 busy/结果状态。
         if (_busy.value) return
-        val d = pendingRestore.value ?: return
+        val pending = pendingRestore.value ?: return
         val pass = restorePassword ?: run {
             fail(app.getString(R.string.vm_restore_password_expired))
             return
@@ -471,6 +482,10 @@ class BackupViewModel(
                 // repo.restore() 的阻塞写库照样提交，但回到这里会抛 CancellationException，
                 // refreshRuntimeAfterRestore() 被跳过——库已换、闹钟 / 计划槽位 / 锁屏急救卡仍是旧的。
                 val v = withContext(kotlinx.coroutines.NonCancellable) {
+                    // v1.3.11（B8 余量）：待确认态只留密文，这里用同一份密文 + 口令重新解密
+                    // （同一条 decryptAndSelfCheck 路径：格式 / 自校验 / 密钥域照旧），明文只在
+                    // 恢复这一段短暂存在；解出来立刻交给 restore，不再往任何状态里存。
+                    val d = repo.decryptAndSelfCheck(pending.bytes, pass)
                     val result = repo.restore(d, pass, mode)
                     wipeRestorePassword()
                     _restoreResult.value = result
@@ -485,9 +500,9 @@ class BackupViewModel(
                 fail(app.getString(R.string.vm_restore_failed, errText(e)))
             } finally {
                 // v1.2.10（审查 HIGH-3）：**两条路径都要丢下明文**。此前只有 `cancelRestore()`
-                // 会清 `_pendingRestore`，于是「解密后的整库明文 String（DecryptedFile.payload）
-                // + 恢复口令 CharArray」在恢复成功之后仍然常驻到 ViewModel 销毁为止——
-                // 恢复完已经是"上一份数据"了，留着它没有任何用途，只有风险。
+                // 会清 `_pendingRestore`，于是待恢复的敏感数据 + 恢复口令会一直常驻到 ViewModel
+                // 销毁为止——恢复完已经是"上一份数据"了，留着它没有任何用途，只有风险。
+                // v1.3.11（B8 余量）：待确认态现在只持密文原件，这里连同密文与口令一并放掉。
                 // 失败路径同样清：失败时库已由 `repo.restore()` 的 pre-restore 快照复位，
                 // 重试要重新选文件、重新输口令，这个代价值得。
                 _pendingRestore.value = null
@@ -506,7 +521,7 @@ class BackupViewModel(
      *
      * 正常路径上 `cancelRestore()` 与 `doRestore()` 都已各清一次，这里防的是"用户直接
      * 返回/退出，一次都没走那两条路径"——比如选了文件、解密成功、看着待恢复块，然后按返回键
-     * 离开。没有这个兜底，明文 payload 与恢复码会一直活到这个 VM 被回收。
+     * 离开。没有这个兜底，待恢复的密文副本与恢复码会一直活到这个 VM 被回收。
      */
     override fun onCleared() {
         _pendingRestore.value = null

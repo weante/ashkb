@@ -393,8 +393,11 @@ object VaultCipher {
         } catch (e: Exception) {
             throw VaultException("解密失败：口令错误或文件已损坏", e, resId = R.string.backup_err_vault_bad_pass)
         }
+        // v1.3.11（B8 余量）：String 造好后明文字节数组立刻清零，不让第二份明文继续留在堆上
+        val payload = String(plain, Charsets.UTF_8)
+        plain.fill(0)
         return Decrypted(
-            payload = String(plain, Charsets.UTF_8),
+            payload = payload,
             schemaVersion = header.optInt("schema_version", 0),
             createdAt = header.optString("created_at"),
         )
@@ -468,8 +471,11 @@ object VaultCipher {
         } catch (e: Exception) {
             throw VaultException("解密失败：文件已损坏（密钥槽通过但内容认证失败）", e, resId = R.string.backup_err_vault_auth)
         }
+        // v1.3.11（B8 余量）：String 造好后明文字节数组立刻清零，不让第二份明文继续留在堆上
+        val payload = String(plain, Charsets.UTF_8)
+        plain.fill(0)
         return Decrypted(
-            payload = String(plain, Charsets.UTF_8),
+            payload = payload,
             schemaVersion = header.optInt("schema_version", 0),
             createdAt = header.optString("created_at"),
             // v3 的密钥就是 vault key；v2 的是该文件私有 DEK（不应当作 vault key 采纳）

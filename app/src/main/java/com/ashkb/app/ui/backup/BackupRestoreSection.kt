@@ -239,7 +239,7 @@ internal fun UndoSnapshotBlock(
  */
 @Composable
 private fun RestorePendingBlock(
-    pending: BackupRepository.DecryptedFile,
+    pending: BackupRepository.PendingBackup,
     pendingName: String?,
     restoreMode: BackupEngine.RestoreMode,
     busy: Boolean,
