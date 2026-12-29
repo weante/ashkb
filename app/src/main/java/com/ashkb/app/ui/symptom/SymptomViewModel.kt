@@ -102,8 +102,12 @@ class SymptomViewModel(
     val alerts: StateFlow<List<Alert>> =
         repo.observeUnackedAlerts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun flareDays(): Long? =
-        activeFlare.value?.let { ChronoUnit.DAYS.between(LocalDate.parse(it.startDate), today) + 1 }
+    // v1.3.15（P3-15）：脏 startDate 不能让组合期 UI 崩；与告警共用「含当天」口径。
+    fun flareDays(): Long? {
+        val flare = activeFlare.value ?: return null
+        val start = runCatching { LocalDate.parse(flare.startDate) }.getOrNull() ?: return null
+        return ChronoUnit.DAYS.between(start, today) + 1
+    }
 
     /** 保存每日症状：写入当前所选日期（编辑已有行时仓库层复用主键） */
     fun saveSymptom(
@@ -166,7 +170,7 @@ class SymptomViewModel(
             // 但 BASDAI 提醒若没排上，用户必须当场知道。
             val report = BasdaiReminderScheduler.rescheduleAll(
                 app, db.basdaiDao().latest(), cfg.basdaiCycleDays(),
-                LocalDate.now(), LocalDateTime.now(),
+                today, LocalDateTime.now(),
             )
             ReminderNotice.postIfFailed(app, report)
         }

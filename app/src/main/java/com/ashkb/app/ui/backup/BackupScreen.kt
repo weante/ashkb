@@ -195,6 +195,10 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     // 快照（不是 Flow），同样在**进入页面**这一事件上拉一次；恢复结束后由 VM 自己再刷新。
     LaunchedEffect(Unit) { vm.refreshPreRestoreSnapshot() }
 
+    // v1.3.15（P1-7）：密钥状态/空库资格同样在每次进入页面时重读；备份页停得久，
+    // 期间可能别的页面写入了第一条健康数据，不能复用上次「可重置」结论。
+    LaunchedEffect(Unit) { vm.refreshVaultKeyState() }
+
     // v1.2.10（审查 HIGH-3）：**离开本页就把密文丢掉**。此前 `pickedBytes` 是个纯 `remember`，
     // 全文件没有一处把它置空——它活的是 NavBackStackEntry 的生命周期，而不是"这屏可见"的时间：
     // 用户选完备份、看一眼、返回主界面，几 MiB 的密文仍挂在内存里，直到该条目被回收。
@@ -225,6 +229,9 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            // ---- v1.3.15（P1-7）：本机附件密钥（先恢复 / 明确创建 / 空库重置） ----
+            VaultKeySection(vm = vm, busy = busy)
 
             // ---- 备份恢复码（A2）----
             RecoveryCodeSection(vm = vm, busy = busy)

@@ -20,6 +20,7 @@ import com.ashkb.app.data.repo.ReportRepository
 import com.ashkb.app.domain.DateProvider
 import com.ashkb.app.ui.report.ReportPdfWriter
 import com.ashkb.app.ui.launchWrite
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -114,7 +115,7 @@ class EmergencyViewModel(
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                 )
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 onError(app.getString(R.string.vm_emergency_pdf_failed, e.message))
             }
         }

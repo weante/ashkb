@@ -39,6 +39,22 @@ class AttachmentRepository(
     private val syncPrefs: SharedPreferences =
         context.getSharedPreferences("sync_config", Context.MODE_PRIVATE)
 
+    /** 上次发出的毫秒戳：同毫秒连续导入/拍照时靠内存内推进去重，跨进程同名由逐个 exists() 兜底。 */
+    private var lastNameMillis = 0L
+
+    @Synchronized
+    internal fun newAttachmentFile(ext: String): File {
+        var stamp = System.currentTimeMillis()
+        if (stamp <= lastNameMillis) stamp = lastNameMillis + 1
+        var file = File(dir(), "catt-$stamp.$ext")
+        while (file.exists()) {
+            stamp += 1
+            file = File(dir(), "catt-$stamp.$ext")
+        }
+        lastNameMillis = stamp
+        return file
+    }
+
     companion object {
         /** 单文件上限 20 MB——防止用户误选超大视频/文件把内部存储塞满。 */
         const val MAX_BYTES = 20L * 1024 * 1024
@@ -183,7 +199,7 @@ class AttachmentRepository(
      * 拍照成功后调用 [registerCameraFile] 入库；用户取消则调用 [discardCameraFile] 清理空文件。
      */
     fun newCameraTarget(): Pair<File, Uri> {
-        val f = File(dir(), "catt-${System.currentTimeMillis()}.jpg")
+        val f = newAttachmentFile("jpg")
         return f to FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
     }
 
@@ -245,7 +261,7 @@ class AttachmentRepository(
                         .ifEmpty { "jpg" }
                 else -> "jpg"
             }
-            val target = File(dir(), "catt-${System.currentTimeMillis()}.$ext")
+            val target = newAttachmentFile(ext)
             // v1.2.11（缺陷工单 C03）：读取中途失败（URI 失效、存储拔出、写入异常）时，
             // 目标文件可能已经写了一部分——必须删掉，否则留下一个没有任何 DB 行指向的
             // 明文残片，既占空间也可能被其他应用/备份看到。
@@ -284,14 +300,15 @@ class AttachmentRepository(
     }
 
     /**
-     * 删除附件：先删本地文件，再决定远端怎么处理（见下）。
+     * 删除附件：先决定远端怎么处理（见下）并处理数据库行，再删本地文件。
      *
-     * v1.3.9（C11）：返回值不再是写死的 `true`。只有「本地文件已不存在（删成功或本来就没有）
-     * **且**数据库行已物理删除或已打上墓碑」才返回 true；文件删不掉、或 DAO 抛错返回 false。
+     * v1.3.9（C11）：返回值不再是写死的 `true`。只有「数据库行已物理删除或已打上墓碑
+     * **且**本地文件已不存在（删成功或本来就没有）」才返回 true；文件删不掉、或 DAO 抛错返回 false。
+     *
+     * v1.3.15（P3-17）：必须是行先、文件后。反过来时若在两步之间被杀，会留下指向不存在文件的
+     * 幽灵行；行先删掉后若文件没删成，最坏只是留一个界面看不到的孤儿文件，且删除返回 false 可重试。
      */
     suspend fun delete(attachment: CheckupAttachment): Boolean = withContext(Dispatchers.IO) {
-        val file = fileOf(attachment)
-        val fileGone = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
         // 有远端副本且开关开启 → 留墓碑等同步流程清远端；否则直接物理删行
         val rowHandled = runCatching {
             if (attachment.remotePath != null && isSyncEnabled()) {
@@ -302,7 +319,9 @@ class AttachmentRepository(
                 dao.byId(attachment.id) == null
             }
         }.getOrDefault(false)
-        fileGone && rowHandled
+        if (!rowHandled) return@withContext false
+        val file = fileOf(attachment)
+        runCatching { !file.exists() || file.delete() }.getOrDefault(false)
     }
 
     /** 远端已清理（或无需清理）→ 物理删行，由同步流程调用。 */

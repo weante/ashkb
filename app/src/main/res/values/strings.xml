@@ -622,6 +622,8 @@
     <string name="symptom_flare_register">发作登记</string>
     <string name="symptom_increase_one">增加一分</string>
     <string name="symptom_inflammation">关节 / 脊柱炎症感</string>
+    <string name="symptom_invalid_fever">体温请在 30–45 ℃ 之间填写（或留空）</string>
+    <string name="symptom_invalid_stiffness">晨僵时长应在 0–1440 分钟（24 小时）内</string>
     <string name="symptom_log_flare">登记发作</string>
     <string name="symptom_mark_remission">标记缓解</string>
     <string name="symptom_max_fever_field">最高体温（℃，如 38.6）</string>
@@ -1326,6 +1328,7 @@
     <string name="attach_state_pending">未同步</string>
     <string name="attach_downloading">正在从云端取回…</string>
     <string name="attach_download_failed">云端未找到该附件，或网络异常</string>
+    <string name="attach_download_corrupt">云端附件校验失败（内容可能已损坏或被替换），请重试或重新上传</string>
     <!-- v1.0.86（批次 11 / D6）：附件超过 WebDAV 读取上限（%1$d MB）。 -->
     <string name="attach_download_too_large">云端附件超过读取上限（%1$d MB），已中止取回</string>
     <string name="attach_download_ok">已从云端取回</string>
@@ -1391,8 +1394,8 @@
     <string name="strong_reminder_later">稍后处理</string>
     <string name="strong_reminder_time_hint">计划时间 %1$s</string>
     <string name="strong_reminder_action_failed">操作未完成，请重试</string>
-    <string name="reminder_strong_privacy_switch">锁屏强提醒显示药名</string>
-    <string name="reminder_strong_privacy_subtitle">关闭后锁屏上的强提醒只写「该服药了」，不出现药名与剂量；打卡不受影响</string>
+    <string name="reminder_strong_privacy_switch">锁屏用药提醒显示药名</string>
+    <string name="reminder_strong_privacy_subtitle">关闭后锁屏上的用药提醒只写固定文案，不出现药名与剂量；解锁后的通知与打卡不受影响</string>
     <!-- v1.3.3（审查 A3 / D5）：注射漏服补注窗口可配置（默认 48 小时） -->
     <string name="reminder_missed_inj_window_label">漏服补注窗口</string>
     <string name="reminder_missed_inj_window_note">注射比计划时间晚多久内仍算「可尽快补注」，超过后指引会先联系医生。默认 48 小时，仅供参考，以医嘱为准。</string>
@@ -1649,4 +1652,3 @@
     <string name="enum_ledger_status_success">成功</string>
     <string name="enum_ledger_status_failed">失败</string>
 </resources>
-

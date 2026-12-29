@@ -148,13 +148,13 @@ class ExerciseViewModel(
                 // v1.2.11（缺陷工单 B09）：不再 `runCatching` 整段吞掉——运动计划已存下，
                 // 但提醒若没排上，用户必须当场知道。
                 val activePlan = db.exercisePlanDao().active()
-                val hasLogged = db.exerciseLogDao().byDate(LocalDate.now().toString()).isNotEmpty()
+                val hasLogged = db.exerciseLogDao().byDate(date.toString()).isNotEmpty()
                 val report = ExerciseReminderScheduler.rescheduleAll(
-                    app, activePlan, hasLogged, LocalDate.now(), LocalDateTime.now(),
+                    app, activePlan, hasLogged, date, LocalDateTime.now(),
                 )
                 ReminderNotice.postIfFailed(app, report)
             } else {
-                ExerciseReminderScheduler.cancelAllFuture(app, LocalDate.now())
+                ExerciseReminderScheduler.cancelAllFuture(app, date)
             }
         }
     }

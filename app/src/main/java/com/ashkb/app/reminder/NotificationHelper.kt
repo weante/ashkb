@@ -323,6 +323,19 @@ object NotificationHelper {
             .setContentIntent(open)
             .setGroup(GROUP_REMINDERS)
             .addAction(0, context.getString(R.string.notif_action_taken), done)
+        // v1.3.15（P3-4）：普通/升级用药提醒也提供锁屏公开版。关闭隐私开关后，
+        // 锁屏只显示固定文案，不让药名与剂量绕过 strongReminderShowMedication。
+        if (!strongShowMedication) {
+            builder.setPublicVersion(
+                NotificationCompat.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_stat_pill)
+                    .setContentTitle(context.getString(R.string.notif_med_strong_title_masked))
+                    .setContentText(context.getString(R.string.notif_med_strong_text))
+                    .setPriority(NotificationCompat.PRIORITY_LOW)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .build(),
+            )
+        }
         if (effectiveStrong && canUseFullScreen(context)) {
             val fsIntent = Intent(context, ReminderFullScreenActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

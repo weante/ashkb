@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashkb.app.data.db.AttachmentSyncCounts
+import com.ashkb.app.data.backup.WebDavClient
 import com.ashkb.app.R
 import com.ashkb.app.ui.components.DestructiveAction
 import com.ashkb.app.ui.components.SectionCard
@@ -45,7 +46,9 @@ internal fun WebDavSection(vm: BackupViewModel, busy: Boolean, onOpenSheet: () -
 
     SectionCard(
         title = stringResource(R.string.backup_dav_section_title),
-        subtitle = if (davUrl.isNotBlank()) stringResource(R.string.backup_dav_configured, davUrl, davUser) else null,
+        subtitle = if (davUrl.isNotBlank()) stringResource(
+            R.string.backup_dav_configured, WebDavClient.displayBaseUrl(davUrl), davUser,
+        ) else null,
     ) {
         OutlinedButton(
             onClick = onOpenSheet,

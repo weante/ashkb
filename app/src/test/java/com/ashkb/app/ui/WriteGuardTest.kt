@@ -75,7 +75,8 @@ class WriteGuardTest {
     private val allowedRawLaunches = mapOf(
         // 备份恢复、导出导入、附件同步：每个 launch 都在 try/catch 里给出具体失败文案。
         // v1.3.13（P0-3）：附件远端多余清单的「用户确认后删除」多一个自带文案的 launch。
-        "BackupViewModel.kt" to 19,
+        // v1.3.15（P1-7）：新设备首次备份 / 上传前备份两处各自给出「未设置恢复密钥」文案，内置恢复到旧版本再加一处。
+        "BackupViewModel.kt" to 22,
         // 报表生成：同样各自 try/catch，且不是写库。
         "ReportViewModel.kt" to 6,
         // 紧急卡导出 PDF（try/catch）。
@@ -121,9 +122,9 @@ class WriteGuardTest {
     @Test
     fun `saveMedication 先把药写进库再取消旧闹钟`() {
         val src = File(repoRoot(), "app/src/main/java/com/ashkb/app/ui/me/MeViewModel.kt").readText()
-        val saveAt = src.indexOf("repo.saveMedication(med)")
+        val saveAt = src.indexOf("repo.saveMedication(med")
         val cancelAt = src.indexOf("ReminderScheduler.cancelAllFuture(context, listOf(before))")
-        assertTrue("saveMedication 里找不到 repo.saveMedication(med) 调用", saveAt >= 0)
+        assertTrue("saveMedication 里找不到 repo.saveMedication(med... 调用", saveAt >= 0)
         assertTrue("saveMedication 里找不到取消旧闹钟的调用", cancelAt >= 0)
         assertTrue(
             "必须先 repo.saveMedication(med) 成功后再取消旧闹钟：否则保存失败时旧时刻的提醒已经被取消",

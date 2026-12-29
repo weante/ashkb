@@ -61,4 +61,17 @@ class BodyLimitsTest {
         assertEquals("normal", LabBoundary.judge(5.0, 0.0, 10.0, true, true))
         assertEquals("high", LabBoundary.judge(11.0, 0.0, 10.0, true, true))
     }
+
+    @Test
+    fun `fever and morning stiffness reject implausible values`() {
+        assertTrue(BodyLimits.feverTempOk(30.0))
+        assertTrue(BodyLimits.feverTempOk(45.0))
+        assertFalse(BodyLimits.feverTempOk(29.9))
+        assertFalse(BodyLimits.feverTempOk(45.1))
+        assertFalse(BodyLimits.feverTempOk(Double.NaN))
+        assertTrue(BodyLimits.morningStiffnessOk(0))
+        assertTrue(BodyLimits.morningStiffnessOk(1440))
+        assertFalse(BodyLimits.morningStiffnessOk(-1))
+        assertFalse(BodyLimits.morningStiffnessOk(1441))
+    }
 }

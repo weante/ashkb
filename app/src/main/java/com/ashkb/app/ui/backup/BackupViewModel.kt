@@ -11,6 +11,7 @@ import com.ashkb.app.AshkbApplication
 import com.ashkb.app.R
 import com.ashkb.app.data.backup.BackupEngine
 import com.ashkb.app.data.backup.VaultCipher
+import com.ashkb.app.data.backup.VaultKeyStore
 import com.ashkb.app.data.backup.WebDavClient
 import com.ashkb.app.data.db.AppDatabase
 import com.ashkb.app.data.db.AttachmentSyncCounts
@@ -21,6 +22,7 @@ import com.ashkb.app.data.repo.PreRestoreStore
 import com.ashkb.app.domain.BackupPasswordRules
 import com.ashkb.app.reminder.ReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +70,13 @@ class BackupViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
 
+    // ---- v1.3.15（P1-7）：本机附件密钥状态（备份页显示先恢复 / 创建 / 重置入口） ----
+    /** null = 尚未在 IO 上读出；不在构造线程碰 Keystore/SharedPreferences。 */
+    private val _vaultKeyState = MutableStateFlow<VaultKeyStore.KeyState?>(null)
+    val vaultKeyState: StateFlow<VaultKeyStore.KeyState?> = _vaultKeyState
+    private val _vaultResetAllowed = MutableStateFlow(false)
+    val vaultResetAllowed: StateFlow<Boolean> = _vaultResetAllowed
+
     val ledger: StateFlow<List<BackupLedger>> = repo.observeLedger()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -104,6 +113,7 @@ class BackupViewModel(
             _davUser.value = cfg.second
             _recoveryCodeSet.value = hasCode
         }
+        refreshVaultKeyState()
         // 附件统计不在这里拉：页面用 LaunchedEffect 拉，既满足"进页面就有数"，
         // 又能在每次回到该页时刷新，避免 init 只跑一次的陈旧快照
         // v1.2.11（缺陷工单 B07）：撤销入口的快照同样交给页面的 LaunchedEffect 刷新，
@@ -162,6 +172,60 @@ class BackupViewModel(
     fun clearMessage() { _message.value = null }
     private fun info(msg: String) { _message.value = msg }
     private fun fail(msg: String) { _message.value = msg }
+
+    /** 在 IO 上重读密钥状态与「空库可重置」资格；状态流在切回主线程后写。 */
+    fun refreshVaultKeyState() {
+        viewModelScope.launch {
+            val (state, allowed) = withContext(Dispatchers.IO) {
+                val s = repo.vaultKeyState()
+                s to (s != VaultKeyStore.KeyState.ABSENT && repo.isFreshDeviceForVaultReset())
+            }
+            _vaultKeyState.value = state
+            _vaultResetAllowed.value = allowed
+        }
+    }
+
+    /**
+     * v1.3.15（P1-7）：用户明确点击「创建本机密钥」。这是全应用唯一会在空设备上生成
+     * 新 vault key 的入口——旧 getOrCreate 已从所有自动路径删除，避免先备份占坑。
+     */
+    fun initializeVaultKey() {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) { repo.initializeVaultKey() }
+                if (ok) info(app.getString(R.string.backup_vault_init_done))
+                else fail(app.getString(R.string.backup_err_vault_key_unreadable))
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                fail(app.getString(R.string.vm_backup_failed, errText(e)))
+            } finally {
+                _busy.value = false
+                refreshVaultKeyState()
+            }
+        }
+    }
+
+    /**
+     * v1.3.15（P1-7）：仅空库且无附件时，用户两次确认后丢弃本机密钥。
+     * 仓库层会再复核一次；false 表示条件已不满足（例如期间写入了数据），不删任何东西。
+     */
+    fun resetVaultKeyForFreshDevice() {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) { repo.resetVaultKeyForFreshDevice() }
+                if (ok) info(app.getString(R.string.backup_vault_reset_done))
+                else fail(app.getString(R.string.backup_vault_reset_blocked))
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                fail(app.getString(R.string.vm_backup_failed, errText(e)))
+            } finally {
+                _busy.value = false
+                refreshVaultKeyState()
+            }
+        }
+    }
 
     /**
      * v1.2.5：把异常里的资源化文案解析成当前语言。
@@ -225,7 +289,7 @@ class BackupViewModel(
                     out.file.name, out.tableCount, out.rowTotal, out.sha256.take(12),
                 ))
                 onShare(shareFile(out.file, "application/octet-stream"))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_backup_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -243,7 +307,7 @@ class BackupViewModel(
                 _davUrl.value = url.trim()
                 _davUser.value = user.trim()
                 info(msg)
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_dav_connect_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -265,7 +329,7 @@ class BackupViewModel(
                     return@launch
                 }
                 info(repo.backupWebdav(password.toCharArray()) { stage -> _stage.value = stage })
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_dav_backup_failed, errText(e)))
             } finally {
                 _stage.value = ""
@@ -290,7 +354,7 @@ class BackupViewModel(
                 // v1.0.86（批次 11 / D6）：目录列表超限与"拉取失败"分开报——正常目录列表
                 // 只有约 200 KB，撞上 1 MiB 上限说明远端目录本身异常，笼统文案会让人以为是网络问题。
                 fail(app.getString(R.string.vm_dav_list_too_large, WebDavClient.sizeMb(e.limitBytes)))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_dav_list_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -310,7 +374,7 @@ class BackupViewModel(
                 // 服务器声明的大小），用户据此能判断是"远端那份被换了"还是"上限该调"。
                 // 刻意**不**退回笼统的"下载失败"：那样用户只会反复重试同一个必然失败的下载。
                 fail(app.getString(R.string.vm_dav_download_too_large, WebDavClient.sizeMb(e.limitBytes), name))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_dav_download_failed, errText(e)))
             } finally {
                 _stage.value = ""
@@ -331,7 +395,7 @@ class BackupViewModel(
                 val code = repo.generateRecoveryCode()
                 _recoveryCodeSet.value = true
                 _recoveryReveal.value = code
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_recovery_generate_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -372,7 +436,7 @@ class BackupViewModel(
             _busy.value = true
             try {
                 verifyBytes(fileName, bytes, password, RestoreOrigin.PICKED_FILE)
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(errText(e).ifEmpty { app.getString(R.string.vm_restore_verify_failed) })
             } finally { _busy.value = false }
         }
@@ -452,7 +516,7 @@ class BackupViewModel(
             try {
                 val bytes = withContext(Dispatchers.IO) { preRestoreStore.read(snapshot) }
                 verifyBytes(snapshot.name, bytes, password, RestoreOrigin.SNAPSHOT_UNDO)
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(errText(e).ifEmpty { app.getString(R.string.vm_restore_verify_failed) })
             } finally { _busy.value = false }
         }
@@ -496,7 +560,7 @@ class BackupViewModel(
                 }
                 if (v.rowsOk) info(app.getString(R.string.vm_restore_done, modeNote, v.totalRows))
                 else info(app.getString(R.string.vm_restore_incomplete, verifyIssues(v)))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_restore_failed, errText(e)))
             } finally {
                 // v1.2.10（审查 HIGH-3）：**两条路径都要丢下明文**。此前只有 `cancelRestore()`
@@ -512,6 +576,7 @@ class BackupViewModel(
                 // 撤销入口要指向它（而不是上一次的那份），否则用户想撤的其实是更早的历史。
                 refreshPreRestoreSnapshot()
                 _busy.value = false
+                refreshVaultKeyState()
             }
         }
     }
@@ -569,7 +634,7 @@ class BackupViewModel(
                 info(if (r.roundtripOk)
                     app.getString(R.string.vm_drill_pass, r.detail)
                 else app.getString(R.string.vm_drill_incomplete, r.detail))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_drill_failed, errText(e)))
             } finally {
                 _drillStage.value = null
@@ -596,7 +661,7 @@ class BackupViewModel(
                 repo.logExportJson(f.name, 0)
                 info(app.getString(R.string.vm_profile_export_done, size))
                 onShare(shareFile(f, "application/json"))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_profile_export_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -616,7 +681,7 @@ class BackupViewModel(
                     imported
                 }
                 info(app.getString(R.string.vm_profile_import_done, name, meds))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_profile_import_failed, errText(e)))
             } finally { _busy.value = false }
         }
@@ -771,7 +836,7 @@ class BackupViewModel(
                     _attachSyncStage.value = if (p.total > 0) "${p.phase} ${p.done}/${p.total}" else p.phase
                 }
                 _attachSyncMsg.value = true to r.detail
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 _attachSyncMsg.value = false to errText(e)
             } finally {
                 _attachSyncStage.value = null
@@ -802,7 +867,7 @@ class BackupViewModel(
                 _attachVerifyMsg.value = true to r.detail
                 // v1.3.13（P0-3）：远端多余文件只列出，等用户确认后再删——默认永不自动删。
                 _attachOrphans.value = r.orphanPaths
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 _attachVerifyMsg.value = false to errText(e)
             } finally {
                 _attachSyncStage.value = null
@@ -830,7 +895,7 @@ class BackupViewModel(
                 _attachVerifyMsg.value = (r.failed == 0) to app.getString(
                     R.string.attach_orphan_delete_done, r.deleted, r.failed
                 )
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 _attachVerifyMsg.value = false to errText(e)
             } finally {
                 _attachSyncStage.value = null

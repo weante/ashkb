@@ -2,6 +2,7 @@
 <!-- English counterpart of values/strings_backup.xml; entry name order must stay identical. -->
 <resources>
     <string name="backup_err_https_only">Only https:// addresses are supported — plain http would expose your username and password to anyone along the network path</string>
+    <string name="backup_err_dav_userinfo">Do not put a username or password in the WebDAV address — enter only the server address and fill in the credentials in the fields below</string>
     <string name="backup_err_vault_key_unreadable">Cannot decrypt the device attachment key (keystore failure). To avoid making already-uploaded attachments permanently unreadable, no new key was generated. Restore a local or cloud v3 backup first to recover the key.</string>
     <string name="backup_detail_local_aes">%1$d tables, %2$d rows, AES-256-GCM</string>
     <string name="backup_err_no_webdav">No WebDAV server configured</string>
@@ -108,4 +109,22 @@
     <string name="attach_orphan_delete_button">Delete these extra remote files (%1$d)</string>
     <string name="attach_orphan_confirm_title">Delete extra remote files?</string>
     <string name="attach_orphan_confirm_body">This permanently deletes %1$d file(s) on the server that have no local record. Local data is not touched. This cannot be undone (Nutstore files can be recovered from its recycle bin).</string>
-    <string name="attach_orphan_delete_done">Deleted %1$d extra remote file(s) (failed %2$d)</string></resources>
+    <string name="attach_orphan_delete_done">Deleted %1$d extra remote file(s) (failed %2$d)</string>
+    <string name="backup_vault_title">Local attachment key</string>
+    <string name="backup_vault_state_absent">Not created yet. On a new device, restore the old phone v3 backup first. Creating a local key first makes the old v3 backup unrecoverable because the keys differ.</string>
+    <string name="backup_vault_state_present">Created and protected by the system keystore.</string>
+    <string name="backup_vault_state_unreadable">The key exists but cannot be decrypted right now. Restore a v3 backup to recover the key. Do not clear app data first.</string>
+    <string name="backup_vault_init_button">Create local key</string>
+    <string name="backup_vault_init_confirm_title">Create local key?</string>
+    <string name="backup_vault_init_confirm_body">After creation, this device will use the key for backups and attachments. If you are restoring the old phone v3 backup, cancel and restore that backup directly.</string>
+    <string name="backup_vault_init_done">Local attachment key created</string>
+    <string name="backup_vault_reset_button">Reset local key…</string>
+    <string name="backup_vault_reset_confirm1_title">Reset local key?</string>
+    <string name="backup_vault_reset_confirm1_body">Use this only on an empty device with no health data or attachments. After resetting, local backups encrypted with the old key cannot be opened; you can then restore the old phone v3 backup.</string>
+    <string name="backup_vault_reset_confirm2_title">Confirm again: reset local key?</string>
+    <string name="backup_vault_reset_confirm2_body">This permanently deletes the local attachment key and cannot be undone.</string>
+    <string name="backup_vault_reset_action">Reset key</string>
+    <string name="backup_vault_reset_done">Local key reset. You can now restore the old phone v3 backup.</string>
+    <string name="backup_vault_reset_blocked">The key can be reset only when this device has no health data and no attachments.</string>
+    <string name="backup_err_vault_key_absent">No attachment key has been created on this device yet. On a new device, restore the old phone v3 backup first. For a fresh start, create a local key on the Backup page.</string>
+</resources>

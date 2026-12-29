@@ -2,6 +2,7 @@
 <!-- v1.2.5 备份/恢复链路文案资源化（从 Kotlin 代码抽出）；英文见 values-en/strings_backup.xml，条目名顺序必须完全一致。 -->
 <resources>
     <string name="backup_err_https_only">仅支持 https:// 地址——明文 http 会把账号密码暴露给链路上任何人</string>
+    <string name="backup_err_dav_userinfo">WebDAV 地址不能内嵌用户名或密码，请只在地址栏填服务器地址，账号密码填到下方输入框</string>
     <string name="backup_err_vault_key_unreadable">本机附件密钥无法解密（系统密钥库异常）。为避免云端已上传的附件永久不可解，已停止生成新密钥。请先恢复一份本机或云端的 v3 备份以取回密钥。</string>
     <string name="backup_detail_local_aes">%1$d 表 %2$d 行，AES-256-GCM</string>
     <string name="backup_err_no_webdav">未配置 WebDAV 服务器</string>
@@ -112,4 +113,22 @@
     <string name="attach_orphan_delete_button">删除这些远端多余附件（%1$d）</string>
     <string name="attach_orphan_confirm_title">删除远端多余附件？</string>
     <string name="attach_orphan_confirm_body">将从服务器永久删除 %1$d 个本地已无记录的文件；不会删除本地数据，操作不可撤销（坚果云可在回收站找回）。</string>
-    <string name="attach_orphan_delete_done">已删除远端多余附件 %1$d 个（失败 %2$d）</string></resources>
+    <string name="attach_orphan_delete_done">已删除远端多余附件 %1$d 个（失败 %2$d）</string>
+    <string name="backup_vault_title">本机附件密钥</string>
+    <string name="backup_vault_state_absent">尚未创建。新设备请先恢复旧手机备份；先创建本机密钥会让旧 v3 备份因密钥不同而无法恢复。</string>
+    <string name="backup_vault_state_present">已创建，由系统密钥库保护。</string>
+    <string name="backup_vault_state_unreadable">密钥已存在但当前无法解密。请先恢复一份 v3 备份取回密钥，不要先清应用数据。</string>
+    <string name="backup_vault_init_button">创建本机密钥</string>
+    <string name="backup_vault_init_confirm_title">创建本机密钥？</string>
+    <string name="backup_vault_init_confirm_body">创建后，本机会用它备份数据与附件。若要恢复旧手机的 v3 备份，请取消并直接恢复旧备份。</string>
+    <string name="backup_vault_init_done">本机附件密钥已创建</string>
+    <string name="backup_vault_reset_button">重置本机密钥…</string>
+    <string name="backup_vault_reset_confirm1_title">重置本机密钥？</string>
+    <string name="backup_vault_reset_confirm1_body">仅用于本机没有健康数据和附件的空库。重置后，用旧密钥加密的本机备份将无法解开；随后可恢复旧手机的 v3 备份。</string>
+    <string name="backup_vault_reset_confirm2_title">再次确认：重置本机密钥？</string>
+    <string name="backup_vault_reset_confirm2_body">将永久删除本机附件密钥，操作无法撤销。</string>
+    <string name="backup_vault_reset_action">继续重置</string>
+    <string name="backup_vault_reset_done">本机密钥已重置。现在可恢复旧手机的 v3 备份。</string>
+    <string name="backup_vault_reset_blocked">只有本机没有任何健康数据和附件时才可重置密钥。</string>
+    <string name="backup_err_vault_key_absent">本机尚未创建附件密钥。新设备请先恢复旧手机的 v3 备份；全新使用请先在备份页创建本机密钥。</string>
+</resources>

@@ -3,6 +3,7 @@ package com.ashkb.app.data.repo
 import android.content.Context
 import com.ashkb.app.data.db.AppDatabase
 import com.ashkb.app.data.entity.BodyMeasure
+import com.ashkb.app.data.entity.SymptomDaily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -101,5 +102,53 @@ class BodyRangeGuardTest {
         val row = io { repo.observeBodyMeasureLatest().first() }
         assertEquals(170.0, row?.heightCm ?: Double.NaN, 0.0)
         assertEquals(22.5, row?.bmi ?: Double.NaN, 0.0)
+    }
+
+    @Test
+    fun `saveSymptom rejects implausible fever and stiffness`() {
+        val date = "2099-02-01"
+        val badInputs = listOf(
+            SymptomDaily(id = "", date = date, recordedAt = "2099-02-01T08:00:00", morningStiffnessMin = 1441),
+            SymptomDaily(id = "", date = date, recordedAt = "2099-02-01T08:00:00", morningStiffnessMin = -1),
+            SymptomDaily(id = "", date = date, recordedAt = "2099-02-01T08:00:00", feverTemp = 45.1),
+            SymptomDaily(id = "", date = date, recordedAt = "2099-02-01T08:00:00", feverTemp = 29.9),
+            SymptomDaily(id = "", date = date, recordedAt = "2099-02-01T08:00:00", feverTemp = Double.NaN),
+        )
+        for (bad in badInputs) {
+            expectIllegalArgument { repo.saveSymptom(bad) }
+        }
+        assertNull("被拒的症状写入不能留下任何行", io { repo.observeSymptom(date).first() })
+    }
+
+    @Test
+    fun `saveSymptom accepts boundary values and stores them`() {
+        val date = "2099-02-02"
+        io {
+            repo.saveSymptom(
+                SymptomDaily(
+                    id = "", date = date, recordedAt = "2099-02-02T08:00:00",
+                    morningStiffnessMin = 1440, feverish = true, feverTemp = 45.0,
+                )
+            )
+        }
+        val row = io { repo.observeSymptom(date).first() }
+        assertEquals(1440, row?.morningStiffnessMin)
+        assertEquals(45.0, row?.feverTemp ?: Double.NaN, 0.0)
+    }
+
+    @Test
+    fun `saveBasdai rejects scores outside zero to ten`() {
+        val date = "2099-03-01"
+        val bad = listOf(
+            listOf(-1, 0, 0, 0, 0, 0),
+            listOf(0, 11, 0, 0, 0, 0),
+            listOf(0, 0, 0, 0, 0, 10 + 1),
+        )
+        for (q in bad) {
+            expectIllegalArgument {
+                repo.saveBasdai(date, q[0], q[1], q[2], q[3], q[4], q[5], null)
+            }
+        }
+        assertTrue("被拒的 BASDAI 写入不能留下任何行", io { repo.observeBasdai().first() }.isEmpty())
     }
 }

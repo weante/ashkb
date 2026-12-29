@@ -162,8 +162,8 @@ class PreRestoreSnapshotTest {
     fun `只列出本应用的快照且最近一次在前`() {
         backupsDir.mkdirs()
         File(backupsDir, "ashkb-backup-2026-10-26.ashkb").writeBytes(ByteArray(10))
-        File(backupsDir, "pre-restore-20261025-120000.ashkb").writeBytes(ByteArray(10))
-        File(backupsDir, "pre-restore-20261026-090000.ashkb").writeBytes(ByteArray(20))
+        File(backupsDir, "pre-restore-20261025-120000.ashkb").writeBytes(plausibleSnapshot(29))
+        File(backupsDir, "pre-restore-20261026-090000.ashkb").writeBytes(plausibleSnapshot(64))
         File(backupsDir, "sub").mkdirs() // 目录不是快照
 
         val store = PreRestoreStore(ctx)
@@ -173,7 +173,7 @@ class PreRestoreSnapshotTest {
             list.map { it.name },
         )
         assertEquals(LocalDateTime.of(2026, 10, 26, 9, 0, 0), list[0].createdAt)
-        assertEquals(20L, list[0].sizeBytes)
+        assertEquals(64L, list[0].sizeBytes)
         assertTrue(list[0].available)
         // latest 取的是最近那份
         assertEquals("pre-restore-20261026-090000.ashkb", store.latest()?.name)
@@ -183,7 +183,7 @@ class PreRestoreSnapshotTest {
     fun `空文件被标为不可用且 latest 跳过它`() {
         backupsDir.mkdirs()
         File(backupsDir, "pre-restore-20261026-090000.ashkb").writeBytes(ByteArray(0))
-        File(backupsDir, "pre-restore-20261025-120000.ashkb").writeBytes(ByteArray(10))
+        File(backupsDir, "pre-restore-20261025-120000.ashkb").writeBytes(plausibleSnapshot(29))
 
         val store = PreRestoreStore(ctx)
         val list = store.list()
@@ -197,7 +197,9 @@ class PreRestoreSnapshotTest {
     @Test
     fun `read 取回逐字节一致的快照内容`() {
         backupsDir.mkdirs()
-        val payload = ByteArray(4096) { (it % 251).toByte() }
+        val payload = plausibleSnapshot(4096).also { b ->
+            for (i in 29 until b.size) b[i] = (i % 251).toByte()
+        }
         File(backupsDir, "pre-restore-20261026-090000.ashkb").writeBytes(payload)
 
         val store = PreRestoreStore(ctx)
@@ -239,5 +241,28 @@ class PreRestoreSnapshotTest {
         assertEquals(1, list.size)
         assertFalse("超限快照必须标为不可用", list[0].available)
         assertNull(store.latest())
+    }
+
+    @Test
+    fun `截断或随机内容的快照被标为不可用`() {
+        // v1.3.15（P3-6）：不能只按「非空且不超限」就宣称可恢复；名单污染会让用户点了才失败。
+        backupsDir.mkdirs()
+        File(backupsDir, "pre-restore-20261026-090000.ashkb").writeBytes(ByteArray(4096) { 7 })
+        File(backupsDir, "pre-restore-20261025-120000.ashkb")
+            .writeBytes(plausibleSnapshot(29).copyOf(20)) // 头声明 1B，但连 GCM tag 都不够
+        val store = PreRestoreStore(ctx)
+        val list = store.list()
+        assertEquals(2, list.size)
+        assertTrue("随机内容和截断快照都必须标为不可用", list.none { it.available })
+        assertNull(store.latest())
+    }
+
+    /** 最小可信信封：magic + headerLen=1 + 1B header + 16B GCM tag 占位（并不解密）。 */
+    private fun plausibleSnapshot(size: Int): ByteArray {
+        require(size >= 29)
+        return ByteArray(size).also { b ->
+            "ASHKBAK3".toByteArray(Charsets.US_ASCII).copyInto(b)
+            b[8] = 0; b[9] = 0; b[10] = 0; b[11] = 1
+        }
     }
 }

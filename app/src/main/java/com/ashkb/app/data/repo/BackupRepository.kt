@@ -31,6 +31,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -39,6 +43,8 @@ import java.time.format.DateTimeFormatter
  * P4 备份仓库（R20）：编排 BackupEngine + VaultCipher + WebDavClient + 备份台账。
  * 全量备份文件名遵循协议：本机导出 ashkb-YYYYMMDD.ashkb，WebDAV ashkb-backup-YYYY-MM-DD-HHmmss.ashkb（X2 带时间戳，同天多份不覆盖）。
  */
+// v1.3.15（P1-7）补入密钥状态入口后越过 detekt 阈值；拆分归 P2-25（批次 5），此处先显式抑制。
+@Suppress("LargeClass", "TooManyFunctions")
 class BackupRepository(
     private val context: Context,
     /**
@@ -106,6 +112,23 @@ class BackupRepository(
     private companion object {
         const val PROFILE_JSON_VERSION = 2
 
+        /**
+         * v1.3.15（P1-7）：「重置本机密钥」前置检查的用户数据表。
+         *
+         * 刻意**不列**：kb_entries（知识种子）、recipes / exercise_plans（种子模板）、
+         * alerts（由数据派生的提醒）、backup_ledger（用户可能刚为了确认空库做过一次备份，
+         * 那条记录本身含被这份重置作废的本机备份）。checkup_attachments 单独检查包括
+         * 软删除行在内的行数与本地文件，避免误删仍被旧密钥加密的附件。
+         */
+        val RESET_EMPTINESS_TABLES = listOf(
+            "profile", "medications", "medication_logs", "medication_changes",
+            "planned_slots", "planned_supplement_slots", "symptom_daily", "basdai_records",
+            "flare_events", "exercise_logs", "supplements", "supplement_logs", "vitals",
+            "weight_logs", "body_measures", "diet_profile", "food_avoid_items", "checkup_items",
+            "checkup_records", "lab_results", "imaging_records", "vaccine_records",
+            "emergency_events", "contacts", "report_import_batches",
+        )
+
         /** v1.3.8（B11）：档案 JSON 导入的字符串枚举白名单（大小写不敏感，落库取 canonical 名）。 */
         val MED_CLASSES = MedClass.entries.map { it.name }.toSet()
         val MED_ROUTES = setOf("oral", "injection")
@@ -145,6 +168,9 @@ class BackupRepository(
     private fun requireHttps(url: String) {
         if (!url.trim().startsWith("https://", ignoreCase = true))
             throw WebDavClient.DavException(context.getString(R.string.backup_err_https_only))
+        // v1.3.15（P3-2）：拒绝内嵌 user:pass@；这类 URL 会把凭据带进错误文案 / 台账 / 页面副标题。
+        if (url.trim().substringAfter("://").substringBefore('/').contains('@'))
+            throw WebDavClient.DavException(context.getString(R.string.backup_err_dav_userinfo))
     }
 
     fun saveWebdavConfig(url: String, user: String, pass: String) {
@@ -206,17 +232,66 @@ class BackupRepository(
     private fun supportDb() = db.openHelper.writableDatabase
 
     /**
-     * 取稳定 vault key 用于加密。
+     * 取已初始化的稳定 vault key 用于加密。
      *
      * v1.0.43：本机有密钥但**读不出**（Keystore 失效）时明确报错，而不是生成新密钥覆盖——
      * 后者会让云端已上传的附件永久不可解且用户毫无察觉。恢复一份 v3 备份即可取回密钥。
+     *
+     * v1.3.15（P1-7）：**不再在这里隐式生成密钥**。空密钥只代表两种可能：全新设备还未
+     * 显式创建（备份页「创建本机密钥」），或换机用户还没有恢复旧手机的 v3 备份。此处若
+     * 自动生成，用户先点一次备份/演练/同步就会占坑，随后旧 v3 备份被判为不同密钥域而
+     * 永久无法恢复。两条路都必须由用户明确选择，不替用户决定。
      */
-    private fun vaultKeyOrThrow(): ByteArray = vaultKeys.getOrCreate()
-        ?: throw BackupEngine.BackupException(
-            "本机附件密钥无法解密（系统密钥库异常）。为避免云端已上传的附件永久不可解，已停止生成新密钥。" +
-                "请先恢复一份本机或云端的 v3 备份以取回密钥。",
-            resId = R.string.backup_err_vault_key_unreadable,
-        )
+    private fun vaultKeyOrThrow(): ByteArray =
+        vaultKeys.current() ?: when (vaultKeys.state()) {
+            VaultKeyStore.KeyState.ABSENT -> throw BackupEngine.BackupException(
+                "本机尚未创建附件密钥。新设备请先恢复旧手机的 v3 备份；全新使用请先在备份页创建本机密钥。",
+                resId = R.string.backup_err_vault_key_absent,
+            )
+            else -> throw BackupEngine.BackupException(
+                "本机附件密钥无法解密（系统密钥库异常）。为避免云端已上传的附件永久不可解，已停止生成新密钥。" +
+                    "请先恢复一份本机或云端的 v3 备份以取回密钥。",
+                resId = R.string.backup_err_vault_key_unreadable,
+            )
+        }
+
+    /** 当前本机密钥状态，供备份页显示「先恢复 / 创建本机密钥 / 重置」入口。 */
+    fun vaultKeyState(): VaultKeyStore.KeyState = vaultKeys.state()
+
+    /**
+     * v1.3.15（P1-7）：用户明确点击「创建本机密钥」时才生成。
+     * @return true = 现在有可用密钥（本次生成或已有）；false = 本机有密文但读不出，未改动。
+     */
+    @Synchronized
+    fun initializeVaultKey(): Boolean = vaultKeys.initializeIfAbsent() != null
+
+    /**
+     * v1.3.15（P1-7）：仅当本机**没有任何用户健康数据、没有任何附件（含软删除与本地文件）**时，
+     * 才允许丢弃本机密钥回到 ABSENT，以便换机用户恢复旧手机的 v3 备份。
+     *
+     * 两个条件都在仓库层复核（UI 禁用只是第一道），避免状态陈旧或并发操作把有数据的设备重置。
+     * 种子表（知识、食谱、运动模板）与 backup_ledger（本次备份留下的台账）不算用户数据。
+     */
+    @Synchronized
+    fun resetVaultKeyForFreshDevice(): Boolean {
+        if (!isFreshDeviceForVaultReset()) return false
+        return vaultKeys.clearForEmptyDeviceReset()
+    }
+
+    /** 是否处于「空库 + 无附件」——UI 据此决定是否展示「重置本机密钥」入口。 */
+    fun isFreshDeviceForVaultReset(): Boolean {
+        if (vaultKeys.state() == VaultKeyStore.KeyState.ABSENT) return false
+        val dbNow = supportDb()
+        val attachmentCount = dbNow.query("SELECT COUNT(*) FROM `checkup_attachments`").use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+        if (attachmentCount != 0) return false
+        val attachmentDir = File(context.filesDir, "checkup_attachments")
+        if (attachmentDir.isDirectory && attachmentDir.listFiles()?.isNotEmpty() == true) return false
+        return RESET_EMPTINESS_TABLES.all { table ->
+            dbNow.query("SELECT COUNT(*) FROM `$table`").use { c -> c.moveToFirst() && c.getInt(0) == 0 }
+        }
+    }
 
     // ======================= 本机备份 =======================
 
@@ -234,7 +309,7 @@ class BackupRepository(
             if (dir.resolve("ashkb-${LocalDate.now()}.ashkb").exists())
                 "-${LocalDateTime.now().format(DateTimeFormatter.ofPattern("HHmmss"))}" else ""
         val f = dir.resolve("$name.ashkb")
-        f.writeBytes(bytes)
+        writeAtomically(f, bytes)
         log(LedgerType.BACKUP, true, "local", f.name, exported.rowTotal, null,
             context.getString(R.string.backup_detail_local_aes, exported.tableCount, exported.rowTotal))
         BackupOutcome(f, exported.rowTotal, exported.tableCount, BackupEngine.sha256Hex(bytes))
@@ -298,10 +373,9 @@ class BackupRepository(
     /** 下载指定远程备份（随后走既有五步恢复：旁路解密 → pre-restore 快照 → 覆盖写入）。 */
     suspend fun downloadWebdavBackup(name: String): ByteArray =
         withContext(Dispatchers.IO) {
-            // name 来自刚拉取的远程列表，拼 URL 前再守一道：只放行本应用备份文件名形状
-            if (!name.startsWith("ashkb-backup-") || !name.endsWith(".ashkb") ||
-                name.contains('/') || name.contains('?')
-            ) throw WebDavClient.DavException(context.getString(R.string.backup_err_bad_file_name, name))
+            // v1.3.15（P3-1）：与轮换/列表解析共用同一份整串白名单（拒绝 % / \ ? # .. 等）。
+            if (!WebDavClient.isSafeBackupName(name))
+                throw WebDavClient.DavException(context.getString(R.string.backup_err_bad_file_name, name))
             val (url, user, pass) = webdavConfig()
             if (url.isBlank()) throw WebDavClient.DavException(context.getString(R.string.backup_err_no_webdav))
             requireHttps(url)
@@ -339,7 +413,15 @@ class BackupRepository(
         val vaultKey: ByteArray? = null,
         /** v1.3.8（B11）：自校验时顺手累加的总行数，UI 不必再解析一遍整棵 JSON 树。 */
         val totalRows: Int = 0,
-    )
+        /**
+         * v1.3.15（P2-3）：自校验时已经解析好的根对象，由 [restore] 原样复用。
+         * 仅测试构造器不传时为 null，此时 [parsedRoot] 才按需解析 [payload]。
+         */
+        val root: JSONObject? = null,
+    ) {
+        /** 恢复写入用的根对象：生产路径直接复用自校验所得，避免第二次完整 `JSONObject()`。 */
+        fun parsedRoot(): JSONObject = root ?: JSONObject(payload)
+    }
 
     /** 旁路解密 + 文件自校验（协议 §6 第 1/3 步：不动主库）。 */
     suspend fun decryptAndSelfCheck(bytes: ByteArray, password: CharArray): DecryptedFile =
@@ -388,7 +470,7 @@ class BackupRepository(
                 totalRows += rows.size
             }
             // v1.2.7（批次 14 / R5）：vault key 随对象带走，**不在这里采纳**（见 [restore]）
-            DecryptedFile(d.payload, d.schemaVersion, d.createdAt, d.vaultKey, totalRows)
+            DecryptedFile(d.payload, d.schemaVersion, d.createdAt, d.vaultKey, totalRows, root)
         }
 
     /**
@@ -448,10 +530,22 @@ class BackupRepository(
                 // 会与这份快照明文同时压在堆上。
                 val snapBytes = run {
                     val snapshot = BackupEngine.export(supportDb(), backupNowIso())
-                    // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开
-                    VaultCipher.encryptV3(
-                        vaultKeyOrThrow(), snapshotPassword, recoverySlot(), snapshot.payload,
-                        BackupEngine.schemaVersion(supportDb()), backupNowIso())
+                    // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开。
+                    //
+                    // v1.3.15（P1-7）：恢复 v1/v2 备份的换机用户本机**没有** vault key（也刻意不
+                    // 自动生成）。v3 恢复在上面已 ADOPT 了备份密钥，这里必须用加密后的当前密钥；
+                    // 没有密钥的 v1/v2 恢复退回到 v2 随机 DEK 快照——快照只需当前口令/恢复码能解，
+                    // 绝不能为了拍退路而隐式占坑（那会让随后恢复旧 v3 备份永久 MISMATCH）。
+                    val snapKey = vaultKeys.current()
+                    if (snapKey != null) {
+                        VaultCipher.encryptV3(
+                            snapKey, snapshotPassword, recoverySlot(), snapshot.payload,
+                            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+                    } else {
+                        VaultCipher.encrypt(
+                            snapshotPassword, recoverySlot(), snapshot.payload,
+                            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+                    }
                 }
                 val dir = File(context.filesDir, "backups").apply { mkdirs() }
                 // v1.2.11（缺陷工单 B07）：**同名绝不覆盖**。
@@ -461,13 +555,14 @@ class BackupRepository(
                 // 工单第 6 条正是「快照轮换/清理不得把唯一退路静默删掉」。碰撞时加 `-2`/`-3` 后缀。
                 val stamp = LocalDateTime.now().format(PRE_RESTORE_STAMP)
                 val snapFile = dir.resolve(uniquePreRestoreName(stamp) { dir.resolve(it).exists() })
-                snapFile.writeBytes(snapBytes)
+                writeAtomically(snapFile, snapBytes)
                 val modeNote = when (mode) {
                     BackupEngine.RestoreMode.FULL_ROLLBACK -> context.getString(R.string.backup_restore_full_rollback)
                     BackupEngine.RestoreMode.MERGE_TABLES -> context.getString(R.string.backup_restore_table_merge)
                 }
                 // 2. 覆盖写入 + 3. 双校验（事务内：失败即整体回滚，库保持恢复前状态）
-                val verify = BackupEngine.restore(context, supportDb(), decrypted.payload, mode)
+                // v1.3.15（P2-3）：复用 decryptAndSelfCheck 已经解析并自校验过的同一棵树，不再二次解析
+                val verify = BackupEngine.restore(context, supportDb(), decrypted.parsedRoot(), mode)
                 // v1.3.2 独立审查 §4.1：双校验失败是**正常返回**（rowsOk=false，不抛异常），
                 // 不会进入下面的 catch。库虽然被 BackupEngine 整体回滚了，这里采纳的密钥却会
                 // 留在本地——「与恢复同生共死」的承诺在最常见的失败路径上恰好失效。
@@ -1117,6 +1212,12 @@ class BackupRepository(
         val vaultKey = vaultKeys.current() ?: return@withContext R.string.attach_download_failed
         runCatching {
             val blob = WebDavClient(url, user, pass, context).downloadAttachment(remote)
+            // v1.3.15（P3-7）：上传时记录了密文 SHA-256；懒下载回读后必须核对，
+            // 截断/被替换的远端附件不能写进本地缓存冒充原件。
+            val expected = a.remoteSha256?.trim()
+            if (!expected.isNullOrEmpty() &&
+                !expected.equals(BackupEngine.sha256Hex(blob), ignoreCase = true)
+            ) throw AttachmentContentMismatchException()
             val plain = VaultCipher.decryptBlob(vaultKey, blob, a.id)
             attachments.writeLocal(a, plain)
         }.fold(
@@ -1124,12 +1225,16 @@ class BackupRepository(
             onFailure = { e ->
                 // 超限单独报：这是唯一"重试也没用、必须换一份或调上限"的失败分支，
                 // 笼统的"云端未找到该附件，或网络异常"会把用户引到错误的排查方向。
-                if (e is WebDavClient.DavResponseTooLargeException) R.string.attach_download_too_large
+                if (e is AttachmentContentMismatchException) R.string.attach_download_corrupt
+                else if (e is WebDavClient.DavResponseTooLargeException) R.string.attach_download_too_large
                 else R.string.attach_download_failed
             },
         )
     }
 }
+
+/** v1.3.15（P3-7）：远端下载的附件密文与上传时记录的 SHA-256 不一致。 */
+private class AttachmentContentMismatchException : Exception()
 
 /**
  * v1.3.8（B11）：字符串枚举字段白名单校验（大小写不敏感，落库用 canonical 名）。
@@ -1159,3 +1264,26 @@ private fun optionalText(o: JSONObject, key: String): String? =
 
 /** v1.3.13：从类里挪到文件级，BackupRepository 成员函数数回到 detekt 阈值以内。 */
 private fun backupNowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+
+/**
+ * v1.3.15（P3-6）：备份 / pre-restore 快照先写同目录临时文件并 fsync，再原子改名。
+ * 写到一半被杀不会留下被截断的「唯一退路」；失败时清理临时文件。
+ */
+internal fun writeAtomically(target: File, bytes: ByteArray) {
+    val parent = target.parentFile ?: error("目标文件没有父目录：${target.name}")
+    if (!parent.isDirectory && !parent.mkdirs()) error("无法创建目录：${parent.name}")
+    val tmp = File(parent, ".${target.name}.tmp-${System.nanoTime()}")
+    try {
+        FileOutputStream(tmp).use { out ->
+            out.write(bytes)
+            out.fd.sync()
+        }
+        try {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        if (tmp.exists()) runCatching { tmp.delete() }
+    }
+}

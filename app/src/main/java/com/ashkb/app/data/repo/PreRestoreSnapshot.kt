@@ -1,6 +1,7 @@
 package com.ashkb.app.data.repo
 
 import com.ashkb.app.data.backup.BackupEngine
+import com.ashkb.app.data.backup.VaultCipher
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -172,7 +173,8 @@ class PreRestoreStore(private val context: android.content.Context) {
                     name = name,
                     createdAt = parsePreRestoreStamp(name),
                     sizeBytes = size,
-                    available = size > 0 && BackupEngine.withinPickLimit(size),
+                    available = size > 0 && BackupEngine.withinPickLimit(size) &&
+                        VaultCipher.hasPlausibleHeader(f),
                 )
             }
         }

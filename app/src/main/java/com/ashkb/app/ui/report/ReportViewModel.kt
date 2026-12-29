@@ -13,6 +13,7 @@ import com.ashkb.app.data.repo.ReportRepository
 import com.ashkb.app.domain.EmergencyQr
 import com.ashkb.app.domain.QrCode
 import com.ashkb.app.domain.QrEcc
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,7 +122,7 @@ class ReportViewModel(
                 _overview.value = repo.overview()
                 _trends.value = repo.trends(_trendDays.value)
                 _loadFailed.value = null
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val text = app.getString(R.string.vm_report_stats_failed, e.message)
                 // 两条都写：[_message] 走全局 Snackbar（老路径，用户当场就能看到），
                 // [_loadFailed] 留在页面上（Snackbar 消失后仍然说明"为什么还在转圈"）。
@@ -178,7 +179,7 @@ class ReportViewModel(
                     loadedPeriodDays = days
                     _periodicFailed.value = null
                 }
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 // 审核卡 C2-10：除一次性 Snackbar 外，把失败留在页面可读的状态里（见 [periodicFailed]）。
                 // 同样只认当前窗口：旧窗口的失败晚到时不该给新窗口挂上错误。
                 val text = app.getString(R.string.vm_report_stats_failed, e.message)
@@ -204,7 +205,7 @@ class ReportViewModel(
                 // v1.0.46：慢查询结果后到时不回写——快速连点 7→30 时，若 7 天的响应
                 // 比 30 天的更晚返回，会把图换成旧窗口的数据而 chip 仍显示 30 天。
                 if (_trendDays.value == days) _trends.value = fresh
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 _message.value = app.getString(R.string.vm_report_stats_failed, e.message)
             } finally {
                 _busy.value = false
@@ -226,7 +227,7 @@ class ReportViewModel(
                 // 原实现直接在 viewModelScope(=Main.immediate) 里调用，化验项多时会卡顿甚至 ANR。
                 val pdf = withContext(Dispatchers.IO) { ReportPdfWriter.writeCheckupReport(app, snapshot) }
                 onReady(shareIntent(pdf, "application/pdf"))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 onError(app.getString(R.string.vm_report_pdf_failed, e.message))
             } finally {
                 _busy.value = false
@@ -243,7 +244,7 @@ class ReportViewModel(
                 // v1.0.73（D3）：同上，急救卡 PDF 也在 IO 线程组装
                 val pdf = withContext(Dispatchers.IO) { ReportPdfWriter.writeEmergencyCard(app, card) }
                 onReady(shareIntent(pdf, "application/pdf"))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 onError(app.getString(R.string.vm_emergency_pdf_failed, e.message))
             } finally {
                 _busy.value = false
@@ -289,7 +290,7 @@ class ReportViewModel(
                     onPartial(payload.omittedAllergies, EmergencyQr.MAX_ALLERGIES)
                 }
                 onReady(shareIntent(png, "image/png"))
-            } catch (e: Exception) {
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 onError(app.getString(R.string.emergency_qr_png_failed, e.message))
             } finally {
                 _busy.value = false

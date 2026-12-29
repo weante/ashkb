@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -65,6 +66,9 @@ class AshkbApplication : Application() {
     @Volatile
     internal var startupJob: Job? = null
 
+    /** v1.3.15（P3-3）：页面停下后延迟清理明文导出物；再次停下会重新计时。 */
+    private var exportCleanupJob: Job? = null
+
     /**
      * v1.0.86（批次 11）：全应用唯一的「今天」来源。
      *
@@ -90,6 +94,23 @@ class AshkbApplication : Application() {
         // v1.3.8（审查 B5）：写操作护栏的兜底提示需要 application context（见 ui/WriteGuard.kt）。
         WriteFailures.init(this)
         NotificationHelper.ensureChannels(this)
+        // v1.3.15（P3-3）：不再只靠冷启动清理 files/exports。分享面板关闭、页面进入后台
+        // 5 分钟后清掉明文导出物（档案 JSON / 报告 PDF / 紧急卡 PDF），避免长期留在设备上。
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStopped(activity: android.app.Activity) {
+                exportCleanupJob?.cancel()
+                exportCleanupJob = appScope.launch {
+                    delay(EXPORT_CLEANUP_DELAY_MS)
+                    sweepExports()
+                }
+            }
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
         // v1.0.86（批次 11）：日期变更广播「注册即生效」——注册动作在 onCreate 同步完成，
         // 不等启动期那批 IO（下面 appScope.launch 里的例行工作），否则冷启动恰好跨零点时，
         // 页面可能先读到还没校正的旧日期。
@@ -105,10 +126,7 @@ class AshkbApplication : Application() {
             runCatching {
                 // A3：分享产物清理——files/exports 下的明文导出物（档案 JSON / 报告 PDF / 紧急卡 PDF）
                 // 启动即清空，防止敏感内容在设备上无限期残留（分享动作本身不受影响）
-                runCatching {
-                    val exports = File(filesDir, "exports")
-                    if (exports.isDirectory) exports.listFiles()?.forEach { it.delete() }
-                }
+                sweepExports()
                 // v1.3.13（P2-1）：上次进程被杀残留的恢复临时库是明文，冷启动先清掉
                 runCatching { com.ashkb.app.data.backup.RestoreTempDatabase.sweepStale(this@AshkbApplication) }
                 importKbSeedIfNeeded(this@AshkbApplication)                // v1.0.39：B3 食谱种子（10 条）+ B7 康复计划模板（4/8/12 周）——均按固定 id 幂等，
@@ -129,6 +147,13 @@ class AshkbApplication : Application() {
                 Log.w("ASHKB", "startup task failed", it)
                 CrashLogger.recordNonFatal(this@AshkbApplication, "启动期例行工作", it)
             }
+        }
+    }
+
+    private fun sweepExports() {
+        runCatching {
+            val exports = File(filesDir, "exports")
+            if (exports.isDirectory) exports.listFiles()?.forEach { it.delete() }
         }
     }
 
@@ -390,6 +415,8 @@ class AshkbApplication : Application() {
      * 这条约定变成一条会红的断言（第四份审查报告 §九）。其余常量仍私有。
      */
     internal companion object {
+        private const val EXPORT_CLEANUP_DELAY_MS = 5 * 60 * 1000L
+
         /**
          * **知识库种子包版本**。每次增补 / 修订种子内容都必须 +1——否则老设备不会重新核对。
          * 1 = 旧实现（首启导入后永不再看）；2 = v1.0.44 起启用增量刷新；

@@ -59,7 +59,8 @@ class MeViewModel(private val app: Context, private val repo: MedicationReposito
             // ——用户看到保存失败，连原来那条药的提醒也一起没了。现在保存失败时旧闹钟原样保留。
             // 保存成功后再按「改动前」的药单取消一次：槽位键是服药时刻，改成新时刻后
             // 用新药单只能算出新时刻的 request code（见上方 v1.0.80 注释），旧时刻必须用旧快照取消。
-            repo.saveMedication(med)
+            // v1.3.15（P3-17）：删旧槽 + 重物化与保存同一事务；重排提醒仍在提交成功后进行。
+            repo.saveMedication(med, rematerializeSlots = true)
             if (before != null) ReminderScheduler.cancelAllFuture(context, listOf(before))
             rescheduleReminders(context)
         }
@@ -93,10 +94,7 @@ class MeViewModel(private val app: Context, private val repo: MedicationReposito
             // v1.2.11（缺陷工单 B09）：本方法是工单点名的两处之一。药单已存下，但提醒若没排上，
             // 用户必须当场知道——否则「改了时刻、闹钟还是旧的」这类问题永远无从发现。
             ReminderNotice.postIfFailed(context, report)
-            // v1.0.77（批次 3b）：与提醒同批物化计划槽位快照。改药单（改时刻 / 换频次 / 新增）与
-            // 停药都走这里，新的计划从今天起就能被计划口径的完成度看见（停药时另有清理，见 repo）。
-            val win = repo.plannedSlotWindow(today)
-            repo.materializePlannedSlots(list, win.from, win.to)
+            // 计划槽位快照已随 saveMedication 在同一事务里物化（v1.3.15 P3-17）。
         }
     }
 

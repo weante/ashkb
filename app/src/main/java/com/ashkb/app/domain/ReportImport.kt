@@ -99,8 +99,10 @@ object ReportImportParser {
                 }
             }
         }
-        if (date == null && rows.isEmpty()) return null
-        return LabImport(normalizeDate(date), hospital?.takeIf { it.isNotBlank() }, note?.takeIf { it.isNotBlank() }, rows, skipped)
+        val rawDate = date?.takeIf { it.isNotBlank() }
+        val parsedDate = reportDateOrInvalid(rawDate)
+        if (!parsedDate.canImport(rows.isNotEmpty())) return null
+        return LabImport(parsedDate.date, hospital?.takeIf { it.isNotBlank() }, note?.takeIf { it.isNotBlank() }, rows, skipped)
     }
 
     /** 表头/说明行的整词（中英文键都算，AI 可能复读模板说明）。 */
@@ -213,6 +215,16 @@ object ReportImportParser {
      */
     private fun normalizeDate(raw: String?): String? = DateInput.normalizeOrNull(raw)
 
+    /** v1.3.15（P3-15）：报告里明确写了日期但格式/日历非法 → invalid；没写日期 → 允许为 null。 */
+    private data class ParsedReportDate(val valid: Boolean, val date: String?) {
+        fun canImport(hasRows: Boolean): Boolean = valid && (date != null || hasRows)
+    }
+
+    private fun reportDateOrInvalid(raw: String?): ParsedReportDate {
+        val normalized = normalizeDate(raw)
+        return ParsedReportDate(valid = raw == null || normalized != null, date = normalized)
+    }
+
     /** 中文键 → 英文别名（v1.2.6：英文模板回填的报告同样能解析；canonical 仍取中文键） */
     private val IMAGING_KEYS = listOf(
         "类型" to listOf("Type"),
@@ -259,12 +271,13 @@ object ReportImportParser {
             }
         }
         val modality = modalityOf(fields["类型"]?.joinToString(" ") ?: "") ?: return null
-        val date = normalizeDate(fields["日期"]?.joinToString(" "))
+        val rawDate = fields["日期"]?.joinToString(" ")?.takeIf { it.isNotBlank() }
+        val parsedDate = reportDateOrInvalid(rawDate)
         val bodyPart = fields["部位"]?.joinToString(bodyPartSeparator)?.takeIf { it.isNotBlank() }
             ?: unsetBodyPart
-        if (date == null && fields.isEmpty()) return null
+        if (!parsedDate.canImport(fields.isNotEmpty())) return null
         return ImagingImport(
-            date = date,
+            date = parsedDate.date,
             modality = modality,
             bodyPart = bodyPart,
             hospital = fields["医院"]?.joinToString(" ")?.takeIf { it.isNotBlank() },

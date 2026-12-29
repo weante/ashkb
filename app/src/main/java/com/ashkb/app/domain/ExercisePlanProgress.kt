@@ -45,7 +45,7 @@ object ExercisePlanProgress {
         logs: List<ExerciseLog>,
         today: LocalDate,
     ): Progress {
-        val totalWeeks = plan.weeks.coerceAtLeast(1)
+        val totalWeeks = plan.weeks.coerceIn(1, MAX_WEEKS)
         val start = runCatching { LocalDate.parse(plan.startDate) }.getOrNull() ?: today
         val daysSince = ChronoUnit.DAYS.between(start, today)
         val rawWeek = if (daysSince < 0) 1 else (daysSince / 7).toInt() + 1
@@ -79,4 +79,7 @@ object ExercisePlanProgress {
             finished = finished,
         )
     }
+
+    /** 超过 104 周（约两年）的进度窗口在 LocalDate 上会溢出；更长的计划按 104 周封顶。 */
+    const val MAX_WEEKS = 104
 }

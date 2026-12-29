@@ -153,6 +153,12 @@ class HealthRepository(private val context: Context) {
 
     // ---- M5 每日症状：同日重记复用主键（upsert 幂等）----
     suspend fun saveSymptom(input: SymptomDaily) = db.withTransaction {
+        require(input.morningStiffnessMin == null || BodyLimits.morningStiffnessOk(input.morningStiffnessMin)) {
+            "晨僵时长超出可信范围（0–1440 分钟）：${input.morningStiffnessMin}"
+        }
+        require(input.feverTemp == null || BodyLimits.feverTempOk(input.feverTemp)) {
+            "体温超出可信范围（30–45 ℃）：${input.feverTemp}"
+        }
         val existing = symptomDao.byDate(input.date)
         val log = if (existing != null) input.copy(id = existing.id)
         else input.copy(id = Ids.new("sym"))
@@ -254,6 +260,9 @@ class HealthRepository(private val context: Context) {
         notes: String?,
         backfill: Boolean = false,
     ) = db.withTransaction {
+        require(listOf(q1, q2, q3, q4, q5, q6).all { it in 0..10 }) {
+            "BASDAI 每项评分须在 0–10：$q1,$q2,$q3,$q4,$q5,$q6"
+        }
         val existing = basdaiDao.byDate(date)
         val id = existing?.id ?: Ids.new("bas")
         val record = BasdaiRecord(
@@ -344,7 +353,10 @@ class HealthRepository(private val context: Context) {
     /** 活跃发作第 7 天无缓解 → medium 警报（edu-002 双通道之一） */
     suspend fun checkFlareDayAlert(today: LocalDate) {
         val active = flareDao.activeFlare() ?: return
-        val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(active.startDate), today)
+        // v1.3.15（P3-14/P3-15）：与 SymptomViewModel.flareDays 同为「含当天」的第 N 天
+        // （原来少 1，第 7 天才等于 6、要第 8 天才告警且消息写错）；脏日期不崩溃、本轮不告警。
+        val start = runCatching { LocalDate.parse(active.startDate) }.getOrNull() ?: return
+        val days = java.time.temporal.ChronoUnit.DAYS.between(start, today) + 1
         if (days >= FLARE_ALERT_DAY) {
             insertAlertOnce(
                 type = DerivedAlerts.FLARE_DAY7, severity = "medium", refDate = today.toString(),

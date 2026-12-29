@@ -58,6 +58,8 @@ class WebDavClient(
         val root = normalizedRoot()
         val full = if (path.isEmpty()) root else "$root/$path"
         val u = URL(full.replace(" ", "%20"))
+        // v1.3.15（P3-2）：凭据只能走 Authorization 头，不能内嵌进 URL（会被异常消息带进台账）。
+        if (u.userInfo != null) throw DavException(context.getString(R.string.backup_err_dav_userinfo))
         // v1.0.43：客户端自校验 scheme。此前唯一防线是 BackupRepository.requireHttps，而它是
         // 「拦 http://」的黑名单——任何非 http:// 的畸形基址都能带着 Basic 凭据发出去。
         if (!u.protocol.equals("https", ignoreCase = true))
@@ -192,12 +194,11 @@ class WebDavClient(
      * 异常文案会落进 backup_ledger.detail（设备上明文可见），不能把凭据带进去。
      */
     internal fun displayUrl(path: String): String {
-        val u = url(path)
-        return buildString {
-            append(u.protocol).append("://").append(u.host)
-            if (u.port >= 0) append(':').append(u.port)
-            append(u.path.orEmpty())
-        }
+        // v1.3.15（P3-2）：url(path) 现在为避免把内嵌凭据发出去会直接拒绝（抛异常），
+        // 展示路径改用只做脱敏的 displayBaseUrl；它仍保留 scheme://host:port/path，且不抛。
+        val base = displayBaseUrl(normalizedRoot()).trimEnd('/')
+        if (path.isEmpty()) return base
+        return "$base/${path.trimStart('/')}"
     }
 
     /** 回读失败时清掉刚传上去的孤儿；清理本身再失败也不该盖掉原始异常。 */
@@ -551,6 +552,27 @@ class WebDavClient(
         fun isSafeBackupName(name: String): Boolean = BACKUP_NAME_PATTERN.matches(name)
 
         /**
+         * v1.3.15（P3-2）：只用于展示的基址——剥掉可能内嵌的 user:info@，只保留
+         * scheme://host[:port]/path。解析失败时退化为字符串截断，绝不在界面上回显凭据。
+         */
+        fun displayBaseUrl(raw: String): String {
+            val trimmed = raw.trim()
+            return runCatching {
+                val u = URL(trimmed)
+                buildString {
+                    append(u.protocol).append("://").append(u.host)
+                    if (u.port >= 0) append(':').append(u.port)
+                    append(u.path.orEmpty())
+                }
+            }.getOrElse {
+                val scheme = trimmed.substringBefore("://", "")
+                val afterScheme = trimmed.substringAfter("://")
+                val hostPart = afterScheme.substringBefore('/').substringAfterLast('@')
+                if (scheme.isEmpty()) "https://$hostPart" else "$scheme://$hostPart"
+            }
+        }
+
+        /**
          * v1.2.22（独立审查 S1）：3xx 状态码判定。
          *
          * 单独抽出来是为了让 [rejectRedirect] 的策略能纯 JVM 单测——重定向处理最容易在
@@ -619,7 +641,9 @@ class WebDavClient(
                 val b = m.groupValues[1]
                 val name = href.find(b)?.groupValues?.get(1)
                     ?.substringAfterLast('/')?.substringBefore('?') ?: return@mapNotNull null
-                if (!name.startsWith("ashkb-backup-") || !name.endsWith(".ashkb")) return@mapNotNull null
+                // v1.3.15（P3-1）：解析/轮换/下载统一走同一份整串白名单；旧写法只查前后缀，
+                // 形如 ashkb-backup-../../x.ashkb 的回显也能进列表并参与 DELETE/GET。
+                if (!isSafeBackupName(name)) return@mapNotNull null
                 DavBackupFile(
                     name = name,
                     size = len.find(b)?.groupValues?.get(1)?.toLongOrNull() ?: -1L,

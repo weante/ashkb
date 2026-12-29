@@ -333,4 +333,21 @@ class ReportImportParserTest {
         assertNull(ReportImportParser.modalityOf("B超"))
         assertNull(ReportImportParser.modalityOf(""))
     }
+
+    @Test
+    fun parseLab_invalidDateRejectedEvenWithDataRows() {
+        val text = "日期: 2026-02-30\n血沉(ESR), 15, mm/h, 0-20, 正常"
+        assertNull(ReportImportParser.parseLab(text))
+        // 空日期与有效日期不受影响
+        assertEquals("2026-08-02", ReportImportParser.parseLab("日期: 2026/8/2\n血沉(ESR), 15, mm/h, 0-20, 正常")?.date)
+        assertNull(ReportImportParser.parseLab("血沉(ESR), 15, mm/h, 0-20, 正常")?.date)
+    }
+
+    @Test
+    fun parseImaging_invalidDateRejectedEvenWithModality() {
+        val bad = "类型: MRI\n日期: 2026-13-01\n部位: 骶髂关节\n结论: 测试"
+        assertNull(ReportImportParser.parseImaging(bad, unsetBodyPart, listSeparator))
+        val ok = "类型: MRI\n日期: 2026-08-02\n部位: 骶髂关节\n结论: 测试"
+        assertEquals("2026-08-02", ReportImportParser.parseImaging(ok, unsetBodyPart, listSeparator)?.date)
+    }
 }

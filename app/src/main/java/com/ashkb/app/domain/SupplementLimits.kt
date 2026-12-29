@@ -12,6 +12,9 @@ import com.ashkb.app.data.entity.Supplement
  */
 object SupplementLimits {
 
+    /** 浮点累计的容差：避免 0.1 mg × 3 的二进制误差把等于上限的剂量误报为超限（P3-16）。 */
+    private const val DOSE_EPSILON = 1e-9
+
     /**
      * 单次剂量单位与上限单位的关系（v1.2.13，审查报告 §十 第 2 条）。
      *
@@ -52,7 +55,7 @@ object SupplementLimits {
     /** 当日累计剂量 = 单次剂量 × 每日次数；缺任一要素返回 null（表示无法判断，不警示）。 */
     fun dailyTotal(sup: Supplement): Double? {
         val per = sup.doseAmount ?: return null
-        if (per <= 0) return null
+        if (!per.isFinite() || per <= 0) return null
         return per * dosesPerDay(sup)
     }
 
@@ -80,9 +83,10 @@ object SupplementLimits {
      */
     fun exceedsDailyMax(sup: Supplement): Boolean? {
         if (unitMatch(sup) == UnitMatch.MISMATCH) return null
-        val max = sup.dailyMax?.takeIf { it > 0 } ?: return null
+        val max = sup.dailyMax?.takeIf { it.isFinite() && it > 0 } ?: return null
         val total = dailyTotal(sup) ?: return null
-        return total > max
+        // v1.3.15（P3-16）：0.1 mg × 3 的二进制浮点是 0.30000000000000004，等值上限会误报。
+        return total > max + DOSE_EPSILON
     }
 
     /**

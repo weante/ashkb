@@ -53,6 +53,9 @@ class ExercisePlansViewModel(
     private val app: AshkbApplication,
 ) : ViewModel() {
 
+    /** 统一走应用内可刷新的日期源，避免跨零点/时区变化后进度与提醒仍用旧日期。 */
+    private val today: LocalDate get() = app.dateProvider.today.value
+
     /** 种子结果（页面常驻提示用，不弹 Snackbar） */
     private val seeded = MutableStateFlow<Int?>(null)
 
@@ -78,12 +81,12 @@ class ExercisePlansViewModel(
                     flowOf(emptyList<ExerciseLog>())
                 } else {
                     val start = plan.startDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                        ?: LocalDate.now()
+                        ?: today
                     flow {
                         emit(
                             repo.exerciseLogsBetween(
                                 start.toString(),
-                                start.plusDays(plan.weeks * 7L).toString(),
+                                start.plusDays(plan.weeks.coerceIn(1, ExercisePlanProgress.MAX_WEEKS) * 7L).toString(),
                             )
                         )
                     }
@@ -96,7 +99,7 @@ class ExercisePlansViewModel(
             ExercisePlansUiState(
                 plans = list,
                 active = activePlan,
-                progress = activePlan?.let { ExercisePlanProgress.of(it, spec, logs, LocalDate.now()) },
+                progress = activePlan?.let { ExercisePlanProgress.of(it, spec, logs, today) },
                 seededCount = seededCount,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExercisePlansUiState())
@@ -109,7 +112,7 @@ class ExercisePlansViewModel(
     /** 启用计划：周次从今天起算（仓储内先全部停用，故同时只有一个在用）。 */
     fun activate(id: String) {
         launchWrite("ExercisePlansViewModel.activate") {
-            repo.activateExercisePlan(id, LocalDate.now().toString())
+            repo.activateExercisePlan(id, today.toString())
             logsRefresh.value += 1
             // v1.0.59 B5：启用新计划后即时重排运动提醒
             rescheduleExerciseReminders()
@@ -122,7 +125,7 @@ class ExercisePlansViewModel(
             repo.deactivateExercisePlan(id)
             logsRefresh.value += 1
             // v1.0.59 B5：停用后无 active plan → 清掉所有未来运动提醒
-            withContext(Dispatchers.IO) { ExerciseReminderScheduler.cancelAllFuture(app, LocalDate.now()) }
+            withContext(Dispatchers.IO) { ExerciseReminderScheduler.cancelAllFuture(app, today) }
         }
     }
 
@@ -136,13 +139,13 @@ class ExercisePlansViewModel(
                 // v1.2.11（缺陷工单 B09）：不再 `runCatching` 整段吞掉——运动计划已存下，
                 // 但提醒若没排上，用户必须当场知道。
                 val activePlan = db.exercisePlanDao().active()
-                val hasLogged = db.exerciseLogDao().byDate(LocalDate.now().toString()).isNotEmpty()
+                val hasLogged = db.exerciseLogDao().byDate(today.toString()).isNotEmpty()
                 val report = ExerciseReminderScheduler.rescheduleAll(
-                    app, activePlan, hasLogged, LocalDate.now(), LocalDateTime.now(),
+                    app, activePlan, hasLogged, today, LocalDateTime.now(),
                 )
                 ReminderNotice.postIfFailed(app, report)
             } else {
-                withContext(Dispatchers.IO) { ExerciseReminderScheduler.cancelAllFuture(app, LocalDate.now()) }
+                withContext(Dispatchers.IO) { ExerciseReminderScheduler.cancelAllFuture(app, today) }
             }
         }
     }

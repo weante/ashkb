@@ -292,17 +292,29 @@ object BackupEngine {
         db: SupportSQLiteDatabase,
         payload: String,
         mode: RestoreMode = RestoreMode.MERGE_TABLES,
+    ): VerifyResult = restore(context, db, JSONObject(payload), mode)
+
+    /**
+     * v1.3.15（P2-3）：调用方已解析出 `root` 时直接复用，不再把同一份最长 64 MiB 的明文字符串
+     * 重新装进第二棵完整 DOM 树。`decryptAndSelfCheck` 的自校验本来就已经解析过一次，
+     * 旧实现校验完丢掉、恢复时再解析一次，峰值堆因此多背了一整棵树。
+     */
+    fun restore(
+        context: Context,
+        db: SupportSQLiteDatabase,
+        root: JSONObject,
+        mode: RestoreMode = RestoreMode.MERGE_TABLES,
     ): VerifyResult {
-        val root = preflightRestore(payload, db)
-        val schema = root.optInt("schema_version")
-        val tables = root.getJSONObject("tables")
+        val checked = preflightRestore(root, db)
+        val schema = checked.optInt("schema_version")
+        val tables = checked.getJSONObject("tables")
         return try {
             RestoreTempDatabase.open(context, schema).use { temp ->
                 val result = temp.db.beginRestoreTransaction {
                     val names = tables.keys().asSequence().toList()
                     for (t in names) insertTable(temp.db, t, tables.getJSONArray(t))
                     // 针对备份原文的双校验：任一表行数 / SHA 不匹配即不提交，临时库作废，主库零写入
-                    verifyAgainst(temp.db, root.getJSONObject("manifest"), tables)
+                    verifyAgainst(temp.db, checked.getJSONObject("manifest"), tables)
                 }
                 if (!result.rowsOk) return@use result
 
@@ -326,8 +338,7 @@ object BackupEngine {
     }
 
     /** 事务开始前的全部拒绝条件（任一不满足即零写入）。 */
-    private fun preflightRestore(payload: String, db: SupportSQLiteDatabase): JSONObject {
-        val root = JSONObject(payload)
+    private fun preflightRestore(root: JSONObject, db: SupportSQLiteDatabase): JSONObject {
         val schema = root.optInt("schema_version", 0)
         if (schema <= 0) failRestore("备份缺少 schema_version", R.string.backup_err_engine_no_schema)
         val current = schemaVersion(db)
@@ -593,6 +604,11 @@ object BackupEngine {
                         type.contains("INT") -> stmt.bindLong(idx + 1, asNumber(table, col, v).toLong())
                         isNumericType(type) ->
                             stmt.bindDouble(idx + 1, asNumber(table, col, v).toDouble())
+                        // v1.3.15（P3-8）：BLOB 导出时是 Base64 字符串，导入必须 bindBlob；
+                        // 旧代码落入 else→bindString，会让 BLOB 列往返后丢掉字节类型。
+                        type.contains("BLOB") -> {
+                            stmt.bindBlob(idx + 1, decodeBlobText(table, col, v))
+                        }
                         v is Number -> stmt.bindString(idx + 1, v.toString())
                         v is Boolean -> stmt.bindLong(idx + 1, if (v) 1L else 0L)
                         else -> stmt.bindString(idx + 1, v.toString())
@@ -602,6 +618,16 @@ object BackupEngine {
             } finally {
                 stmt.close()
             }
+        }
+    }
+
+    /** v1.3.15（P3-8）：BLOB 列在 JSON 里必须是 Base64 字符串；单独抽出，保持 insertTable 的 throw 数受控。 */
+    private fun decodeBlobText(table: String, col: String, v: Any): ByteArray {
+        if (v !is String) throw BackupException("备份的 BLOB 列不是 Base64 字符串：$table.$col")
+        return try {
+            java.util.Base64.getDecoder().decode(v)
+        } catch (e: IllegalArgumentException) {
+            throw BackupException("备份的 BLOB 列不是合法 Base64：$table.$col", e)
         }
     }
 }

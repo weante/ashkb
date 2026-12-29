@@ -77,7 +77,7 @@ class CrossDeviceRestoreTest {
             insertWeight(dbA, "w-a", 70.5)
             val storeA = store()
             assertEquals("前置：设备 A 尚无密钥", VaultKeyStore.KeyState.ABSENT, storeA.state())
-            val keyA = storeA.getOrCreate()
+            val keyA = storeA.initializeIfAbsent()
             assertNotNull("设备 A 应生成 vault key", keyA)
             val repoA = repo(storeA, dbA)
 
@@ -123,7 +123,7 @@ class CrossDeviceRestoreTest {
             assertEquals("设备A的体重", 70.5, weightOf(dbB, "w-a"), 0.0)
 
             // 附件密文：设备 A 用 keyA 加密的 blob，换机后可用 B 采纳的密钥解开
-            val plain = VaultCipher.decryptBlob(storeB.getOrCreate()!!, blobFromA, ATTACHMENT_ID)
+            val plain = VaultCipher.decryptBlob(storeB.current()!!, blobFromA, ATTACHMENT_ID)
             assertEquals(
                 "设备 A 的附件密文恢复后可读",
                 "A 的附件原文，换机后也要能读",
@@ -157,7 +157,7 @@ class CrossDeviceRestoreTest {
         insertProfile(dbA, "设备A的用户")
         insertKb(dbA, "设备A的知识条目")
         val storeA = store()
-        val keyA = storeA.getOrCreate()!!
+        val keyA = storeA.initializeIfAbsent()!!
         val bytes = repo(storeA, dbA).backupLocal(PASSWORD).file.readBytes()
 
         // 设备 B：已经自建了另一把密钥
@@ -166,7 +166,7 @@ class CrossDeviceRestoreTest {
         insertProfile(dbB, "设备B的用户")
         insertKb(dbB, "设备B自己的知识条目")
         val storeB = store()
-        val keyB = storeB.getOrCreate()!!
+        val keyB = storeB.initializeIfAbsent()!!
         assertFalse("前置：两把密钥必须不同", keyA.contentEquals(keyB))
         val repoB = repo(storeB, dbB)
         val beforeB = BackupEngine.export(dbB.openHelper.writableDatabase, STAMP).payload
@@ -183,7 +183,7 @@ class CrossDeviceRestoreTest {
 
         assertEquals("拒绝发生在任何写入之前：设备 B 的库一字未变", beforeB, BackupEngine.export(dbB.openHelper.writableDatabase, STAMP).payload)
         assertEquals("设备 B 的用户数据仍在", "设备B的用户", profileName(dbB))
-        assertArrayEquals("设备 B 自己的密钥不得被覆盖", keyB, storeB.getOrCreate())
+        assertArrayEquals("设备 B 自己的密钥不得被覆盖", keyB, storeB.initializeIfAbsent())
         assertEquals("被拒的恢复不得写台账", ledgerBefore, dbB.backupLedgerDao().latestByType(LedgerType.RESTORE.name))
         assertEquals("被拒的恢复不得写 pre-restore 快照", snapshotsBefore.size, preRestoreFiles().size)
         assertNull("前置：设备 B 原本没有恢复台账记录", ledgerBefore)
@@ -192,7 +192,7 @@ class CrossDeviceRestoreTest {
     @Test
     fun `自校验拒绝 manifest 与 tables 表清单不一致的备份`() = runBlocking(Dispatchers.IO) {
         val db = freshDb("selfcheck-manifest.db")
-        val key = store().getOrCreate()!!
+        val key = store().initializeIfAbsent()!!
         // v1.3.8（B11）：tables 多了一张 manifest 里没有的表——行数与 SHA 都无从校验。
         // 旧实现只遍历 manifest 的键，照样报「文件完整」；恢复却会把它 copyTable 进主库。
         val payload = """{"format":"ashkb-full","schema_version":22,"tables":{"kb_entries":[]},"manifest":{}}"""
@@ -203,6 +203,146 @@ class CrossDeviceRestoreTest {
         val be = e as? BackupEngine.BackupException
         assertNotNull("表清单不一致必须被拒，实际：$e", be)
         assertEquals(R.string.backup_err_selfcheck_manifest, be!!.resId)
+    }
+
+    // ---- v1.3.15（P1-7）：空设备不隐式生成密钥 + 空库可重置 ----
+
+    @Test
+    fun `空设备直接备份不会隐式生成密钥且报先恢复或创建`() = runBlocking(Dispatchers.IO) {
+        val db = freshDb("no-implicit-key.db")
+        insertProfile(db, "新设备用户")
+        val store = store()
+        assertEquals(VaultKeyStore.KeyState.ABSENT, store.state())
+        val repo = repo(store, db)
+
+        val e = runCatching { repo.backupLocal(PASSWORD) }.exceptionOrNull()
+
+        val be = e as? BackupEngine.BackupException
+        assertNotNull("无密钥的本机备份必须报错，实际：$e", be)
+        assertEquals(R.string.backup_err_vault_key_absent, be!!.resId)
+        assertEquals("失败的备份不得生成/占用任何密钥", VaultKeyStore.KeyState.ABSENT, store.state())
+        assertNull("空设备不应留下密钥", store.current())
+        assertNull("失败前不得写台账", db.backupLedgerDao().latestByType(LedgerType.BACKUP.name))
+    }
+
+    @Test
+    fun `重置本机密钥仅允许空库无附件且重置后仍不在后台生成密钥`() = runBlocking(Dispatchers.IO) {
+        val db = freshDb("vault-reset-guard.db")
+        val store = store()
+        assertEquals("空设备无密钥，无需重置", VaultKeyStore.KeyState.ABSENT, store.state())
+        val repo = repo(store, db)
+        assertFalse(repo.isFreshDeviceForVaultReset())
+        assertFalse("无密钥时重置调用必须无效", repo.resetVaultKeyForFreshDevice())
+
+        assertNotNull("显式创建本机密钥", store.initializeIfAbsent())
+        assertTrue("空库且无附件：可重置", repo.isFreshDeviceForVaultReset())
+
+        // 有用户数据（profile）时不允许重置。
+        insertProfile(db, "有数据的设备")
+        assertFalse("有用户数据时必须拒绝", repo.isFreshDeviceForVaultReset())
+        assertFalse(repo.resetVaultKeyForFreshDevice())
+        assertTrue("被拒时密钥仍在", store.current() != null)
+
+        // 清掉 profile，但写入一条「已软删除」的附件行：依然算有附件，不许重置。
+        db.openHelper.writableDatabase.execSQL("DELETE FROM `profile`")
+        db.openHelper.writableDatabase.execSQL(
+            "INSERT INTO `checkup_attachments` (`id`,`kind`,`file_name`,`size_bytes`,`created_at`,`deleted_at`) " +
+                "VALUES (?,?,?,?,?,?)",
+            arrayOf("catt-reset-guard", "PDF", "gone.pdf", 1L, STAMP, STAMP),
+        )
+        assertFalse("即使附件已软删除也必须拒绝重置", repo.isFreshDeviceForVaultReset())
+        assertFalse(repo.resetVaultKeyForFreshDevice())
+        assertTrue("被拒时密钥仍在", store.current() != null)
+    }
+
+    @Test
+    fun `恢复v2备份不生成密钥_之后的备份按未创建报错_仍能恢复旧v3`() = runBlocking(Dispatchers.IO) {
+        // 设备 A：已有密钥，做一份 v3；另外导出同一时刻的明文用于构造 v2（无 vault key）。
+        val dbA = freshDb("v2-then-v3-a.db")
+        insertProfile(dbA, "设备A的旧数据")
+        insertKb(dbA, "设备A的知识条目")
+        val storeA = store()
+        val keyA = storeA.initializeIfAbsent()!!
+        val repoA = repo(storeA, dbA)
+        val v3Bytes = repoA.backupLocal(PASSWORD).file.readBytes()
+        val schema = BackupEngine.schemaVersion(dbA.openHelper.writableDatabase)
+        val v2Bytes = VaultCipher.encrypt(
+            PASSWORD, null, BackupEngine.export(dbA.openHelper.writableDatabase, STAMP).payload,
+            schema, STAMP,
+        )
+
+        // 设备 B：全新空库无密钥。先恢复 v2。
+        vaultPrefs().edit().clear().commit()
+        val dbB = freshDb("v2-then-v3-b.db")
+        val storeB = store()
+        val repoB = repo(storeB, dbB)
+        val snapshotsBefore = preRestoreFiles()
+
+        val decV2 = repoB.decryptAndSelfCheck(v2Bytes, PASSWORD)
+        assertNull("v2 备份不应携带 vault key", decV2.vaultKey)
+        val resultV2 = repoB.restore(decV2, PASSWORD)
+        assertTrue("v2 恢复应成功：${resultV2.rowDetails}", resultV2.rowsOk)
+        assertEquals(
+            "恢复 v2 不能为了拍 pre-restore 快照而隐式生成密钥",
+            VaultKeyStore.KeyState.ABSENT,
+            storeB.state(),
+        )
+        val v2Snapshot = preRestoreFiles().first { it !in snapshotsBefore }
+        val snapshotDec = VaultCipher.decrypt(PASSWORD, v2Snapshot.readBytes())
+        assertNull("无密钥的 v2 恢复，其快照应为不带 vault key 的 v2 信封", snapshotDec.vaultKey)
+        assertTrue("v2 快照仍应可解开并是完整备份格式", snapshotDec.payload.contains("ashkb-full"))
+
+        // 此时在 B 上备份仍必须报「请先创建或恢复」——不能偷偷生成。
+        val backupError = runCatching { repoB.backupLocal(PASSWORD) }.exceptionOrNull()
+        val be = backupError as? BackupEngine.BackupException
+        assertNotNull("无密钥的 B 备份应报错，实际：$backupError", be)
+        assertEquals(R.string.backup_err_vault_key_absent, be!!.resId)
+        assertEquals(VaultKeyStore.KeyState.ABSENT, storeB.state())
+
+        // 随后恢复旧手机的 v3：因为 B 仍然没有密钥，能正常 ADOPT 并继续使用同一密钥域。
+        val decV3 = repoB.decryptAndSelfCheck(v3Bytes, PASSWORD)
+        val resultV3 = repoB.restore(decV3, PASSWORD)
+        assertTrue("恢复 v3 应成功：${resultV3.rowDetails}", resultV3.rowsOk)
+        assertArrayEquals("必须采纳旧手机 A 的密钥", keyA, storeB.current())
+        assertEquals(VaultKeyStore.KeyState.PRESENT, storeB.state())
+        assertEquals("设备A的旧数据", profileName(dbB))
+    }
+
+    @Test
+    fun `空设备创建新密钥会拦截旧v3_空库重置后可恢复旧v3`() = runBlocking(Dispatchers.IO) {
+        // 设备 A 的旧 v3 备份（带密钥）。
+        val dbA = freshDb("reset-adopt-a.db")
+        insertProfile(dbA, "设备A的用户")
+        val storeA = store()
+        val keyA = storeA.initializeIfAbsent()!!
+        val bytes = repo(storeA, dbA).backupLocal(PASSWORD).file.readBytes()
+
+        // 设备 B 空库，用户先点了「创建本机密钥」：按设计落入新密钥域，旧 v3 被拒。
+        vaultPrefs().edit().clear().commit()
+        val dbB = freshDb("reset-adopt-b.db")
+        val storeB = store()
+        val repoB = repo(storeB, dbB)
+        val keyB = storeB.initializeIfAbsent()!!
+        assertFalse("前置：新设备 B 自建的是不同密钥", keyA.contentEquals(keyB))
+
+        val dec = repoB.decryptAndSelfCheck(bytes, PASSWORD)
+        val rejected = runCatching { repoB.restore(dec, PASSWORD) }.exceptionOrNull()
+        val be = rejected as? BackupEngine.BackupException
+        assertNotNull("不同密钥域必须先被拒绝，实际：$rejected", be)
+        assertEquals(R.string.backup_err_vault_key_mismatch, be!!.resId)
+        assertEquals("被拒后 B 的密钥不变", VaultKeyStore.KeyState.PRESENT, storeB.state())
+
+        // 空库且无附件 ⇒ 允许两次确认后的重置（这里调用仓库层，确认交互在 UI 层）。
+        assertTrue("B 是空库，应允许重置", repoB.isFreshDeviceForVaultReset())
+        assertTrue(repoB.resetVaultKeyForFreshDevice())
+        assertEquals("重置后回到 ABSENT", VaultKeyStore.KeyState.ABSENT, storeB.state())
+        assertNull(storeB.current())
+
+        // 现在旧 v3 可恢复并采纳 A 的密钥。
+        val result = repoB.restore(dec, PASSWORD)
+        assertTrue("重置后恢复旧 v3 应成功：${result.rowDetails}", result.rowsOk)
+        assertArrayEquals("恢复后必须采纳旧手机 A 的密钥", keyA, storeB.current())
+        assertEquals("设备A的用户", profileName(dbB))
     }
 
     // ---------------- 测试基建 ----------------

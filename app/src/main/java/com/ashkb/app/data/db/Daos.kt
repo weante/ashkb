@@ -93,6 +93,10 @@ interface MedicationDao {
     @Query("UPDATE medications SET inj_last_site = :site WHERE id = :id")
     suspend fun updateInjSite(id: String, site: String)
 
+    /** v1.3.15（P3-13）：注射顺延只改锚点与更新时间，不整行回写（不复活已停用药、不覆盖注射部位）。 */
+    @Query("UPDATE medications SET start_date = :startDate, updated_at = :now WHERE id = :id AND is_archived = 0")
+    suspend fun postponeInjection(id: String, startDate: String, now: String): Int
+
     /** v1.0.48：已停用（归档）药品——药单「已停用药品」区用，按停用时间倒序 */
     @Query("SELECT * FROM medications WHERE is_archived = 1 ORDER BY updated_at DESC")
     fun observeArchived(): Flow<List<Medication>>

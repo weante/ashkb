@@ -129,4 +129,22 @@ class DateProviderTest {
         assertEquals(1, first)
         assertEquals(2, second)
     }
+
+    @Test
+    fun `一个监听器抛异常不会截断其他监听器`() {
+        val p = provider()
+        var first = 0
+        var second = 0
+        p.addOnDateChangedListener {
+            first++
+            throw IllegalArgumentException("listener boom")
+        }
+        p.addOnDateChangedListener { second++ }
+
+        p.onDateKnown(LocalDate.of(2026, 11, 22))
+
+        assertEquals(1, first)
+        assertEquals("第一个监听器崩溃后，第二个仍须收到跨日通知", 1, second)
+        assertEquals(LocalDate.of(2026, 11, 22), p.today.value)
+    }
 }

@@ -3,7 +3,6 @@ package com.ashkb.app.ui.backup
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
@@ -118,11 +117,11 @@ internal object RecoveryClipboard {
     internal fun shouldClear(current: String?, code: String): Boolean = current != null && current == code
 
     /**
-     * 给剪贴板条目打上「敏感」标记（仅 API 33+；本项目 minSdk 31，故必须做版本判断
-     * 而不是加 `@RequiresApi`——加了就等于在 31/32 上崩溃或要靠调用方记得判断）。
+     * v1.3.15（P3-8）：给剪贴板条目打上「敏感」标记。「android.content.extra.IS_SENSITIVE」
+     * 是系统一直识别的字面键，此前只在 API 33+ 调用导致 Android 12/12L 上恢复码仍会出现在
+     * 剪贴板预览里；去掉版本判断，让 31/32 也同样标记（未知 extras 会被旧系统安全忽略）。
      */
     private fun markSensitive(clip: ClipData) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
     }
 

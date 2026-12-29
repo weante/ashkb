@@ -87,7 +87,11 @@ class DateProvider(
     fun onDateKnown(date: LocalDate) {
         if (_today.value == date) return
         _today.value = date
-        listeners.forEach { it(date) }
+        // 一个监听器抛异常不能截断后续监听器：今天已推进，其他页面也必须收到跨日通知。
+        listeners.forEach { listener ->
+            runCatching { listener(date) }
+                .onFailure { Log.w(TAG, "date change listener failed", it) }
+        }
     }
 
     /**

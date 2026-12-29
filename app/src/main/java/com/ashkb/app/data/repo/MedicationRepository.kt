@@ -108,9 +108,28 @@ class MedicationRepository(private val context: Context) {
      * 只删**今天起**的行：停药用的是同一个 DAO 方法（[PlannedSlotDao.deleteOfMedFrom]），
      * 口径一致——历史不该被今天的编辑改写，今天的计划必须跟着新用法走。
      */
-    suspend fun saveMedication(med: Medication) = db.withTransaction {
-        medDao.upsert(med.copy(updatedAt = nowIso()))
+    suspend fun saveMedication(med: Medication, rematerializeSlots: Boolean = false) = db.withTransaction {
+        val current = medDao.byId(med.id)
+        // v1.3.15（P3-13）：表单快照打开后若药已被停用，不能靠 upsert 整行把它复活。
+        check(current?.isArchived != true || med.isArchived) { "药品已停用，不能以过期表单复活：${med.id}" }
+        // 表单不编辑这些字段；一律以库中最新值为准，避免覆盖并发写入的注射部位 / 备注等。
+        val merged = if (current != null) med.copy(
+            riskTags = current.riskTags,
+            duration = current.duration,
+            endDate = current.endDate,
+            injSites = current.injSites,
+            injLastSite = current.injLastSite,
+            notes = current.notes,
+            createdAt = current.createdAt,
+        ) else med
+        medDao.upsert(merged.copy(updatedAt = nowIso()))
         slotDao.deleteOfMedFrom(med.id, LocalDate.now().toString())
+        // v1.3.15（P3-17）：删旧槽与按新药单重物化放进同一个事务，进程中途死亡不会留下
+        // 「旧槽已删、新槽还没建」的空窗；默认 false 保留只做仓储级测试的旧 API 语义。
+        if (rematerializeSlots) {
+            val win = plannedSlotWindow(LocalDate.now())
+            materializePlannedSlots(medDao.listActive(), win.from, win.to)
+        }
     }
 
     suspend fun medicationById(id: String): Medication? = medDao.byId(id)
@@ -692,9 +711,12 @@ class MedicationRepository(private val context: Context) {
     suspend fun postponeInjection(med: Medication, toDate: LocalDate) = db.withTransaction {
         val now = nowIso()
         val today = LocalDate.now().toString()
-        val before = medDao.byId(med.id) ?: med
-        val after = med.copy(startDate = toDate.toString(), updatedAt = now)
-        medDao.upsert(after)
+        // v1.3.15（P3-13）：不再 med.copy 后整行 upsert——过期快照会覆盖 inj_last_site，
+        // 也可能把已停用药复活。只在仍为在用状态时改 start_date / updated_at 两列。
+        val before = medDao.byId(med.id) ?: return@withTransaction
+        if (before.isArchived) return@withTransaction
+        if (medDao.postponeInjection(med.id, toDate.toString(), now) == 0) return@withTransaction
+        val after = before.copy(startDate = toDate.toString(), updatedAt = now)
         slotDao.deleteOfMedFrom(med.id, today)
         changeDao.insert(
             MedicationChange(

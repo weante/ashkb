@@ -88,4 +88,17 @@ class ExercisePlanProgressTest {
         assertEquals(0, p.pct)
         assertEquals(0, p.weekTargetDays)
     }
+
+    @Test
+    fun `extreme weeks are clamped instead of overflowing LocalDate`() {
+        val p = ExercisePlanProgress.of(
+            plan(weeks = Int.MAX_VALUE),
+            spec,
+            emptyList(),
+            LocalDate.parse("2026-09-01"),
+        )
+        assertEquals(ExercisePlanProgress.MAX_WEEKS, p.totalWeeks)
+        assertEquals(1, p.currentWeek)
+        assertFalse(p.finished)
+    }
 }

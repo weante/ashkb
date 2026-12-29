@@ -627,6 +627,8 @@
     <string name="symptom_flare_register">Flare log</string>
     <string name="symptom_increase_one">Increase by one</string>
     <string name="symptom_inflammation">Joint / spine inflammation</string>
+    <string name="symptom_invalid_fever">Temperature must be between 30 and 45 ℃ (or left blank)</string>
+    <string name="symptom_invalid_stiffness">Morning stiffness must be between 0 and 1,440 minutes (24 hours)</string>
     <string name="symptom_log_flare">Log a flare</string>
     <string name="symptom_mark_remission">Mark as remitted</string>
     <string name="symptom_max_fever_field">Highest temperature (℃, e.g. 38.6)</string>
@@ -1280,6 +1282,7 @@
     <string name="attach_state_pending">Not synced</string>
     <string name="attach_downloading">Retrieving from the cloud…</string>
     <string name="attach_download_failed">The attachment was not found in the cloud, or the network failed</string>
+    <string name="attach_download_corrupt">Cloud attachment verification failed (it may be corrupted or replaced). Retry, or upload it again.</string>
     <string name="attach_download_too_large">The cloud attachment exceeds the read limit (%1$d MB); retrieval was stopped</string>
     <string name="attach_download_ok">Retrieved from the cloud</string>
     <string name="notif_channel_checkup_name">Follow-up visit reminders</string>
@@ -1332,8 +1335,8 @@
     <string name="strong_reminder_later">Handle later</string>
     <string name="strong_reminder_time_hint">Scheduled time %1$s</string>
     <string name="strong_reminder_action_failed">Could not complete. Please try again.</string>
-    <string name="reminder_strong_privacy_switch">Show medication name in strong reminders</string>
-    <string name="reminder_strong_privacy_subtitle">When off, the lock-screen strong reminder only says it is time for medication, without the drug name or dose. Logging is unaffected.</string>
+    <string name="reminder_strong_privacy_switch">Show medication name on lock-screen reminders</string>
+    <string name="reminder_strong_privacy_subtitle">When off, lock-screen medication reminders show fixed text without the drug name or dose. Unlocked notifications and logging are unaffected.</string>
     <!-- v1.3.3 (review A3 / D5): configurable injection catch-up window, default 48h -->
     <string name="reminder_missed_inj_window_label">Missed-dose injection window</string>
     <string name="reminder_missed_inj_window_note">How long past the scheduled time an injection may still be caught up quickly; beyond it the guidance asks you to contact your doctor first. Default 48 hours, for reference only — your doctor\'s advice prevails.</string>

@@ -8,6 +8,7 @@ import com.ashkb.app.data.db.Ids
 import com.ashkb.app.data.entity.ImagingRecord
 import com.ashkb.app.data.entity.LabResult
 import com.ashkb.app.data.entity.ReportImportBatch
+import com.ashkb.app.domain.DateInput
 import com.ashkb.app.domain.ImportFingerprint
 import com.ashkb.app.domain.ImportResult
 import com.ashkb.app.domain.ImagingImport
@@ -38,6 +39,13 @@ internal class AiReportImporter(
 
     private fun nowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
+    /** 报告里写了日期就必须是真实存在的日期；不能静默当成今天。空日期才按今天导入。 */
+    private fun resolveImportDate(raw: String?): String {
+        if (raw.isNullOrBlank()) return LocalDate.now().toString()
+        return DateInput.normalizeOrNull(raw)
+            ?: throw IllegalArgumentException(context.getString(R.string.date_field_invalid))
+    }
+
     /**
      * 化验单导入：逐行写入 `lab_results`。
      *
@@ -49,7 +57,7 @@ internal class AiReportImporter(
         if (db.reportImportBatchDao().countByFingerprint(fingerprint) > 0) {
             return@withTransaction ImportResult.AlreadyImported
         }
-        val date = import.date ?: LocalDate.now().toString()
+        val date = resolveImportDate(import.date)
         val note = listOfNotNull(
             import.hospital?.let { context.getString(R.string.ui_import_hospital_prefix, it) },
             import.note,
@@ -89,7 +97,7 @@ internal class AiReportImporter(
         if (db.reportImportBatchDao().countByFingerprint(fingerprint) > 0) {
             return@withTransaction ImportResult.AlreadyImported
         }
-        val examDate = import.date ?: LocalDate.now().toString()
+        val examDate = resolveImportDate(import.date)
         val notesParts = buildList {
             import.compare?.takeIf { it.isNotBlank() && it != "无" }
                 ?.let { add(context.getString(R.string.ui_import_compare_prefix, it)) }

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
 import com.ashkb.app.R
+import com.ashkb.app.domain.BodyLimits
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.ui.components.DestructiveAction
 import com.ashkb.app.ui.components.ScoreInput
@@ -91,24 +92,14 @@ internal fun SymptomFormCard(
             )
             Spacer(Modifier.height(Spacing.xs))
         }
-        AshkbTextField(
-            value = stiffnessMin,
-            onValueChange = { stiffnessMin = it.filter { c -> c.isDigit() }.take(4) },
-            label = { Text(stringResource(R.string.symptom_stiffness_field)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val stiffnessOk = stiffnessIsValid(stiffnessMin)
+        StiffnessField(stiffnessMin) { stiffnessMin = it.filter { c -> c.isDigit() }.take(4) }
         ScoreRow(stringResource(R.string.symptom_night_pain_label), nightPain) { nightPain = it }
         ScoreRow(stringResource(R.string.symptom_pain_overall_label), painScore) { painScore = it }
 
         SwitchRow(stringResource(R.string.symptom_fever), feverish, stringResource(R.string.emergency_fever_threshold_note)) { feverish = it }
-        if (feverish) {
-            AshkbTextField(
-                value = feverTemp,
-                onValueChange = { feverTemp = it.filter { c -> c.isDigit() || c == '.' }.take(5) },
-                label = { Text(stringResource(R.string.symptom_max_fever_field)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        val tempOk = feverTempIsValid(feverish, feverTemp)
+        FeverField(feverish, feverTemp) { feverTemp = it.filter { c -> c.isDigit() || c == '.' }.take(5) }
         SwitchRow(stringResource(R.string.symptom_eye_symptoms), eye, stringResource(R.string.symptom_uveitis_warning)) { eye = it }
         SwitchRow(stringResource(R.string.symptom_neuro), neuro, stringResource(R.string.emergency_neuro_redflag)) { neuro = it }
 
@@ -124,12 +115,12 @@ internal fun SymptomFormCard(
         )
         Spacer(Modifier.height(Spacing.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Button(onClick = {
+            Button(enabled = canSaveSymptomForm(stiffnessOk, tempOk), onClick = {
                 onSave(
                     SymptomFormState(
-                        morningStiffnessMin = stiffnessMin.toIntOrNull(),
+                        morningStiffnessMin = stiffnessMin.toIntOrNull().takeIf { stiffnessOk },
                         nightPain = nightPain, painScore = painScore,
-                        feverish = feverish, feverTemp = feverTemp.toFiniteDoubleOrNull(),
+                        feverish = feverish, feverTemp = feverTempForSave(feverish, tempOk, feverTemp),
                         eyeSymptom = eye, neuroRedFlag = neuro,
                         mood = mood, sleep = sleepScore, fatigue = fatigue,
                         notes = notes.ifBlank { null },
@@ -150,6 +141,54 @@ internal fun SymptomFormCard(
             )
         }
     }
+}
+
+private fun stiffnessIsValid(text: String): Boolean =
+    text.isBlank() || text.toIntOrNull()?.let { BodyLimits.morningStiffnessOk(it) } == true
+
+private fun feverTempIsValid(feverish: Boolean, text: String): Boolean =
+    !feverish || text.isBlank() || text.toFiniteDoubleOrNull()?.let { BodyLimits.feverTempOk(it) } == true
+
+private fun canSaveSymptomForm(stiffnessOk: Boolean, tempOk: Boolean): Boolean = stiffnessOk && tempOk
+
+private fun feverTempForSave(feverish: Boolean, tempOk: Boolean, text: String): Double? =
+    if (feverish) text.toFiniteDoubleOrNull().takeIf { tempOk } else null
+
+@Composable
+private fun StiffnessField(value: String, onChange: (String) -> Unit) {
+    AshkbTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.symptom_stiffness_field)) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (!stiffnessIsValid(value)) {
+        InvalidRangeHint(stringResource(R.string.symptom_invalid_stiffness))
+    }
+}
+
+@Composable
+private fun FeverField(feverish: Boolean, value: String, onChange: (String) -> Unit) {
+    if (feverish) {
+        AshkbTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(stringResource(R.string.symptom_max_fever_field)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!feverTempIsValid(feverish, value)) {
+            InvalidRangeHint(stringResource(R.string.symptom_invalid_fever))
+        }
+    }
+}
+
+@Composable
+private fun InvalidRangeHint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 /**

@@ -191,6 +191,7 @@ class AttachmentCameraMimeTest {
 
         assertFalse("文件还在，delete 必须如实返回 false（旧实现恒 true）", repo.delete(row))
         assertTrue("占位目录应仍在磁盘上", blocked.exists())
+        assertNull("行必须先被删除，不能留下指向残余文件的幽灵行", db.checkupAttachmentDao().byId("catt-blocked"))
     }
 
     @Test
@@ -227,5 +228,11 @@ class AttachmentCameraMimeTest {
 
         assertFalse("本地文件没删掉就不能报成功", repo.delete(row))
         assertNotNull(db.checkupAttachmentDao().byId("catt-blocked-remote")?.deletedAt)
+    }
+
+    @Test
+    fun `newCameraTarget produces unique file names within the same millisecond`() {
+        val names = (1..50).map { repo.newAttachmentFile("jpg").name }
+        assertEquals("同一毫秒内连续拍照也不能复用文件名", 50, names.toSet().size)
     }
 }

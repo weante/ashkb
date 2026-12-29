@@ -268,7 +268,7 @@ class TodayViewModel(
      */
     private suspend fun rescheduleInternal() = withContext(Dispatchers.IO) {
         val meds = AppDatabase.get(app).medicationDao().listActive()
-        val today = LocalDate.now()
+        val today = date
 
         // v1.2.9（审查答复裁决项 2 = A）：传**已结算**集合（done / partial / skipped）——
         // 用户记过「部分完成 / 跳过」的槽位不该被重排重建升级重查。

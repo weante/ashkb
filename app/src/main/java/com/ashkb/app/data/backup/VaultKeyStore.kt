@@ -57,23 +57,29 @@ class VaultKeyStore(
             ?.takeIf { it.size == KEY_LEN }
 
     /** 读本机密钥；未生成**或** Keystore 解密失败均返回 null（如需区分请用 [state]）。 */
+    @Synchronized
     fun current(): ByteArray? = prefs.getString(PREF_KEY, null)?.let { decode(it) }
 
+    @Synchronized
     fun state(): KeyState {
         val raw = prefs.getString(PREF_KEY, null) ?: return KeyState.ABSENT
         return if (decode(raw) != null) KeyState.PRESENT else KeyState.UNREADABLE
     }
 
     /**
-     * 取密钥用于加密；返回 null 表示**本机有密钥但读不出**，调用方必须明确报错。
+     * v1.3.15（P1-7）：**显式**为全新设备创建附件密钥。
      *
-     * v1.0.43 修复：原先 `current() ?: generate()` 把「本机没有」与「Keystore 解密失败」都折叠成
-     * 生成新密钥并**覆盖落盘**——于是系统密钥库一旦失效，云端已上传的附件会全部变成解不开的密文，
-     * 而用户毫无察觉（与「永不更换」的设计承诺相悖）。
-     * 现在的处置：`UNREADABLE` 时返回 null，由调用方报错；用户恢复一份 v3 备份即可修复
-     * （[adoptIfAbsent] 在本机读不出时会采纳备份里的密钥）。
+     * 旧 `getOrCreate()` 会在任何加密入口（本机备份 / WebDAV / 恢复演练 / 附件同步）首次碰到
+     * 空密钥时自动生成。换机用户若先点了一次「立即备份」，就会得到一把新密钥，随后旧手机的
+     * v3 备份恢复被 [VaultKeyDomain] 判为不同密钥域而永久拒绝。
+     *
+     * 现在生成只走这条**用户明确发起**的入口（备份页「创建本机密钥」），所有自动路径在
+     * `ABSENT` 时一律报错并提示「新设备请先恢复」。删除了旧的隐式生成入口，避免未来再误用。
+     *
+     * @return 可用的密钥；本机已有密文但读不出（[KeyState.UNREADABLE]）时返回 null，绝不覆盖。
      */
-    fun getOrCreate(): ByteArray? = when (state()) {
+    @Synchronized
+    fun initializeIfAbsent(): ByteArray? = when (state()) {
         KeyState.PRESENT -> current()
         KeyState.ABSENT -> generate()
         KeyState.UNREADABLE -> null
@@ -88,6 +94,7 @@ class VaultKeyStore(
      * 无防护的覆盖入口，逻辑上自相矛盾。密钥已存在或读不出时一律拒绝（读不出时也拒绝：
      * 覆盖会毁掉唯一可恢复的密文）。
      */
+    @Synchronized
     fun generate(): ByteArray {
         require(state() == KeyState.ABSENT) {
             "本机已存在 vault key（或存在但读不出），拒绝覆盖：覆盖后云端已上传的附件将永久不可解。" +
@@ -112,6 +119,7 @@ class VaultKeyStore(
      *
      * @return true = 已采纳（本机此前没有可用密钥）；false = 本机已有可用密钥，未改动
      */
+    @Synchronized
     fun adoptIfAbsent(key: ByteArray): Boolean {
         if (key.size != KEY_LEN) return false
         if (current() != null) return false
@@ -135,10 +143,22 @@ class VaultKeyStore(
      * @param key 本次采纳的那把密钥（必须与调用 [adoptIfAbsent] 时传入的同一实例）
      * @return true = 已撤销；false = 未撤销（本机当前密钥不是它，说明期间被别处改过，不能动）
      */
+    @Synchronized
     fun rollbackAdoptionIfCurrent(key: ByteArray): Boolean {
         val now = current() ?: return false
         if (!now.contentEquals(key)) return false
         prefs.edit().remove(PREF_KEY).apply()
         return true
+    }
+
+    /**
+     * v1.3.15（P1-7）：仅在调用方已确认「本机是空库且没有任何附件」后，清除本机密钥回到
+     * [KeyState.ABSENT]。不是恢复/轮换入口（那两条路径会破坏云端附件），调用方必须是备份页
+     * 经过两次确认的「重置本机密钥」。清除后，旧手机的 v3 备份即可按换机路径采纳原密钥。
+     */
+    @Synchronized
+    fun clearForEmptyDeviceReset(): Boolean {
+        prefs.edit().remove(PREF_KEY).apply()
+        return state() == KeyState.ABSENT
     }
 }

@@ -21,7 +21,14 @@ object KeystoreCipher {
     private const val TAG_BITS = 128
     private const val TAG_LEN = TAG_BITS / 8
 
-    /** 取密钥；不存在则生成（首次使用时落 Keystore）。 */
+    /**
+     * 取密钥；不存在则生成（首次使用时落 Keystore）。
+     *
+     * v1.3.15（P3-5）：检查与生成必须在同一把锁里完成。此前两个线程同时首次加密
+     * （例如恢复码与 WebDAV 凭据）都可能通过 `getEntry == null` 分支，后到的
+     * `generateKey()` 覆盖别名，先到线程用旧密钥写下的密文从此解不开。
+     */
+    @Synchronized
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

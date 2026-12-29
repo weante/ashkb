@@ -107,4 +107,46 @@ class VaultKeyStoreTest {
 
         assertNull(store.current())
     }
+
+    // ---- v1.3.15（P1-7）：只有显式「创建本机密钥」才能生成 ----
+
+    @Test
+    fun `initializeIfAbsent creates once and never overwrites on repeat`() {
+        val store = store()
+        assertNull("前置：空设备没有密钥", store.current())
+
+        val created = store.initializeIfAbsent()
+        assertTrue("空设备显式初始化应生成密钥", created != null)
+        assertEquals(32, created!!.size)
+        assertEquals(VaultKeyStore.KeyState.PRESENT, store.state())
+
+        val again = store.initializeIfAbsent()
+        assertArrayEquals("已存在时必须返回同一把，不能重新生成覆盖", created, again)
+    }
+
+    @Test
+    fun `initializeIfAbsent refuses to overwrite an unreadable key`() {
+        val prefs = context.getSharedPreferences("vault_config", Context.MODE_PRIVATE)
+        prefs.edit().putString("vault_key_v1", "not-valid-ciphertext").commit()
+        val store = store()
+        assertEquals(VaultKeyStore.KeyState.UNREADABLE, store.state())
+
+        assertNull("读不出的密钥不得被新生成的覆盖", store.initializeIfAbsent())
+        assertEquals("UNREADABLE 状态与原密文都必须保持原样", VaultKeyStore.KeyState.UNREADABLE, store.state())
+        assertEquals("not-valid-ciphertext", prefs.getString("vault_key_v1", null))
+    }
+
+    @Test
+    fun `clearForEmptyDeviceReset removes the key and returns to absent`() {
+        val store = store()
+        val created = store.initializeIfAbsent()
+        assertTrue(created != null)
+
+        assertTrue(store.clearForEmptyDeviceReset())
+
+        assertEquals(VaultKeyStore.KeyState.ABSENT, store.state())
+        assertNull(store.current())
+        // 之后再次「显式创建」应得到一把全新密钥（重置的语义就是丢弃旧钥匙）。
+        assertFalse(created!!.contentEquals(store.initializeIfAbsent()))
+    }
 }

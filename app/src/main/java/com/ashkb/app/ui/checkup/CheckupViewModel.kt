@@ -164,7 +164,7 @@ class CheckupViewModel(
                 // v1.2.11（缺陷工单 B09）：不再 `runCatching` 整段吞掉——复诊记录已存下，
                 // 但提醒若没排上，用户必须当场知道（否则「记录在、提醒不来」只能靠猜）。
                 val report = CheckupReminderScheduler.rescheduleAll(
-                    app, all, LocalDate.now(), LocalDateTime.now(),
+                    app, all, date.value, LocalDateTime.now(),
                 )
                 ReminderNotice.postIfFailed(app, report)
             } else {

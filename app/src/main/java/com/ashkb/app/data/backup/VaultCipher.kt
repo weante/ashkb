@@ -8,6 +8,8 @@ import com.ashkb.app.domain.Argon2id
 import com.ashkb.app.domain.RecoveryCode
 import java.security.SecureRandom
 import java.util.Base64
+import java.io.File
+import java.io.FileInputStream
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -113,6 +115,7 @@ object VaultCipher {
     /** Argon2id 输出长度必须与 PBKDF2 分支一致（32 字节）——两者都包成 AES-256 密钥。 */
     private const val KEY_BYTES = KEY_BITS / BITS_PER_BYTE
     private const val GCM_TAG_BITS = 128
+    private const val GCM_TAG_LEN = GCM_TAG_BITS / BITS_PER_BYTE
     private const val SALT_LEN = 16
     private const val IV_LEN = 12
     private const val DEK_LEN = 32
@@ -326,6 +329,28 @@ object VaultCipher {
     }
 
     // ======================= 解密（v1/v2 统一入口，永久兼容） =======================
+
+    /** 解密并返回明文 payload；格式错误 / 口令与恢复码均不匹配 / 篡改均抛 VaultException。 */
+    /**
+     * v1.3.15（P3-6）：不读入整个文件，只探测信封头是否像一份完整备份。
+     * 供 pre-restore 快照列表判断「截断 / 损坏」和「可用」；不解密，不校验口令或 GCM tag。
+     */
+    internal fun hasPlausibleHeader(file: File): Boolean {
+        if (file.length() < HEADER_PREFIX_LEN + 1L + GCM_TAG_LEN.toLong()) return false
+        val prefix = ByteArray(HEADER_PREFIX_LEN)
+        FileInputStream(file).use { input ->
+            var off = 0
+            while (off < prefix.size) {
+                val n = input.read(prefix, off, prefix.size - off)
+                if (n <= 0) return false
+                off += n
+            }
+        }
+        val magic = String(prefix, 0, 8, Charsets.US_ASCII)
+        if (magic != MAGIC_V1 && magic != MAGIC_V2 && magic != MAGIC_V3) return false
+        val headerLen = readIntBE(prefix, 8)
+        return headerLen > 0 && HEADER_PREFIX_LEN + headerLen.toLong() + GCM_TAG_LEN.toLong() <= file.length()
+    }
 
     /** 解密并返回明文 payload；格式错误 / 口令与恢复码均不匹配 / 篡改均抛 VaultException。 */
     fun decrypt(secret: CharArray, file: ByteArray): Decrypted {
