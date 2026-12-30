@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -222,15 +224,17 @@ private fun PlanCard(
 
         if (spec.isNotEmpty()) {
             Spacer(Modifier.height(Spacing.sm))
-            // ---- 结构行：整行可点展开 / 收起；收起态用首周结构做摘要（兼作本行语义文案） ----
+            // ---- 结构行：整行可点展开 / 收起；首周结构始终保留为摘要（展开后也不只剩箭头） ----
+            val expandedState = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .heightIn(min = Size.touchMin),
+                    .heightIn(min = Size.touchMin)
+                    .semantics { stateDescription = expandedState },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!expanded && firstWeek != null) {
+                if (firstWeek != null) {
                     Text(
                         stringResource(R.string.plans_week_item, firstWeek.week, firstWeek.grade, firstWeek.days),
                         style = MaterialTheme.typography.bodyMedium,

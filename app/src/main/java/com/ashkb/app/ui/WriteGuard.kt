@@ -55,16 +55,39 @@ object WriteFailures {
         }
     }
 
+    /**
+     * v1.3.16（P2-16）：数据库已经提交，但之后的闹钟重排 / 槽位物化 / 界面刷新失败。
+     * 此时绝不能说「没有保存成功」——那会诱导用户重试，甚至叠加重试写入。
+     */
+    internal fun reportAfterWrite(label: String, error: Throwable) {
+        val ctx = appContext
+        if (ctx != null) {
+            CrashLogger.recordNonFatal(ctx, "after-write:$label", error)
+            GlobalMessages.post(ctx.getString(R.string.vm_write_saved_refresh_failed))
+        } else {
+            GlobalMessages.post(AFTER_WRITE_FALLBACK_MESSAGE)
+        }
+    }
+
     internal const val FALLBACK_MESSAGE = "The change was not saved. Please try again."
+    internal const val AFTER_WRITE_FALLBACK_MESSAGE =
+        "The change was saved, but the reminder refresh failed. Please reopen the app."
 }
 
 /**
  * 写协程护栏：用法 `launchWrite("MeViewModel.saveMedication") { repo.saveMedication(med) }`。
  *
  * @param label CrashLogger 的分组标签（一般写「ViewModel 名.方法名」，方便按最近非致命日志定位）。
+ * @param afterWrite 数据库写入成功后的派生刷新（重排提醒、物化计划槽位、刷新界面状态）。
+ *   它和 [block] 分开捕获：写库失败提示「没有保存成功」；写库已提交而这里失败时，只能提示
+ *   「已保存，但提醒刷新失败」。仅在 [block] 正常完成后运行，且不要在此前以 return 跳过写入。
  * @param block 写操作主体；其中的 `return@launchWrite` 与原来的 `return@launch` 等价。
  */
-fun ViewModel.launchWrite(label: String, block: suspend CoroutineScope.() -> Unit): Job =
+fun ViewModel.launchWrite(
+    label: String,
+    afterWrite: suspend CoroutineScope.() -> Unit = {},
+    block: suspend CoroutineScope.() -> Unit,
+): Job =
     viewModelScope.launch {
         try {
             block()
@@ -72,5 +95,13 @@ fun ViewModel.launchWrite(label: String, block: suspend CoroutineScope.() -> Uni
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             WriteFailures.report(label, e)
+            return@launch
+        }
+        try {
+            afterWrite()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            WriteFailures.reportAfterWrite(label, e)
         }
     }

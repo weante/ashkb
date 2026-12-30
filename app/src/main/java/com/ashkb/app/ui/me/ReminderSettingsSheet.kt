@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -34,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import com.ashkb.app.R
 import com.ashkb.app.data.db.AppDatabase
 import com.ashkb.app.data.repo.ReminderConfigRepository
@@ -44,6 +48,7 @@ import com.ashkb.app.reminder.ExerciseReminderScheduler
 import com.ashkb.app.reminder.SedentaryReminderScheduler
 import com.ashkb.app.ui.ReminderNotice
 import com.ashkb.app.ui.theme.Spacing
+import com.ashkb.app.ui.theme.Size
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
@@ -272,27 +277,35 @@ fun ReminderSettingsSheet(onDismiss: () -> Unit) {
                         else -> R.string.reminder_basdai_cycle_30
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Size.touchMin)
+                            .selectable(
+                                selected = basdaiCycle == days,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    basdaiCycle = days
+                                    cfg.setBasdaiCycleDays(days)
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            val db = AppDatabase.get(context)
+                                            // v1.2.11（缺陷工单 B09）：周期已保存，但提醒没排上要可见。
+                                            val report = BasdaiReminderScheduler.rescheduleAll(
+                                                context, db.basdaiDao().latest(), days,
+                                                LocalDate.now(), LocalDateTime.now(),
+                                            )
+                                            ReminderNotice.postIfFailed(context, report)
+                                        }
+                                    }
+                                },
+                            )
+                            .padding(vertical = Spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
                         RadioButton(
                             selected = basdaiCycle == days,
-                            onClick = {
-                                basdaiCycle = days
-                                cfg.setBasdaiCycleDays(days)
-                                scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        val db = AppDatabase.get(context)
-                                        // v1.2.11（缺陷工单 B09）：周期已保存，但提醒没排上要可见。
-                                        val report = BasdaiReminderScheduler.rescheduleAll(
-                                            context, db.basdaiDao().latest(), days,
-                                            LocalDate.now(), LocalDateTime.now(),
-                                        )
-                                        ReminderNotice.postIfFailed(context, report)
-                                    }
-                                }
-                            },
+                            onClick = null,
                         )
                         Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -350,7 +363,11 @@ private fun SettingSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.touchMin)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -360,7 +377,7 @@ private fun SettingSwitchRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

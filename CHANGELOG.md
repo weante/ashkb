@@ -1,3 +1,29 @@
+## [v1.3.16] — 2026-12-30 · Zcode 审计续修：无障碍、IME 与崩溃边界（P1-9 部分 / P1-10 / P1-11 / P1-12 / P2-10~P2-23 部分 / P3-18 未修）
+
+续修 Zcode 审计的「无障碍、交互与崩溃边界」一组。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.15 / 148 → **1.3.16 / 149**，README、README.en、HANDOFF-STATUS 同步。本批只完成审计单上的部分条目，残余见下与 KNOWN-GAPS。
+
+- **P2-10 快速双击漏存**：新增用药编辑的草稿 id 改用 `rememberSaveable(editId)` 稳定生成（此前每次重组/每次点击 `Ids.new("med")`），退场动画内第二次点保存不会再生成第二个 id；保存按钮防重复。
+- **P2-11 `insertAlertOnce` 非事务**：查重（`countByRef`）与 `insert` 收进 `db.withTransaction`，启动期与开机广播并发时不再各插一条重复派生警报。
+- **P2-12 旧派生警报残留**：`evaluateBasdaiAlert(record)` 改为 `reconcileBasdaiAlert()`，按库内最近两条 BASDAI 整体重算——持续高分不再成立（改低/删掉）时回收全部未确认 `basdai_high`，持续成立时清掉挂旧日期的未确认项并保留已确认留痕；`AlertDao` 新增 `deleteUnackedByType` / `deleteUnackedByTypeExcept`；红旗警报同样走重算。
+- **P2-13 PDF 主线程生成**：`EmergencyViewModel.exportCardPdf` 把读库 + `ReportPdfWriter.writeEmergencyCard` 整段移入 `withContext(Dispatchers.IO)`，导出急救卡 PDF 不再卡主线程；Complete 回调仍在主线程发 Intent。
+- **P2-14 发作起止日期非法**：`FlareEditSheet` 增加逻辑校验（开始日不得晚于今天、结束日不得早于开始日），不合法时显示 `flare_date_range_invalid` 并禁用保存；`SymptomViewModel` / 读侧也 clamp 未来开始日（防负数「发作第 N 天」），不再只信格式正则。日期校验拆为 `flareDateRangeOk` 纯函数并补测。
+- **P2-15 急救卡二维码超出版本 40**：`EmergencyQr` 为自由文本加字符硬上限（`MAX_BLOOD_CHARS=16`、`MAX_DIAGNOSIS_CHARS=80`、`MAX_PHONE_CHARS=24`、`MAX_ALLERGY_ITEM_CHARS=24`），`Payload.truncated` 标记是否被截断；UI 在分享/导出时提示 `emergency_qr_truncated_note`（PDF 走 warn 行）；编码仍失败时改为可捕获失败提示，不再崩溃。
+- **P2-16 写库已提交却被误报保存失败**：`launchWrite` 新增 `afterWrite` 阶段——数据库写入成功后才执行提醒重排 / 槽位物化 / 界面刷新，后续失败走 `WriteFailures.reportAfterWrite` 提示「已保存，刷新失败」并记非致命日志，不再让外层 catch 说「没有保存成功」；写入失败则不执行 afterWrite。用于 Today 打卡/跳过/顺延、复诊记录保存/删除、备份恢复/档案导入后的刷新；新增 `vm_restore_done_refresh_failed` / `vm_profile_import_refresh_failed` 等中英文案与 `WriteGuardTest` 行为测试。
+- **P1-9 大字号裁切（部分）**：强提醒全屏页改为 `verticalScroll`、两个固定 56dp 改为 `heightIn(min=56.dp)`；今日用药卡时间轨由恒宽 52dp 改为 `52dp × fontScale(1..2)`、缩进随轨宽；急救卡拨号按钮 64dp→`heightIn(min)`，`ContactRow` 拨号按钮移到名称/关系下方避免 11 位号码挤扁联系人名；其余涉及固定 dp 图表轴槽、部分非权重行 / 补记弹窗的改法未全做（见 KNOWN-GAPS）。
+- **P1-10 医疗文本对比度**：今日跳过卡底色从 `surfaceContainerHighest` 降至 `surfaceContainerHigh`、正文改 `onSurface` 余量，去掉服法提示的 `alpha = 0.72f`（改全不透明 `onContainer`）；漏服卡「漏服处理指引」与 `AlertCard` 高危告警按钮显式 `contentColor = tone.accent()`。Token 层边缘配对未改。
+- **P1-11 急救卡入口过深**：`HealthHub` 中 `Emergency` NavRow 从第 3 项上移到第 1 项；未加今日页顶部捷径（产品取舍）。
+- **P1-12 10 处复选框/单选/开关语义合并**：MedEditSections 停药原因、ReminderSettingsSheet 周期、MedsScreen 跳过原因、TodayScreen 跳过原因、SymptomForm/SymptomDialogs 诱因与动作、EmergencyScreen 锁屏开关、BackupSyncSection 同步开关、AttachmentSheet 选择行、SymptomForm 等改为整行 `selectable` / `toggleable`，子控件回调置 `null`，文字可点且 TalkBack 单一焦点；`SkipReasonRow` 抽为可复用行。
+- **P2-17 触控目标**：`FilterChips` / 可点 `StatusChip` 恢复 48dp（`Size.touchMin`；只读胶囊保持 28dp），`DestructiveAction` 确认按钮等 `heightIn(min = touchMin)`，多处按钮对称补齐 48dp 下限。
+- **P2-18 底栏与折叠行语义**：底栏当前页签不再 `enabled = false`（改 `selectable`），读屏可正确播报「当前选中」；可展开行的状态用 `stateDescription`（`common_expanded` / `common_collapsed`）并且展开后名称仍在语义树里；`MedsScreen`、`ExercisePlansScreen`、`CheckupLists` 同步。
+- **P2-19 异常只靠颜色**：`StatTile` 新增 `statToneState` → 需要时 `stateDescription`（`stat_tone_warning` / `stat_tone_danger` / `stat_tone_success` 等，中英文）；BASDAI 列表总分按阈值给出 `basdai_score_state_high` / `basdai_score_state_normal` 状态描述。
+- **P2-20 动态告警缺 liveRegion**：`Status.AlertBanner`、`appAlertCard`、`SymptomCards.AlertCard`、强提醒错误区、附件上传失败等动态消息加 `Modifier.semantics { liveRegion = LiveRegionMode.Polite/Assertive }`，读屏会自动播报新告警与失败。
+- **P2-21 多列统计格自适应**：`AdaptiveLayout` 新增 `stackStatGrid(availableWidth, fontScale, columns)`（`stackThreeStats` 委托它）；`AppShell` 的今日 2×2 体征、`ReportScreen` 的 2/3 列概览（新增 `AdaptiveStatGrid` + `StatSpec`）、`ExerciseScreen` 的昨日三项症状改为大字号/窄屏自动单列；`SectionCard` 在 `fontScale > 1.3` 时把 action 折到标题下方（`stackActions`）。`AdaptiveLayoutTest` 补 2 列/3 列阈值测试。
+- **P2-22 IME 与手抖友好输入**：`MedEditScreen`、`BackupScreen`、`SymptomScreen` 等全屏表单根布局加 `imePadding()`；`MedEditSections` 服药时间在表盘之外增加可点的时间替代输入（`TimeInput`），`DateField` 增加打开 `DatePicker` 的按钮作为纯文本 `YYYY-MM-DD` 之外的替代输入；`SymptomDialogs` 等日期字段同步。
+- **P2-23 标题语义（部分）**：`SectionCard` 的标题加 `Modifier.semantics { heading() }`，`PageChrome` 顶部标题加 `heading()`，`MedEditSections` 的 Sheet 标题加 `paneTitle`；其余自定义标题与多处 `maxLines` / 省略号截断未全改。
+- **未修（仍在单上）**：**P3-18**（胶囊边界对比度、固定环/序号圆 2.0x 重叠、粘性头深色色带）未做；P1-9 的图表轴槽与部分非权重行、P1-10 的 Token 层边缘配对、P2-23 的其余标题/截断为部分完成；P1-13、P2-24~P2-26、P3-9~P3-12、P3-19~P3-20 未做。本批未做真机 TalkBack / 大字号走查。
+- 测试：`WriteGuardTest` 扩 4 组（afterWrite 成功/失败、中英字符串对称、today/checkup/backup 走 afterWrite），`AdaptiveLayoutTest` 补 2 列/3 列自适应，`VerticalScrollInventoryTest` 清单由 26 处/18 文件更新为 27 处/19 文件（新增 `ReminderFullScreenActivity.kt`，强提醒整页滚动）。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**213 个测试类 / 1645 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.15 为 213 / 1640）。首次 gate 的 2 条失败均因新增 `verticalScroll` 触发的清单测试，同步清单后通过；detekt 0、lint 0、verifySpecSync 通过。
+
 ## [v1.3.15] — 2026-12-29 · Zcode 审计续修批次 2：数据安全与备份（密钥域、恢复内存与 P3 数据卫生）
 
 续修 Zcode 审计的「数据安全与备份」组：P1-7、P2-3、P3-1~P3-8、P3-13~P3-17（P2-2 复核为 v1.3.9 C9 已修，无额外改动）。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变（仍 17）；版本 1.3.14 / 147 → **1.3.15 / 148**，README、README.en、HANDOFF-STATUS 同步。

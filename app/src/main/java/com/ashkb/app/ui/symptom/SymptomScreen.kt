@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -64,7 +65,7 @@ fun SymptomScreen(vm: SymptomViewModel, onBack: () -> Unit) {
     var kbDetail by remember { mutableStateOf<KbEntry?>(null) }
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         ScreenTopBar(title = stringResource(R.string.symptom_self_eval_section), onBack = onBack)
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = Spacing.lg),

@@ -106,7 +106,8 @@ class SymptomViewModel(
     fun flareDays(): Long? {
         val flare = activeFlare.value ?: return null
         val start = runCatching { LocalDate.parse(flare.startDate) }.getOrNull() ?: return null
-        return ChronoUnit.DAYS.between(start, today) + 1
+        // v1.3.16（P2-14）：未来开始日的脏数据不能让「发作第 N 天」显示 0 或负数。
+        return (ChronoUnit.DAYS.between(start, today) + 1).coerceAtLeast(1)
     }
 
     /** 保存每日症状：写入当前所选日期（编辑已有行时仓库层复用主键） */

@@ -48,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -736,9 +738,12 @@ internal fun ImportKind.title(): String = when (this) {
 @Composable
 private fun SkippedLinesHint(importedCount: Int, lines: List<String>) {
     var expanded by remember(lines) { mutableStateOf(false) }
+    val expandedState = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
     TextButton(
         onClick = { expanded = !expanded },
-        modifier = Modifier.heightIn(min = Size.touchMin),
+        modifier = Modifier
+            .heightIn(min = Size.touchMin)
+            .semantics { stateDescription = expandedState },
     ) {
         Text(stringResource(R.string.ai_import_skipped_summary, importedCount, lines.size))
     }
@@ -1016,4 +1021,3 @@ internal fun SheetSaveButton(text: String, onClick: () -> Unit, enabled: Boolean
         modifier = Modifier.fillMaxWidth().heightIn(min = Size.touchMin),
     ) { Text(text) }
 }
-

@@ -128,9 +128,11 @@ class CheckupViewModel(
 
     // ---- 复诊记录 ----
     fun saveCheckupRecord(record: CheckupRecord) {
-        launchWrite("CheckupViewModel.saveCheckupRecord") {
+        launchWrite(
+            "CheckupViewModel.saveCheckupRecord",
+            afterWrite = { rescheduleCheckupReminders() },
+        ) {
             repo.saveCheckupRecord(record)
-            rescheduleCheckupReminders()
         }
     }
 
@@ -141,9 +143,11 @@ class CheckupViewModel(
      * 记录没了而闹钟还在，用户会在「下次复诊日」收到一条指向已删记录的提醒——典型的派生数据没跟着重算。
      */
     fun deleteCheckupRecord(id: String) {
-        launchWrite("CheckupViewModel.deleteCheckupRecord") {
+        launchWrite(
+            "CheckupViewModel.deleteCheckupRecord",
+            afterWrite = { rescheduleCheckupReminders() },
+        ) {
             repo.deleteCheckupRecord(id)
-            rescheduleCheckupReminders()
         }
     }
 

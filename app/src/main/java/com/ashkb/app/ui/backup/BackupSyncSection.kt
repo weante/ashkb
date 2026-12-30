@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashkb.app.data.db.AttachmentSyncCounts
 import com.ashkb.app.data.backup.WebDavClient
@@ -122,7 +124,10 @@ internal fun AttachSyncSection(vm: BackupViewModel) {
 @Composable
 private fun AttachSyncToggle(enabled: Boolean, onSetEnabled: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.touchMin)
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -132,7 +137,7 @@ private fun AttachSyncToggle(enabled: Boolean, onSetEnabled: (Boolean) -> Unit) 
         )
         Switch(
             checked = enabled,
-            onCheckedChange = onSetEnabled,
+            onCheckedChange = null,
         )
     }
     Text(

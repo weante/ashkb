@@ -556,6 +556,14 @@ interface AlertDao {
     @Query("DELETE FROM alerts WHERE alert_type = :type AND ref_date = :refDate AND ack_at IS NULL")
     suspend fun deleteUnackedByRef(type: String, refDate: String)
 
+    /** v1.3.16（P2-12）：持续高分不再成立时，按类型回收全部未确认的派生警报（已确认留痕保留）。 */
+    @Query("DELETE FROM alerts WHERE alert_type = :type AND ack_at IS NULL")
+    suspend fun deleteUnackedByType(type: String)
+
+    /** v1.3.16（P2-12）：持续仍成立时清掉挂在旧日期上的未确认派生警报，只保留最新一条的 ref_date。 */
+    @Query("DELETE FROM alerts WHERE alert_type = :type AND ref_date != :refDate AND ack_at IS NULL")
+    suspend fun deleteUnackedByTypeExcept(type: String, refDate: String)
+
     /**
      * v1.0.80（批次 6）：按类型取全部**未确认**警报——发作第 7 天警报的 refDate 是报警当日，
      * 要判断它是否由某次发作派生，只能拿它与各次发作的日期窗口比对（见 `DerivedAlerts`）。

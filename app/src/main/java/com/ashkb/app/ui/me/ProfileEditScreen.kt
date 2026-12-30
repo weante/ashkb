@@ -45,6 +45,9 @@ import com.ashkb.app.ui.theme.Spacing
  * M0 建档：AS 专属字段（过敏史 / 血型 / 合并症为禁忌检查与紧急卡数据源）。
  * 原为 10 字段 `AlertDialog`，改为全屏表单（route `profile/edit`）。
  */
+/** v1.3.16（P2-15）：诊断是自由文本，也直接进二维码；给输入一个远高于常见病历长度的上限。 */
+private const val PROFILE_DIAGNOSIS_INPUT_LIMIT = 200
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileEditScreen(
@@ -151,7 +154,7 @@ fun ProfileEditScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             AshkbTextField(
-                diagnosis, { diagnosis = it },
+                diagnosis, { diagnosis = it.take(PROFILE_DIAGNOSIS_INPUT_LIMIT) },
                 label = { Text(stringResource(R.string.profile_diag_required)) },
                 modifier = Modifier.fillMaxWidth(),
             )

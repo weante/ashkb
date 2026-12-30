@@ -82,6 +82,13 @@
     <string name="basdai_q6_stiffness">Q6 晨僵时长（0=无，10=2 小时或以上）</string>
     <string name="basdai_q6_scale_high">≥2 小时</string>
     <string name="basdai_self_high">自评偏高</string>
+    <string name="basdai_score_state_high">活动度偏高</string>
+    <string name="basdai_score_state_normal">正常范围</string>
+    <string name="stat_tone_brand">重点</string>
+    <string name="stat_tone_info">提示</string>
+    <string name="stat_tone_success">状态良好</string>
+    <string name="stat_tone_warning">需注意</string>
+    <string name="stat_tone_danger">异常</string>
     <string name="basdai_title">BASDAI 疾病活动度自评</string>
     <string name="basdai_weekly_note">回顾最近一周的感受作答（0=无，10=最重）。第 6 题问的是晨僵持续时长（0=无，10=2 小时或以上），不是严重程度。6 题全部作答后才会计算总分。</string>
     <string name="basdai_incomplete_note">已作答 %1$d/6 题——6 题全部作答才会计算总分（BASDAI 需完整施测，缺题不计分）</string>
@@ -123,6 +130,8 @@
     <string name="common_close">关闭</string>
     <string name="common_close_hint">关闭提示</string>
     <string name="common_collapse">收起</string>
+    <string name="common_collapsed">已收起</string>
+    <string name="common_expanded">已展开</string>
     <string name="common_completed">已完成</string>
     <string name="common_condition">条件</string>
     <string name="common_copied">已复制</string>
@@ -204,6 +213,8 @@
     <string name="emergency_qr_png_failed">二维码生成失败：%1$s</string>
     <string name="emergency_qr_png_note">把血型、诊断、过敏与急救电话压进一张二维码，打印后贴在钥匙扣或钱包上。急救人员扫码即可读到，无需安装本应用、也无需解锁手机。内容较多时请改用上面的打印版 PDF。</string>
     <string name="emergency_qr_partial_note">二维码只放得下前 %2$d 项过敏，本次省略了 %1$d 项。本页上方印的是完整过敏清单。</string>
+    <string name="emergency_qr_truncated_note">诊断或急救电话过长，二维码中已截断；完整内容以本页上方文字为准。</string>
+    <string name="emergency_qr_skipped_note">二维码未能生成，已跳过；完整急救信息以本页上方文字为准。</string>
     <string name="emergency_qr_png_share">分享钥匙扣二维码</string>
     <string name="emergency_qr_png_title">钥匙扣二维码</string>
     <string name="emergency_qr_unavailable">档案里还没有血型、诊断、过敏或急救电话——先补全再生成。只有品牌名的二维码对急救没有帮助。</string>
@@ -356,6 +367,10 @@
     <string name="med_dose_field">剂量（必填，含单位，如 40 mg）</string>
     <string name="med_dose_time_field">计划用药时间（到点提醒）</string>
     <string name="med_time_picker_title">选择计划用药时间</string>
+    <string name="med_time_picker_to_input">切换为键盘输入</string>
+    <string name="med_time_picker_to_dial">切换为表盘</string>
+    <string name="date_field_pick">选择日期</string>
+    <string name="date_field_picker_confirm">确定</string>
     <string name="med_add_time">＋ 添加时刻</string>
     <string name="med_edit_time">修改时刻</string>
     <string name="med_remove_time">删除该时刻</string>
@@ -981,12 +996,14 @@
     <string name="vm_err_unknown">操作未能完成，请重试；若反复失败，请截图反馈。</string>
     <string name="vm_err_unknown_detail">供排查的原始错误信息：%1$s</string>
     <string name="vm_write_failed">操作没有保存成功，请重试。</string>
+    <string name="vm_write_saved_refresh_failed">已保存，但提醒或页面刷新失败。请重启应用后再查看。</string>
     <string name="vm_restore_verify_ok">解密与文件自校验通过（schema v%1$d，备份于 %2$s，约 %3$d 行）。下一步将先做 pre-restore 快照再覆盖写入。</string>
     <string name="vm_restore_verify_failed">备份文件校验失败</string>
     <string name="vm_restore_password_expired">恢复口令已失效，请重新选择备份文件并输入口令</string>
     <string name="vm_restore_mode_full">完整回滚（回到备份时点）</string>
     <string name="vm_restore_mode_merge">按表合并</string>
     <string name="vm_restore_done">恢复完成（%1$s）：双校验（行数 + SHA-256）全部通过，共 %2$d 行。误恢复退路快照已留存（口令与本次备份口令相同）。请重启应用以刷新界面数据。</string>
+    <string name="vm_restore_done_refresh_failed">恢复完成（%1$s，共 %2$d 行）且双校验通过，但提醒或页面刷新失败。恢复的数据已经写入；请重启应用，重启时会按恢复后的数据重新安排提醒。</string>
     <string name="vm_restore_incomplete">恢复未完成：双校验未通过，已整体回滚——库保持恢复前状态（%1$s）。</string>
     <string name="vm_restore_failed">恢复失败：%1$s</string>
     <string name="vm_drill_pass">恢复演练通过：%1$s。备份→加密→解密→恢复→双校验全链路可用。</string>
@@ -996,6 +1013,7 @@
     <string name="vm_profile_export_done">档案 JSON 已导出（%1$d 字节，明文）——用于换机建档，不含打卡日志。</string>
     <string name="vm_profile_export_failed">导出失败：%1$s</string>
     <string name="vm_profile_import_done">档案导入完成：%1$s（%2$d 种在用药）。已导入项与现有数据并存，请检查重复。</string>
+    <string name="vm_profile_import_refresh_failed">档案已导入：%1$s（%2$d 种在用药），但提醒或计划槽位刷新失败。请重启应用，重启时会按新档案重新安排提醒。</string>
     <string name="vm_profile_import_failed">导入失败：%1$s</string>
 
     <!-- ViewModel · 报表 / 紧急（vm_emergency_pdf_failed 由两处复用） -->
@@ -1514,6 +1532,7 @@
     <string name="flare_edit_title">修改发作记录</string>
     <string name="flare_start_date_field">开始日期</string>
     <string name="flare_end_date_field">结束日期（未缓解留空）</string>
+    <string name="flare_date_range_invalid">开始日期不能晚于今天，结束日期不能早于开始日期。</string>
     <string name="flare_delete_confirm">删除 %1$s 开始的这次发作记录？</string>
     <string name="flare_delete_note">删除后无法恢复；由它触发的「已第 7 天」提醒也会一并撤销。</string>
     <string name="exercise_edit_log_title">修改打卡记录</string>

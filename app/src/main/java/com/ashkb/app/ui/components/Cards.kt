@@ -33,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -95,27 +98,45 @@ fun SectionCard(
                 )
                 Spacer(Modifier.height(Spacing.xxs))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (subtitle != null) {
-                        Spacer(Modifier.height(Spacing.xxs))
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 1.3x 以上字号时动作槽会挤掉标题；此时让标题独占一行，动作折到下方。
+            val stackActions = action != null && LocalDensity.current.fontScale > 1.3f
+            if (stackActions) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    SectionCardTitle(title, subtitle)
+                    Row(verticalAlignment = Alignment.CenterVertically, content = action!!)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionCardTitle(title, subtitle, Modifier.weight(1f))
+                    if (action != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = action,
                         )
                     }
-                }
-                if (action != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = action,
-                    )
                 }
             }
             Spacer(Modifier.height(Spacing.md))
             content()
+        }
+    }
+}
+
+@Composable
+private fun SectionCardTitle(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (subtitle != null) {
+            Spacer(Modifier.height(Spacing.xxs))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -37,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 
@@ -77,7 +80,8 @@ fun StatusChip(
         shape = CircleShape,
         color = bg,
         modifier = Modifier
-            .heightIn(min = Size.chipHeight)
+            // v1.3.16（P2-17）：可点胶囊也要有 48dp 触控目标；只读胶囊保持 28dp 的紧凑高度。
+            .heightIn(min = if (onClick != null) Size.touchMin else Size.chipHeight)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Row(
@@ -182,7 +186,9 @@ fun AlertBanner(
         Surface(
             shape = MaterialTheme.shapes.large,
             color = bg,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
         ) {
             Row(Modifier.height(IntrinsicSize.Min)) {
                 Box(

@@ -140,4 +140,25 @@ class AdaptiveLayoutTest {
             stackThreeStats(availableWidth = 200.dp, fontScale = 2.5f),
         )
     }
+
+    // ---- stackStatGrid：v1.3.16（P2-21）两列 / 三列统计格 ----
+
+    @Test
+    fun `两列统计格在常规宽度保持并排、大字号降为单列`() {
+        assertTrue(
+            "360dp 屏体征格可用约 296dp；90 × 2 + 12 = 192，默认字号仍并排",
+            !stackStatGrid(availableWidth = 296.dp, fontScale = 1.0f, columns = 2),
+        )
+        assertTrue(
+            "2.0× 时两格需 90 × 2 × 2 + 12 = 372dp > 296，应上下排",
+            stackStatGrid(availableWidth = 296.dp, fontScale = 2.0f, columns = 2),
+        )
+    }
+
+    @Test
+    fun `三列报告概览按三格宽度判定且单列永远不降级`() {
+        assertTrue(stackStatGrid(availableWidth = 256.dp, fontScale = 1.0f, columns = 3))
+        assertTrue(!stackStatGrid(availableWidth = 296.dp, fontScale = 1.0f, columns = 3))
+        assertTrue(!stackStatGrid(availableWidth = 100.dp, fontScale = 2.0f, columns = 1))
+    }
 }

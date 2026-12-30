@@ -21,10 +21,12 @@ import com.ashkb.app.domain.DateProvider
 import com.ashkb.app.ui.report.ReportPdfWriter
 import com.ashkb.app.ui.launchWrite
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
@@ -104,8 +106,11 @@ class EmergencyViewModel(
     fun exportCardPdf(onReady: (Intent) -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
             try {
-                val card = reports.emergencyCard()
-                val pdf = ReportPdfWriter.writeEmergencyCard(app, card)
+                // v1.3.16（P2-13）：读库与整份 PDF 渲染都走 IO，避免 ANR/卡主线程。
+                val pdf = withContext(Dispatchers.IO) {
+                    val card = reports.emergencyCard()
+                    ReportPdfWriter.writeEmergencyCard(app, card)
+                }
                 val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", pdf)
                 onReady(
                     Intent(Intent.ACTION_SEND).apply {

@@ -792,9 +792,15 @@ object ReportPdfWriter {
         ) ?: return
 
         d.h2(context.getString(R.string.emergency_qr_png_title))
-        val bitmap = QrPngWriter.render(QrCode.encodeText(payload.text, QrEcc.HIGH))
-        d.image(bitmap, QR_PRINT_SIDE_PT)
-        bitmap.recycle()
+        // v1.3.16（P2-15）：内容已在 EmergencyQr 里定长截断；万一边界情况仍编码失败，
+        // 只跳过二维码这一格并明确告知，不能让整份纸质急救卡 PDF 一起失败。
+        val bitmap = runCatching { QrPngWriter.render(QrCode.encodeText(payload.text, QrEcc.HIGH)) }.getOrNull()
+        if (bitmap != null) {
+            d.image(bitmap, QR_PRINT_SIDE_PT)
+            bitmap.recycle()
+        } else {
+            d.line(context.getString(R.string.emergency_qr_skipped_note), warn = true)
+        }
         if (payload.omittedAllergies > 0) {
             d.line(
                 context.getString(
@@ -804,6 +810,9 @@ object ReportPdfWriter {
                 ),
                 warn = true,
             )
+        }
+        if (payload.truncated) {
+            d.line(context.getString(R.string.emergency_qr_truncated_note), warn = true)
         }
     }
 

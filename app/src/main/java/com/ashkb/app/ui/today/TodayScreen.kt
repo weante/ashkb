@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,7 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -1266,7 +1271,8 @@ private fun MedCheckCard(
 
     val container = when {
         item.done -> Clinical.colors.successContainer
-        item.skipped -> MaterialTheme.colorScheme.surfaceContainerHighest
+        // v1.3.16（P1-10）：最高档底 + onSurfaceVariant 只有 4.46:1；降一档到 High，留出 AA 余量。
+        item.skipped -> MaterialTheme.colorScheme.surfaceContainerHigh
         missed -> Clinical.colors.dangerContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
@@ -1276,6 +1282,9 @@ private fun MedCheckCard(
         missed -> Clinical.colors.onDangerContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    // v1.3.16（P1-9）：恒宽 52dp 的时间轨在 2.0× 字号下装不下「07:30 + 早餐后」。
+    // 随字号放宽上限（最多 2×），正文列仍是 weight(1f)，窄屏不会溢出。
+    val railWidth = Size.doseRailWidth * LocalDensity.current.fontScale.coerceIn(1f, 2f)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1310,7 +1319,7 @@ private fun MedCheckCard(
             ) {
                 // 时间轨：计划时刻 + 服法提示。PRN 没有计划时刻，用「按需」占位。
                 Column(
-                    Modifier.width(Size.doseRailWidth),
+                    Modifier.widthIn(min = Size.doseRailWidth, max = railWidth),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
                 ) {
@@ -1323,7 +1332,8 @@ private fun MedCheckCard(
                     Text(
                         railHint(med),
                         style = MaterialTheme.typography.labelSmall,
-                        color = onContainer.copy(alpha = 0.72f),
+                        // v1.3.16（P1-10）：0.72 alpha 在浅/深色都跌破 4.5:1，医疗服法提示用全不透明前景。
+                        color = onContainer,
                         textAlign = TextAlign.End,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1367,6 +1377,7 @@ private fun MedCheckCard(
                         TextButton(
                             onClick = onMissedGuide,
                             modifier = Modifier.heightIn(min = Size.touchMin),
+                            colors = ButtonDefaults.textButtonColors(contentColor = onContainer),
                         ) { Text(stringResource(R.string.missed_dose_title)) }
                     }
 
@@ -1399,7 +1410,7 @@ private fun MedCheckCard(
             //      chip 行一样待在外层，靠 Spacer 缩进对齐正文列。
             if (st.actionable && !item.isPrn) {
                 Row {
-                    Spacer(Modifier.width(Size.doseRailWidth + Size.doseSpineWidth + Spacing.md * 2))
+                    Spacer(Modifier.width(railWidth + Size.doseSpineWidth + Spacing.md * 2))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Button(onClick = onCheckIn, modifier = Modifier.heightIn(min = Size.touchMin)) {
                             Text(stringResource(R.string.med_take_action))
@@ -1419,7 +1430,7 @@ private fun MedCheckCard(
             // 状态 / 储存 chip：时段与服法已经被时间轨接管，这里只留状态与储存，
             // 并与正文列左对齐（缩进 = 轨道宽 + 脊柱宽 + 两段 md 间距）。
             Row {
-                Spacer(Modifier.width(Size.doseRailWidth + Size.doseSpineWidth + Spacing.md * 2))
+                Spacer(Modifier.width(railWidth + Size.doseSpineWidth + Spacing.md * 2))
                 FlowRow(
                     Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -1462,8 +1473,19 @@ private fun SkipDialog(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.med_skip_reason_note), style = MaterialTheme.typography.bodySmall)
                 SkipReason.entries.forEach { r ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = reason == r, onClick = { reason = r })
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Size.touchMin)
+                            // v1.3.16（P1-12）：高风险停药原因必须整行可点、读屏只报一个合并焦点。
+                            .selectable(
+                                selected = reason == r,
+                                role = Role.RadioButton,
+                                onClick = { reason = r },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = reason == r, onClick = null)
                         Text(stringResource(r.labelRes))
                     }
                 }

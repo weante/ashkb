@@ -49,8 +49,20 @@ internal fun trendGridMinCell(fontScale: Float): Dp {
  *   · 360dp 屏 × 1.3 → 296 < 375 ⇒ 上下排
  */
 internal fun stackThreeStats(availableWidth: Dp, fontScale: Float): Boolean {
+    return stackStatGrid(availableWidth, fontScale, columns = 3)
+}
+
+/**
+ * N 列等宽统计格是否必须降为一列。
+ *
+ * v1.3.16（P2-21）：健康页的两列体征、报告页的 2/3 列概览原先都用 `weight(1f)` 硬挤；
+ * 320dp / 2.0x 下每格装不下「120/80」或「未记录」。与 [stackThreeStats] 同一保底宽度，
+ * 列数为 1 时不再有横向挤占，固定返回 false。
+ */
+internal fun stackStatGrid(availableWidth: Dp, fontScale: Float, columns: Int): Boolean {
+    if (columns <= 1) return false
     val minTile = MIN_STAT_TILE * fontScale.coerceIn(MIN_SCALE, MAX_TILE_SCALE)
-    return availableWidth < minTile * 3 + Spacing.md * 2
+    return availableWidth < minTile * columns + Spacing.md * (columns - 1)
 }
 
 /** 趋势小多图的单格基准宽度（见 [trendGridMinCell] 的宽度推算）。 */

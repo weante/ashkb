@@ -87,6 +87,13 @@
     <string name="basdai_q6_stiffness">Q6 Morning stiffness duration (0=none, 10=2 hours or more)</string>
     <string name="basdai_q6_scale_high">≥2 hours</string>
     <string name="basdai_self_high">Self-assessment high</string>
+    <string name="basdai_score_state_high">High disease activity</string>
+    <string name="basdai_score_state_normal">Within normal range</string>
+    <string name="stat_tone_brand">Highlighted</string>
+    <string name="stat_tone_info">Information</string>
+    <string name="stat_tone_success">Good</string>
+    <string name="stat_tone_warning">Needs attention</string>
+    <string name="stat_tone_danger">Abnormal</string>
     <string name="basdai_title">BASDAI disease activity self-assessment</string>
     <string name="basdai_weekly_note">Answer based on how you felt over the past week (0=none, 10=worst). Question 6 asks how long morning stiffness lasts (0=none, 10=2 hours or more), not how severe it is. The total score is calculated only after all 6 questions are answered.</string>
     <string name="basdai_incomplete_note">Answered %1$d/6—the total score is calculated only after all 6 questions are answered (BASDAI must be completed in full; missing answers score nothing)</string>
@@ -128,6 +135,8 @@
     <string name="common_close">Close</string>
     <string name="common_close_hint">Dismiss tip</string>
     <string name="common_collapse">Collapse</string>
+    <string name="common_collapsed">Collapsed</string>
+    <string name="common_expanded">Expanded</string>
     <string name="common_completed">Completed</string>
     <string name="common_condition">Condition</string>
     <string name="common_copied">Copied</string>
@@ -209,6 +218,8 @@
     <string name="emergency_qr_png_failed">Could not generate the QR code: %1$s</string>
     <string name="emergency_qr_png_note">Packs blood type, diagnosis, allergies and the emergency phone number into one QR code that can be printed and stuck on a keychain or wallet. Paramedics scan it directly — no app install, no phone unlock needed. If you need the full medication list, use the printout PDF above instead.</string>
     <string name="emergency_qr_partial_note">The QR code only fits the first %2$d allergies; %1$d more were left out. The full allergy list is printed above on this page.</string>
+    <string name="emergency_qr_truncated_note">The diagnosis or emergency phone number was too long and has been truncated in the QR code; the text above on this page is complete.</string>
+    <string name="emergency_qr_skipped_note">The QR code could not be generated and was skipped; the text above on this page contains the full emergency information.</string>
     <string name="emergency_qr_png_share">Share keychain QR</string>
     <string name="emergency_qr_png_title">Keychain QR code</string>
     <string name="emergency_qr_unavailable">The profile still has no blood type, diagnosis, allergies or emergency phone number — fill at least one in first. A QR code that only says the app name is of no use in an emergency.</string>
@@ -361,6 +372,10 @@
     <string name="med_dose_field">Dose (required, include unit, e.g. 40 mg)</string>
     <string name="med_dose_time_field">Scheduled dose time (reminder at that time)</string>
     <string name="med_time_picker_title">Select scheduled dose time</string>
+    <string name="med_time_picker_to_input">Switch to keyboard input</string>
+    <string name="med_time_picker_to_dial">Switch to dial</string>
+    <string name="date_field_pick">Pick a date</string>
+    <string name="date_field_picker_confirm">OK</string>
     <string name="med_add_time">+ Add time</string>
     <string name="med_edit_time">Edit time</string>
     <string name="med_remove_time">Remove this time</string>
@@ -961,12 +976,14 @@
     <string name="vm_err_unknown">The action could not be completed — please try again, and if it keeps failing, take a screenshot and report it.</string>
     <string name="vm_err_unknown_detail">Raw error message (for troubleshooting): %1$s</string>
     <string name="vm_write_failed">The change was not saved. Please try again.</string>
+    <string name="vm_write_saved_refresh_failed">Saved, but the reminder or screen refresh failed. Please restart the app.</string>
     <string name="vm_restore_verify_ok">Decryption and file self-check passed (schema v%1$d, backed up on %2$s, about %3$d rows). Next, a pre-restore snapshot will be taken before anything is overwritten.</string>
     <string name="vm_restore_verify_failed">Backup file verification failed</string>
     <string name="vm_restore_password_expired">The restore password is no longer valid — please select the backup file again and enter its password</string>
     <string name="vm_restore_mode_full">Full rollback (back to the backup point in time)</string>
     <string name="vm_restore_mode_merge">Merge by table</string>
     <string name="vm_restore_done">Restore complete (%1$s): both checks (row count + SHA-256) passed, %2$d rows in total. A fallback snapshot from before the restore has been kept (same password as this backup). Please restart the app to refresh the data shown in the interface.</string>
+    <string name="vm_restore_done_refresh_failed">Restore complete (%1$s, %2$d rows) and both checks passed, but the reminder or screen refresh failed. The restored data has been written; please restart the app to reschedule reminders from the restored data.</string>
     <string name="vm_restore_incomplete">Restore not completed: the two checks did not pass, so everything was rolled back — the database stays as it was before the restore (%1$s).</string>
     <string name="vm_restore_failed">Restore failed: %1$s</string>
     <string name="vm_drill_pass">Restore drill passed: %1$s. The full chain — backup → encrypt → decrypt → restore → both checks — works.</string>
@@ -976,6 +993,7 @@
     <string name="vm_profile_export_done">Profile JSON exported (%1$d bytes, plain text) — for setting up a new phone; check-in logs are not included.</string>
     <string name="vm_profile_export_failed">Export failed: %1$s</string>
     <string name="vm_profile_import_done">Profile import complete: %1$s (%2$d current medications). Imported items are kept alongside your existing data, so please check for duplicates.</string>
+    <string name="vm_profile_import_refresh_failed">Profile imported: %1$s (%2$d current medications), but refreshing reminders or planned slots failed. Please restart the app to reschedule reminders from the new profile.</string>
     <string name="vm_profile_import_failed">Import failed: %1$s</string>
     <string name="vm_report_stats_failed">Could not load statistics: %1$s</string>
     <string name="vm_report_pdf_failed">Report generation failed: %1$s</string>
@@ -1443,6 +1461,7 @@
     <string name="flare_edit_title">Edit flare record</string>
     <string name="flare_start_date_field">Start date</string>
     <string name="flare_end_date_field">End date (leave blank if not resolved)</string>
+    <string name="flare_date_range_invalid">The start date cannot be after today, and the end date cannot be before the start date.</string>
     <string name="flare_delete_confirm">Delete the flare record that started on %1$s?</string>
     <string name="flare_delete_note">Deletion cannot be undone; the \"Day 7\" reminder it triggered will also be withdrawn.</string>
     <string name="exercise_edit_log_title">Edit log entry</string>

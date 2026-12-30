@@ -21,7 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import com.ashkb.app.R
 import com.ashkb.app.ui.theme.DataMedium
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
@@ -69,11 +73,14 @@ fun StatTile(
 ) {
     val valueColor = if (tone == StatusTone.Neutral) MaterialTheme.colorScheme.onSurface else tone.accent()
     val deltaColor = if (deltaTone == StatusTone.Neutral) MaterialTheme.colorScheme.onSurfaceVariant else deltaTone.accent()
+    // v1.3.16（P2-19）：语义色调不能只靠红/绿/黄——给读屏一个明确的「需注意 / 异常」状态描述。
+    val toneState = statToneState(tone)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = Size.rowMinHeight)
+            .semantics { if (toneState != null) stateDescription = toneState }
             .padding(vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -122,6 +129,16 @@ fun StatTile(
             }
         }
     }
+}
+
+@Composable
+private fun statToneState(tone: StatusTone): String? = when (tone) {
+    StatusTone.Neutral -> null
+    StatusTone.Brand -> stringResource(R.string.stat_tone_brand)
+    StatusTone.Info -> stringResource(R.string.stat_tone_info)
+    StatusTone.Success -> stringResource(R.string.stat_tone_success)
+    StatusTone.Warning -> stringResource(R.string.stat_tone_warning)
+    StatusTone.Danger -> stringResource(R.string.stat_tone_danger)
 }
 
 /**

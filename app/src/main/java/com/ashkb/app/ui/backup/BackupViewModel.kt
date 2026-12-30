@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import com.ashkb.app.AshkbApplication
+import com.ashkb.app.CrashLogger
 import com.ashkb.app.R
 import com.ashkb.app.data.backup.BackupEngine
 import com.ashkb.app.data.backup.VaultCipher
@@ -545,6 +546,7 @@ class BackupViewModel(
                 // 本 VM 挂在 Backup 路由的 NavBackStackEntry 上，用户中途返回 ⇒ viewModelScope 取消；
                 // repo.restore() 的阻塞写库照样提交，但回到这里会抛 CancellationException，
                 // refreshRuntimeAfterRestore() 被跳过——库已换、闹钟 / 计划槽位 / 锁屏急救卡仍是旧的。
+                var refreshFailure: Exception? = null
                 val v = withContext(kotlinx.coroutines.NonCancellable) {
                     // v1.3.11（B8 余量）：待确认态只留密文，这里用同一份密文 + 口令重新解密
                     // （同一条 decryptAndSelfCheck 路径：格式 / 自校验 / 密钥域照旧），明文只在
@@ -555,11 +557,30 @@ class BackupViewModel(
                     _restoreResult.value = result
                     // v1.2.11（缺陷工单 B05）：**报成功之前**把运行态刷成恢复后的库。
                     // 只在 `rowsOk` 时刷新——校验没过的事务已整体回滚，库还是恢复前的样子。
-                    if (result.rowsOk) refreshRuntimeAfterRestore()
+                    if (result.rowsOk) {
+                        // v1.3.16（P2-16）：恢复事务已经提交并校验通过，后面的刷新失败
+                        // 不能让外层 catch 把它误报成「恢复失败」诱导用户重来一次。
+                        try {
+                            refreshRuntimeAfterRestore()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            refreshFailure = e
+                        }
+                    }
                     result
                 }
-                if (v.rowsOk) info(app.getString(R.string.vm_restore_done, modeNote, v.totalRows))
-                else info(app.getString(R.string.vm_restore_incomplete, verifyIssues(v)))
+                if (v.rowsOk) {
+                    val failure = refreshFailure
+                    if (failure == null) {
+                        info(app.getString(R.string.vm_restore_done, modeNote, v.totalRows))
+                    } else {
+                        CrashLogger.recordNonFatal(app, "after-write:BackupViewModel.doRestore", failure)
+                        info(app.getString(R.string.vm_restore_done_refresh_failed, modeNote, v.totalRows))
+                    }
+                } else {
+                    info(app.getString(R.string.vm_restore_incomplete, verifyIssues(v)))
+                }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_restore_failed, errText(e)))
             } finally {
@@ -673,14 +694,30 @@ class BackupViewModel(
             try {
                 // 审核卡 C1-02：导入写库与「重建计划槽位 + 重排提醒」必须一起跑完——页面返回导致
                 // viewModelScope 取消时，旧写法会在写库之后、重排之前被打断，药单换了而提醒还是旧的。
-                val (name, meds) = withContext(kotlinx.coroutines.NonCancellable) {
+                val (imported, refreshFailure) = withContext(kotlinx.coroutines.NonCancellable) {
                     val imported = repo.importProfileJson(String(bytes, Charsets.UTF_8))
                     // v1.2.11（缺陷工单 A04）：导入成功后**按新药单重建计划槽位并重排提醒**。
                     // 工单要求「提示成功前按新药单重建计划槽位并取消/重排提醒」，故放在 info() 之前。
-                    rematerializeAfterImport()
-                    imported
+                    val failure = try {
+                        rematerializeAfterImport()
+                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // v1.3.16（P2-16）：档案已经导入提交；这里只是派生运行态刷新失败。
+                        e
+                    }
+                    imported to failure
                 }
-                info(app.getString(R.string.vm_profile_import_done, name, meds))
+                val (name, meds) = imported
+                if (refreshFailure == null) {
+                    info(app.getString(R.string.vm_profile_import_done, name, meds))
+                } else {
+                    CrashLogger.recordNonFatal(
+                        app, "after-write:BackupViewModel.importProfileJson", refreshFailure,
+                    )
+                    info(app.getString(R.string.vm_profile_import_refresh_failed, name, meds))
+                }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 fail(app.getString(R.string.vm_profile_import_failed, errText(e)))
             } finally { _busy.value = false }

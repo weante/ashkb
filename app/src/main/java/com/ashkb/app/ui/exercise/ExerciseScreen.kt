@@ -2,6 +2,7 @@ package com.ashkb.app.ui.exercise
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +65,7 @@ import com.ashkb.app.ui.components.ScreenTopBar
 import com.ashkb.app.ui.components.SectionCard
 import com.ashkb.app.ui.components.StatTile
 import com.ashkb.app.ui.components.StatusChip
+import com.ashkb.app.ui.components.stackStatGrid
 import com.ashkb.app.ui.knowledge.KbDetailDialog
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
@@ -278,40 +281,52 @@ private fun PrescriptionHero(
         }
 
         // 判读依据：昨日症状三项
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.weight(1f)) {
-                val pain = yesterday?.painScore
-                StatTile(
-                    label = stringResource(R.string.symptom_yesterday_pain),
-                    value = pain?.toString() ?: stringResource(R.string.common_not_recorded),
-                    unit = pain?.let { "/ 10" },
-                    tone = when {
-                        pain == null -> StatusTone.Neutral
-                        pain >= ClinicalThresholds.PAIN_SEVERE -> StatusTone.Danger
-                        pain >= ClinicalThresholds.PAIN_MODERATE -> StatusTone.Warning
-                        else -> StatusTone.Success
-                    },
-                )
-            }
-            Box(Modifier.weight(1f)) {
-                StatTile(
-                    label = stringResource(R.string.symptom_yesterday_stiffness),
-                    value = yesterday?.morningStiffnessMin?.toString() ?: stringResource(R.string.common_not_recorded),
-                    unit = yesterday?.morningStiffnessMin?.let { stringResource(R.string.common_minute_unit) },
-                )
-            }
-            Box(Modifier.weight(1f)) {
-                val feverish = yesterday?.feverish == true
-                StatTile(
-                    label = stringResource(R.string.symptom_yesterday_fever),
-                    value = when {
-                        yesterday?.feverTemp != null -> String.format(Locale.US, "%.1f", yesterday.feverTemp)
-                        feverish -> stringResource(R.string.symptom_fever_self)
-                        else -> stringResource(R.string.symptom_no_fever)
-                    },
-                    unit = yesterday?.feverTemp?.let { "℃" },
-                    tone = if (feverish) StatusTone.Danger else StatusTone.Neutral,
-                )
+        val pain = yesterday?.painScore
+        val feverish = yesterday?.feverish == true
+        val tiles = listOf(
+            ExerciseStatSpec(
+                label = stringResource(R.string.symptom_yesterday_pain),
+                value = pain?.toString() ?: stringResource(R.string.common_not_recorded),
+                unit = pain?.let { "/ 10" },
+                tone = when {
+                    pain == null -> StatusTone.Neutral
+                    pain >= ClinicalThresholds.PAIN_SEVERE -> StatusTone.Danger
+                    pain >= ClinicalThresholds.PAIN_MODERATE -> StatusTone.Warning
+                    else -> StatusTone.Success
+                },
+            ),
+            ExerciseStatSpec(
+                label = stringResource(R.string.symptom_yesterday_stiffness),
+                value = yesterday?.morningStiffnessMin?.toString() ?: stringResource(R.string.common_not_recorded),
+                unit = yesterday?.morningStiffnessMin?.let { stringResource(R.string.common_minute_unit) },
+            ),
+            ExerciseStatSpec(
+                label = stringResource(R.string.symptom_yesterday_fever),
+                value = when {
+                    yesterday?.feverTemp != null -> String.format(Locale.US, "%.1f", yesterday.feverTemp)
+                    feverish -> stringResource(R.string.symptom_fever_self)
+                    else -> stringResource(R.string.symptom_no_fever)
+                },
+                unit = yesterday?.feverTemp?.let { "℃" },
+                tone = if (feverish) StatusTone.Danger else StatusTone.Neutral,
+            ),
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = stackStatGrid(maxWidth, LocalDensity.current.fontScale, columns = 3)
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    tiles.forEach { tile ->
+                        StatTile(tile.label, tile.value, unit = tile.unit, tone = tile.tone)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    tiles.forEach { tile ->
+                        Box(Modifier.weight(1f)) {
+                            StatTile(tile.label, tile.value, unit = tile.unit, tone = tile.tone)
+                        }
+                    }
+                }
             }
         }
 
@@ -661,3 +676,10 @@ private fun TodayLogsSection(vm: ExerciseViewModel, onEdit: (ExerciseLog) -> Uni
         }
     }
 }
+
+private data class ExerciseStatSpec(
+    val label: String,
+    val value: String,
+    val unit: String? = null,
+    val tone: StatusTone = StatusTone.Neutral,
+)

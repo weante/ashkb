@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Vaccines
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -26,6 +27,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import java.util.Locale
 
 import com.ashkb.app.domain.ClinicalThresholds
@@ -95,7 +100,9 @@ internal fun AlertCard(alert: Alert, onView: () -> Unit, onAck: () -> Unit) {
     val tone = alertTone(alert.severity)
     val (bg, fg) = tone.colors()
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.large,
         color = bg,
     ) {
@@ -108,9 +115,15 @@ internal fun AlertCard(alert: Alert, onView: () -> Unit, onAck: () -> Unit) {
                 modifier = Modifier.padding(top = Spacing.xs),
             ) {
                 if (alert.kbRef != null) {
-                    TextButton(onClick = onView) { Text(stringResource(R.string.knowledge_view_evidence)) }
+                    TextButton(
+                        onClick = onView,
+                        colors = ButtonDefaults.textButtonColors(contentColor = fg),
+                    ) { Text(stringResource(R.string.knowledge_view_evidence)) }
                 }
-                TextButton(onClick = onAck) { Text(stringResource(R.string.common_got_it)) }
+                TextButton(
+                    onClick = onAck,
+                    colors = ButtonDefaults.textButtonColors(contentColor = fg),
+                ) { Text(stringResource(R.string.common_got_it)) }
             }
         }
     }
@@ -247,6 +260,8 @@ internal fun FlareHistoryList(
  */
 @Composable
 internal fun BasdaiList(records: List<BasdaiRecord>, onDelete: (BasdaiRecord) -> Unit) {
+    val highState = stringResource(R.string.basdai_score_state_high)
+    val normalState = stringResource(R.string.basdai_score_state_normal)
     DividerList(items = records, key = { it.id }) { r ->
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(r.date + if (r.backfill) stringResource(R.string.report_supplement_tag) else "", style = MaterialTheme.typography.bodySmall)
@@ -271,6 +286,9 @@ internal fun BasdaiList(records: List<BasdaiRecord>, onDelete: (BasdaiRecord) ->
                 String.format(Locale.US, "%.1f", r.total),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (ClinicalThresholds.basdaiHigh(r.total)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics {
+                    stateDescription = if (ClinicalThresholds.basdaiHigh(r.total)) highState else normalState
+                },
             )
             DestructiveAction(
                 label = stringResource(R.string.common_delete),

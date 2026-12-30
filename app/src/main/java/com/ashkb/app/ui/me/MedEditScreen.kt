@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -150,6 +151,11 @@ fun MedEditScreen(
     // id = Ids.new("med")，把「编辑」静默变成**新建一条重复药**，并丢掉病史核对记录。
     // 改为按 id 一次性直查（不限在用）；查不到则明确提示并禁止保存，绝不静默新建。
     val original = remember { mutableStateOf<Medication?>(null) }
+    // v1.3.16（P2-10）：新增模式的草稿 id 不能每次点「保存」都现生成——退场动画内第二次点击
+    // 若再走 buildMed()，会得到第二个随机 id，于是插出第二条同名药、两套提醒。
+    val draftId = rememberSaveable(editId) { mutableStateOf(editId ?: Ids.new("med")) }
+    /** 同步置位的提交中标记：按钮 enabled 的重组是异步的，挡不住同一帧的快速双击。 */
+    val saving = remember { mutableStateOf(false) }
     val editMissing = rememberSaveable { mutableStateOf(false) }
     // v1.2.10（审查第二批 M6）：预填「已经跑过」的标记。
     // 原写法只有 `LaunchedEffect(editId)` 一个键——它的契约是「每次进入**这个组合**跑一次」，
@@ -198,7 +204,7 @@ fun MedEditScreen(
 
     fun buildMed(): Medication = Medication(
         // 编辑模式保留身份与创建时间（updatedAt 由仓库层 upsert 刷新）；新增模式维持原逻辑
-        id = original.value?.id ?: Ids.new("med"),
+        id = original.value?.id ?: draftId.value,
         name = name.value.trim(),
         brandName = brand.value.trim().ifBlank { null },
         nameKey = nameKey.value.trim().lowercase(),
@@ -302,6 +308,7 @@ fun MedEditScreen(
     fun onPrimary() {
         // v1.0.43：编辑目标查不到时禁止保存——否则会静默新建一条重复药
         if (editMissing.value) return
+        if (saving.value) return
         if (step.intValue == 1) {
             if (stepOneBlocked()) return
             val draft = buildMed()
@@ -310,6 +317,7 @@ fun MedEditScreen(
                 step.intValue = 2
             }
         } else {
+            saving.value = true
             vm.saveMedication(context, buildMed())
             onSaved()
         }
@@ -320,6 +328,7 @@ fun MedEditScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
@@ -362,7 +371,8 @@ fun MedEditScreen(
 
                     Button(
                         onClick = ::onPrimary,
-                        enabled = !editMissing.value && (!cycleAnchorShown || anchorDateOk) && cycleDaysOkNow,
+                        enabled = !editMissing.value && !saving.value &&
+                            (!cycleAnchorShown || anchorDateOk) && cycleDaysOkNow,
                         modifier = Modifier.weight(1f).heightIn(min = Size.touchMin),
                     ) {
                         Text(

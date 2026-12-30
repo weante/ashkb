@@ -22,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -88,6 +90,7 @@ fun PageHeader(
                 style = MaterialTheme.typography.headlineLarge,
                 // 对比度：标题用 onSurface（最高对比），不用 onSurfaceVariant
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
             )
             if (subtitle != null) {
                 Text(
@@ -217,9 +220,9 @@ fun FilterChips(
                         },
                     )
                     .clickable { onSelect(i) }
-                    // v1.3.2：`dense` 把胶囊压到 36dp——48dp 是「可点按钮」的高度，
-                    // 筛选项只是「换一个视角看同一份列表」，不该和主按钮一样高。
-                    .heightIn(min = if (dense) 36.dp else Size.touchMin)
+                    // v1.3.2 曾把 dense 压到 36dp；v1.3.16（P2-17）恢复 48dp 触控下限，
+                    // dense 只保留较小的字号/横向内边距，不再牺牲可点面积。
+                    .heightIn(min = Size.touchMin)
                     .padding(horizontal = if (dense) Spacing.md else Spacing.lg),
                 contentAlignment = Alignment.Center,
             ) {

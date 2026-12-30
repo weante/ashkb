@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -28,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 
 import com.ashkb.app.domain.BasdaiScoring
 import com.ashkb.app.domain.ClinicalThresholds
@@ -70,8 +73,18 @@ internal fun FlareStartDialog(
                 Text(stringResource(R.string.symptom_trigger), style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     FlareTrigger.entries.forEach { t ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = trigger == t, onClick = { trigger = t })
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Size.touchMin)
+                                .selectable(
+                                    selected = trigger == t,
+                                    role = Role.RadioButton,
+                                    onClick = { trigger = t },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = trigger == t, onClick = null)
                             Text(stringResource(t.labelRes), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -79,10 +92,22 @@ internal fun FlareStartDialog(
                 Text(stringResource(R.string.emergency_actions_multi), style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     FlareAction.entries.forEach { a ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Size.touchMin)
+                                .toggleable(
+                                    value = a in actions,
+                                    role = Role.Checkbox,
+                                    onValueChange = { checked ->
+                                        actions = if (checked) actions + a else actions - a
+                                    },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Checkbox(
                                 checked = a in actions,
-                                onCheckedChange = { checked -> actions = if (checked) actions + a else actions - a },
+                                onCheckedChange = null,
                             )
                             Text(stringResource(a.labelRes), style = MaterialTheme.typography.bodySmall)
                         }
@@ -129,6 +154,9 @@ internal fun FlareEditSheet(
 
     val startOk = DateFieldRules.requiredOk(startDate)
     val endOk = DateFieldRules.optionalOk(endDate)
+    // v1.3.16（P2-14）：格式合法不等于逻辑合法——未来开始日会让活跃卡显示负数天，
+    // 结束早于开始会让窗口判定恒 false。两个 ISO 串按 yyyy-MM-dd 词序比较即可。
+    val rangeOk = flareDateRangeOk(startDate, endDate, LocalDate.now().toString())
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SheetColumn {
@@ -141,6 +169,7 @@ internal fun FlareEditSheet(
                 value = endDate, onValueChange = { endDate = it },
                 label = stringResource(R.string.flare_end_date_field), required = false,
             )
+            FlareDateRangeError(show = startOk && endOk && !rangeOk)
             Text(stringResource(R.string.symptom_trigger), style = MaterialTheme.typography.labelLarge)
             FlareTriggerPicker(selected = trigger, onSelect = { trigger = it })
             Text(stringResource(R.string.emergency_actions_multi), style = MaterialTheme.typography.labelLarge)
@@ -154,13 +183,14 @@ internal fun FlareEditSheet(
             )
             SheetSaveButton(
                 text = stringResource(R.string.common_save),
-                enabled = startOk && endOk,
+                enabled = startOk && endOk && rangeOk,
                 onClick = {
                     val start = DateFieldRules.toIsoOrNull(startDate) ?: return@SheetSaveButton
+                    val end = DateFieldRules.toIsoOrNull(endDate)
                     onSave(
                         existing.copy(
                             startDate = start,
-                            endDate = DateFieldRules.toIsoOrNull(endDate),
+                            endDate = end,
                             // 结束日期填了却仍是 active 会让「已第几天」一直涨：填了结束日就一并落成 resolved
                             status = if (endDate.isBlank()) existing.status else "resolved",
                             trigger = trigger.name,
@@ -187,16 +217,33 @@ internal fun FlareEditSheet(
     }
 }
 
+/** 发作日期逻辑校验（v1.3.16 P2-14）：未来开始日不允许；结束日不得早于开始日。 */
+private fun flareDateRangeOk(startDate: String, endDate: String, todayIso: String): Boolean {
+    val start = DateFieldRules.toIsoOrNull(startDate) ?: return false
+    val end = DateFieldRules.toIsoOrNull(endDate)
+    return start <= todayIso && (end == null || end >= start)
+}
+
+@Composable
+private fun FlareDateRangeError(show: Boolean) {
+    if (show) {
+        Text(stringResource(R.string.flare_date_range_invalid), color = MaterialTheme.colorScheme.error)
+    }
+}
+
 /** 诱因单选（从 [FlareEditSheet] 抽出：表单本身要控制长度，这一组是独立可读的一件事）。 */
 @Composable
 private fun FlareTriggerPicker(selected: FlareTrigger, onSelect: (FlareTrigger) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         FlareTrigger.entries.forEach { t ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Size.touchMin),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.touchMin)
+                    .selectable(selected = selected == t, role = Role.RadioButton, onClick = { onSelect(t) }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = selected == t, onClick = { onSelect(t) })
+                RadioButton(selected = selected == t, onClick = null)
                 Text(stringResource(t.labelRes), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -209,10 +256,17 @@ private fun FlareActionPicker(selected: Set<FlareAction>, onToggle: (FlareAction
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         FlareAction.entries.forEach { a ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Size.touchMin),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.touchMin)
+                    .toggleable(
+                        value = a in selected,
+                        role = Role.Checkbox,
+                        onValueChange = { checked -> onToggle(a, checked) },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = a in selected, onCheckedChange = { checked -> onToggle(a, checked) })
+                Checkbox(checked = a in selected, onCheckedChange = null)
                 Text(stringResource(a.labelRes), style = MaterialTheme.typography.bodySmall)
             }
         }

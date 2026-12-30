@@ -273,7 +273,7 @@ class HealthRepository(private val context: Context) {
         )
         basdaiDao.upsert(record)
         if (existing != null) basdaiDao.deleteOtherRowsForDate(date, id)
-        evaluateBasdaiAlert(record)
+        reconcileBasdaiAlert()
     }
 
     /**
@@ -289,21 +289,27 @@ class HealthRepository(private val context: Context) {
      * 单次高分时触发——单次偏高由报表页的即时提示承担（`ReportScreen` 的
      * `basdai_high_alert_note`），警报留给「持续」这件事。
      */
-    private suspend fun evaluateBasdaiAlert(record: BasdaiRecord) {
-        if (!ClinicalThresholds.basdaiHigh(record.total)) return
+    private suspend fun reconcileBasdaiAlert() {
+        // v1.3.16（P2-12）：与红旗警报相同，按**当前库内事实**整体重算——
+        // 改低其中一次或删掉较早一条后，旧的未确认 basdai_high 必须回收，
+        // 不能只「写时新增」而留下指向已不成立事实的幽灵警报。
         val lastTwo = basdaiDao.latestTwo()
-        if (lastTwo.size < 2) return
-        if (lastTwo.all { ClinicalThresholds.basdaiHigh(it.total) }) {
-            insertAlertOnce(
-                type = DerivedAlerts.BASDAI_HIGH, severity = "medium", refDate = record.date,
-                message = context.getString(
-                    R.string.ui_alert_basdai_high,
-                    String.format(Locale.US, "%.1f", ClinicalThresholds.BASDAI_HIGH),
-                    String.format(Locale.US, "%.1f", record.total),
-                ),
-                kbRef = "edu-th-002",
-            )
+        val sustained = lastTwo.size >= 2 && lastTwo.all { ClinicalThresholds.basdaiHigh(it.total) }
+        if (!sustained) {
+            alertDao.deleteUnackedByType(DerivedAlerts.BASDAI_HIGH)
+            return
         }
+        val latest = lastTwo.first()
+        alertDao.deleteUnackedByTypeExcept(DerivedAlerts.BASDAI_HIGH, latest.date)
+        insertAlertOnce(
+            type = DerivedAlerts.BASDAI_HIGH, severity = "medium", refDate = latest.date,
+            message = context.getString(
+                R.string.ui_alert_basdai_high,
+                String.format(Locale.US, "%.1f", ClinicalThresholds.BASDAI_HIGH),
+                String.format(Locale.US, "%.1f", latest.total),
+            ),
+            kbRef = "edu-th-002",
+        )
     }
 
     /**
@@ -320,7 +326,7 @@ class HealthRepository(private val context: Context) {
     suspend fun deleteBasdai(id: String) = db.withTransaction {
         val row = basdaiDao.byId(id) ?: return@withTransaction
         basdaiDao.delete(id)
-        alertDao.deleteUnackedByRef(DerivedAlerts.BASDAI_HIGH, row.date)
+        reconcileBasdaiAlert()
     }
 
     // ---- M5 发作登记（R18）：开始 / 缓解，第 7 天警报（edu-002） ----
@@ -644,15 +650,18 @@ class HealthRepository(private val context: Context) {
     suspend fun ackAlert(id: String) = alertDao.ack(id, nowIso())
 
     /** 同 (type, refDate) 只报一次——避免每次保存症状刷屏 */
-    private suspend fun insertAlertOnce(type: String, severity: String, refDate: String, message: String, kbRef: String?) {
-        if (alertDao.countByRef(type, refDate) > 0) return
-        alertDao.insert(
-            Alert(
-                id = Ids.new("alt"), alertType = type, severity = severity,
-                message = message, kbRef = kbRef, refDate = refDate, createdAt = nowIso(),
+    private suspend fun insertAlertOnce(type: String, severity: String, refDate: String, message: String, kbRef: String?) =
+        db.withTransaction {
+            // v1.3.16（P2-11）：查重与插入必须原子。启动期与开机广播并发调用时，
+            // 两侧都可能读到 count==0 而各插一条重复警报。
+            if (alertDao.countByRef(type, refDate) > 0) return@withTransaction
+            alertDao.insert(
+                Alert(
+                    id = Ids.new("alt"), alertType = type, severity = severity,
+                    message = message, kbRef = kbRef, refDate = refDate, createdAt = nowIso(),
+                )
             )
-        )
-    }
+        }
 
     // =========================================================================
     // P3：M2/M3 骨健康抗炎与营养

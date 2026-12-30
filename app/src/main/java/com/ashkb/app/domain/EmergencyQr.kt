@@ -33,6 +33,20 @@ object EmergencyQr {
     const val MAX_ALLERGIES = 4
 
     /**
+     * v1.3.16（P2-15）：自由文本字段的字符硬上限。
+     *
+     * 纠错 H、版本 40 的字节容量约 1271 字节；诊断/过敏条目/电话如果不设上限，
+     * 粘贴一段长文本就会让 [QrCode.encodeText] 抛 IllegalArgumentException，
+     * 连带整份紧急卡 PDF/PNG 导出失败。这里按 UTF-16 字符截断，配上本对象里
+     * 固定的短标签后最坏情况仍远低于容量（中文 3 字节/字，emoji 2 字节/单元），
+     * 被截断时 [Payload.truncated] 为 true，由调用方明确告知「二维码有截断」。
+     */
+    const val MAX_BLOOD_CHARS = 16
+    const val MAX_DIAGNOSIS_CHARS = 80
+    const val MAX_PHONE_CHARS = 24
+    const val MAX_ALLERGY_ITEM_CHARS = 24
+
+    /**
      * 患者可见标签——由调用方 `stringResource` / `context.getString` 注入。
      *
      * [allergyJoiner] 也走注入：中文的多条并列用「、」，英文用「, 」——
@@ -67,6 +81,8 @@ object EmergencyQr {
     data class Payload(
         val text: String,
         val omittedAllergies: Int,
+        /** v1.3.16（P2-15）：血型/诊断/电话/某条过敏因二维码容量被截断过。 */
+        val truncated: Boolean = false,
     )
 
     /**
@@ -79,11 +95,24 @@ object EmergencyQr {
      *   [ProfileLists]（与该字段在编辑页的读写同一口径，避免两处对同一列有两种理解）。
      */
     fun payloadWithMeta(labels: Labels, fields: Fields, allergiesJson: String?): Payload? {
-        val blood = fields.bloodType?.trim()?.takeIf { it.isNotBlank() }
-        val diagnosis = fields.diagnosis?.trim()?.takeIf { it.isNotBlank() }
-        val phone = fields.emergencyPhone?.trim()?.takeIf { it.isNotBlank() }
+        var truncated = false
+        fun capped(raw: String?, max: Int): String? {
+            val value = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            if (value.length <= max) return value
+            truncated = true
+            return value.take(max)
+        }
+        val blood = capped(fields.bloodType, MAX_BLOOD_CHARS)
+        val diagnosis = capped(fields.diagnosis, MAX_DIAGNOSIS_CHARS)
+        val phone = capped(fields.emergencyPhone, MAX_PHONE_CHARS)
         val selection = allergiesOf(allergiesJson, fields.allergies)
-        val allergies = selection.kept
+        val allergies = selection.kept.map { raw ->
+            if (raw.length <= MAX_ALLERGY_ITEM_CHARS) raw
+            else {
+                truncated = true
+                raw.take(MAX_ALLERGY_ITEM_CHARS)
+            }
+        }
         if (isEmpty(blood, diagnosis, phone, allergies)) return null
 
         val text = buildList {
@@ -95,7 +124,7 @@ object EmergencyQr {
             }
             phone?.let { add(keyValue(labels.call, it)) }
         }.joinToString(LINE_SEPARATOR)
-        return Payload(text = text, omittedAllergies = selection.omitted)
+        return Payload(text = text, omittedAllergies = selection.omitted, truncated = truncated)
     }
 
     /** 只要正文、不关心容量信息的调用方用它（含全部既有测试）。 */

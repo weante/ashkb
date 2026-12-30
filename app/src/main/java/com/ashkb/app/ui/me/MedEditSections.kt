@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -26,6 +27,7 @@ import com.ashkb.app.ui.components.AshkbTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -33,6 +35,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -599,12 +605,32 @@ internal fun MedVerifySection(
         }
     }
     HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = doctorTold.value, onCheckedChange = { doctorTold.value = it })
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.touchMin)
+            .toggleable(
+                value = doctorTold.value,
+                role = Role.Checkbox,
+                onValueChange = { doctorTold.value = it },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = doctorTold.value, onCheckedChange = null)
         Text(stringResource(R.string.med_told_doctor))
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = leafletRead.value, onCheckedChange = { leafletRead.value = it })
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.touchMin)
+            .toggleable(
+                value = leafletRead.value,
+                role = Role.Checkbox,
+                onValueChange = { leafletRead.value = it },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = leafletRead.value, onCheckedChange = null)
         Text(stringResource(R.string.med_verified_manual))
     }
     Text(
@@ -729,10 +755,26 @@ private fun TimePickerDialog(
 ) {
     val hm = remember(initial) { ScheduleCalc.timeParts(initial) }
     val state = rememberTimePickerState(initialHour = hm.first, initialMinute = hm.second, is24Hour = true)
+    var useKeyboard by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.med_time_picker_title)) },
-        text = { TimePicker(state = state) },
+        title = {
+            val title = stringResource(R.string.med_time_picker_title)
+            Text(title, modifier = Modifier.semantics { paneTitle = title })
+        },
+        text = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { useKeyboard = !useKeyboard }) {
+                    Text(
+                        stringResource(
+                            if (useKeyboard) R.string.med_time_picker_to_dial else R.string.med_time_picker_to_input,
+                        ),
+                    )
+                }
+                // 表盘对晨僵/手抖用户不稳；保留表盘的同时提供大号数字键盘输入。
+                if (useKeyboard) TimeInput(state = state) else TimePicker(state = state)
+            }
+        },
         confirmButton = {
             TextButton(onClick = { onConfirm(String.format(Locale.US, "%02d:%02d", state.hour, state.minute)) }) {
                 Text(stringResource(R.string.common_save))

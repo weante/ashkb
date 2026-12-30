@@ -3,6 +3,7 @@ package com.ashkb.app.ui.report
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +76,7 @@ import com.ashkb.app.ui.components.Trend
 import com.ashkb.app.ui.components.TrendChart
 import com.ashkb.app.ui.components.TrendPoint
 import com.ashkb.app.ui.components.trendGridMinCell
+import com.ashkb.app.ui.components.stackStatGrid
 import com.ashkb.app.ui.GlobalMessages
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
@@ -277,55 +280,43 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
 
         item {
             SectionCard(title = stringResource(R.string.report_exercise_section)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.report_completed_count), "${o.exercise.doneCount}")
-                    }
-                    Box(Modifier.weight(1f)) {
-                        StatTile(
+                AdaptiveStatGrid(
+                    listOf(
+                        StatSpec(stringResource(R.string.report_completed_count), "${o.exercise.doneCount}"),
+                        StatSpec(
                             stringResource(R.string.report_total_duration),
                             stringResource(R.string.report_exercise_minutes, o.exercise.totalMinutes),
-                        )
-                    }
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.med_skip), "${o.exercise.skippedCount}")
-                    }
-                }
+                        ),
+                        StatSpec(stringResource(R.string.med_skip), "${o.exercise.skippedCount}"),
+                    ),
+                    columns = 3,
+                )
             }
         }
 
         item {
             SectionCard(title = stringResource(R.string.symptom_overview_title)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.report_record_days), "${o.symptom.daysRecorded}/30")
-                    }
-                    Box(Modifier.weight(1f)) {
-                        val pain = o.symptom.avgPain?.let { String.format(Locale.US, "%.1f/10", it) } ?: "—"
-                        StatTile(stringResource(R.string.report_avg_pain), pain)
-                    }
-                    // v1.2.10 审查 HIGH-2：先在本行按 Locale.US 收敛，资源里只留 %s。
-                    // Resources.getString 内部是 String.format(config.locales[0], …)，小数点会跟着系统语言
-                    // 变成逗号（德语/法语等），所以小数格式不能写在 XML 的占位符里。
-                    Box(Modifier.weight(1f)) {
-                        val stiffness = o.symptom.avgStiffnessMin
-                            ?.let { stringResource(R.string.ui_report_stiffness_score, String.format(Locale.US, "%.0f", it)) }
-                            ?: "—"
-                        StatTile(stringResource(R.string.report_avg_stiffness), stiffness)
-                    }
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.symptom_night_pain_days), "${o.symptom.nightPainDays}")
-                    }
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.symptom_eye_symptoms), stringResource(R.string.report_eye_days, o.symptom.eyeDays))
-                    }
-                    Box(Modifier.weight(1f)) {
-                        StatTile(stringResource(R.string.report_fever_days), "${o.symptom.feverDays}")
-                    }
-                }
+                val pain = o.symptom.avgPain?.let { String.format(Locale.US, "%.1f/10", it) } ?: "—"
+                // v1.2.10 审查 HIGH-2：先在本行按 Locale.US 收敛，资源里只留 %s。
+                // Resources.getString 内部是 String.format(config.locales[0], …)，小数点会跟着系统语言
+                // 变成逗号（德语/法语等），所以小数格式不能写在 XML 的占位符里。
+                val stiffness = o.symptom.avgStiffnessMin
+                    ?.let { stringResource(R.string.ui_report_stiffness_score, String.format(Locale.US, "%.0f", it)) }
+                    ?: "—"
+                AdaptiveStatGrid(
+                    listOf(
+                        StatSpec(stringResource(R.string.report_record_days), "${o.symptom.daysRecorded}/30"),
+                        StatSpec(stringResource(R.string.report_avg_pain), pain),
+                        StatSpec(stringResource(R.string.report_avg_stiffness), stiffness),
+                        StatSpec(stringResource(R.string.symptom_night_pain_days), "${o.symptom.nightPainDays}"),
+                        StatSpec(
+                            stringResource(R.string.symptom_eye_symptoms),
+                            stringResource(R.string.report_eye_days, o.symptom.eyeDays),
+                        ),
+                        StatSpec(stringResource(R.string.report_fever_days), "${o.symptom.feverDays}"),
+                    ),
+                    columns = 3,
+                )
                 if (o.symptom.eyeDays > 0) {
                     Spacer(Modifier.height(Spacing.xs))
                     StatusChip(
@@ -361,14 +352,14 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
                 if (o.basdaiLatest == null) {
                     Text(stringResource(R.string.report_no_basdai), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        // v1.2.10（UI 2.0 批次 D「换图」）：环比从「另一格数字」收进「最新」的增量行。
-                        // 拆成两格时，环比那格只有一个孤立差值，看不出它相对谁；收成增量行后
-                        // 「最新 4.2/10 ▼ 环比 0.4」一眼就是一句话。方向着色遵循医学语义：
-                        // BASDAI 是疾病活动度，**下降才是好转**，所以 < 0 标 success、> 0 标 danger。
-                        val d = o.basdaiDelta
-                        Box(Modifier.weight(1f)) {
-                            StatTile(
+                    // v1.2.10（UI 2.0 批次 D「换图」）：环比从「另一格数字」收进「最新」的增量行。
+                    // 拆成两格时，环比那格只有一个孤立差值，看不出它相对谁；收成增量行后
+                    // 「最新 4.2/10 ▼ 环比 0.4」一眼就是一句话。方向着色遵循医学语义：
+                    // BASDAI 是疾病活动度，**下降才是好转**，所以 < 0 标 success、> 0 标 danger。
+                    val d = o.basdaiDelta
+                    AdaptiveStatGrid(
+                        listOf(
+                            StatSpec(
                                 label = stringResource(R.string.report_latest),
                                 value = String.format(Locale.US, "%.1f/10", o.basdaiLatest.total),
                                 delta = d?.let {
@@ -381,12 +372,11 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
                                     else -> StatusTone.Neutral
                                 },
                                 trend = trendOf(d),
-                            )
-                        }
-                        Box(Modifier.weight(1f)) {
-                            StatTile(stringResource(R.string.exercise_count), "${o.basdaiCount30}")
-                        }
-                    }
+                            ),
+                            StatSpec(stringResource(R.string.exercise_count), "${o.basdaiCount30}"),
+                        ),
+                        columns = 2,
+                    )
                     if (ClinicalThresholds.basdaiHigh(o.basdaiLatest.total)) {
                         Spacer(Modifier.height(Spacing.xs))
                         StatusChip(
@@ -401,27 +391,26 @@ private fun OverviewPage(o: ReportRepository.Overview?) {
 
         item {
             SectionCard(title = stringResource(R.string.report_flare_weight_section)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Box(Modifier.weight(1f)) {
-                        StatTile(
+                val wd = o.weightDelta
+                AdaptiveStatGrid(
+                    listOf(
+                        StatSpec(
                             stringResource(R.string.report_flare_count),
                             "${o.flareCount}" + if (o.flareActive) stringResource(R.string.stage_active_paren) else "",
-                        )
-                    }
-                    // 体重增减本身没有「好坏」的医学方向（与症状、血压不同），
-                    // 所以增量恒为 Neutral，只由箭头表达方向——设计稿 §5.8 的「医学语义」原则。
-                    Box(Modifier.weight(1f)) {
-                        val wd = o.weightDelta
-                        StatTile(
+                        ),
+                        // 体重增减本身没有「好坏」的医学方向（与症状、血压不同），
+                        // 所以增量恒为 Neutral，只由箭头表达方向——设计稿 §5.8 的「医学语义」原则。
+                        StatSpec(
                             label = stringResource(R.string.wellness_latest_weight),
                             value = o.weightLatest?.let { "${it.weightKg} kg" } ?: "—",
                             delta = wd?.let {
                                 stringResource(R.string.trend_vs_last) + " " + String.format(Locale.US, "%.1f", abs(it))
                             },
                             trend = trendOf(wd),
-                        )
-                    }
-                }
+                        ),
+                    ),
+                    columns = 2,
+                )
             }
         }
 
@@ -435,6 +424,46 @@ private fun trendOf(delta: Double?): Trend = when {
     delta > 0 -> Trend.Up
     delta < 0 -> Trend.Down
     else -> Trend.Flat
+}
+
+/** 报告概览统计格的数据描述；v1.3.16（P2-21）起统一交给 [AdaptiveStatGrid] 排版。 */
+private data class StatSpec(
+    val label: String,
+    val value: String,
+    val trend: Trend = Trend.None,
+    val delta: String? = null,
+    val deltaTone: StatusTone = StatusTone.Neutral,
+)
+
+/**
+ * v1.3.16（P2-21）：报告页的 2/3 列 `Box(weight(1f))` 概览原先在 320dp、2.0× 字号下每格
+ * 只剩约七十 dp，百分数、小数和「未记录」互相挤压。按可用宽度与字号决定整组改为一列。
+ */
+@Composable
+private fun AdaptiveStatGrid(items: List<StatSpec>, columns: Int) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = stackStatGrid(maxWidth, LocalDensity.current.fontScale, columns)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            items.chunked(if (stacked) 1 else columns).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    rowItems.forEach { spec ->
+                        Box(Modifier.weight(1f)) {
+                            StatTile(
+                                label = spec.label,
+                                value = spec.value,
+                                trend = spec.trend,
+                                delta = spec.delta,
+                                deltaTone = spec.deltaTone,
+                            )
+                        }
+                    }
+                    if (!stacked && rowItems.size < columns) {
+                        repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

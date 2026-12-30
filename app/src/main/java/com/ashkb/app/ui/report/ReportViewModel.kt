@@ -266,6 +266,7 @@ class ReportViewModel(
         onError: (String) -> Unit,
         onUnavailable: () -> Unit,
         onPartial: (omitted: Int, limit: Int) -> Unit,
+        onTruncated: () -> Unit = {},
     ) {
         viewModelScope.launch {
             _busy.value = true
@@ -289,6 +290,7 @@ class ReportViewModel(
                 if (payload.omittedAllergies > 0) {
                     onPartial(payload.omittedAllergies, EmergencyQr.MAX_ALLERGIES)
                 }
+                if (payload.truncated) onTruncated()
                 onReady(shareIntent(png, "image/png"))
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 onError(app.getString(R.string.emergency_qr_png_failed, e.message))

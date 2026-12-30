@@ -17,6 +17,8 @@ import org.junit.Test
  *
  * 所以这一项的正确收尾不是「改代码」，而是**把清单钉死**：以后往页面级容器上加 `verticalScroll`、
  * 或把某处悄悄换成 `LazyColumn`，这里会红，必须回来更新清单并写清理由。清单本身就是结论。
+ * v1.3.16（批次3 P1-9）：`ReminderFullScreenActivity` 的强提醒页在 2.0× 大字 / 小屏需要整页滚动，
+ * 新增 1 处（条目数固定的单列全屏页，非动态长列表，仍不改成 LazyColumn）。
  *
  * ### 它不能证明什么
  * 它只数「哪个文件里有几处」。它不判断某处用得对不对——那需要人看上下文，结论见
@@ -37,6 +39,7 @@ class VerticalScrollInventoryTest {
         "ui/me/MedEditScreen.kt" to 1,
         "ui/me/ProfileEditScreen.kt" to 1,
         "ui/me/ReminderCheckScreen.kt" to 1,
+        "ReminderFullScreenActivity.kt" to 1,
         // 对话框正文（AlertDialog.text）
         "ui/symptom/SymptomDialogs.kt" to 2,
         "ui/knowledge/KbDetailDialog.kt" to 1,
@@ -87,9 +90,9 @@ class VerticalScrollInventoryTest {
     }
 
     @Test
-    fun `总数是 26 处 18 个文件`() {
+    fun `总数是 27 处 19 个文件`() {
         val actual = scan()
-        assertEquals("文件数", 18, actual.size)
-        assertEquals("处数", 26, actual.values.sum())
+        assertEquals("文件数", 19, actual.size)
+        assertEquals("处数", 27, actual.values.sum())
     }
 }

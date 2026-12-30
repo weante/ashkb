@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +35,12 @@ class WriteGuardTest {
     /** 只用来挂 `viewModelScope` 的最小 ViewModel；写体由用例传入。 */
     private class ProbeViewModel : ViewModel() {
         fun run(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) =
-            launchWrite("WriteGuardTest.ProbeViewModel", block)
+            launchWrite("WriteGuardTest.ProbeViewModel", block = block)
+
+        fun runWithAfter(
+            block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit,
+            afterWrite: suspend kotlinx.coroutines.CoroutineScope.() -> Unit,
+        ) = launchWrite("WriteGuardTest.ProbeViewModel", afterWrite, block)
     }
 
     @Before
@@ -67,6 +73,48 @@ class WriteGuardTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue("CancellationException 必须原样抛出（job 处于取消态）", job.isCancelled)
+    }
+
+    @Test
+    fun `写库已提交后刷新失败时提示已保存而不是没有保存成功`() {
+        val vm = ProbeViewModel()
+        var saved = false
+        var afterRan = false
+        vm.runWithAfter(
+            block = { saved = true },
+            afterWrite = { afterRan = true; error("alarm binder died") },
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue("写库主体应已执行完", saved)
+        assertTrue("写库成功后应尝试后续刷新", afterRan)
+        val msg = runBlocking {
+            withTimeout(3_000) {
+                GlobalMessages.events.first {
+                    it.contains("已保存") || it.contains("Saved, but") || it.contains("was saved")
+                }
+            }
+        }
+        assertFalse("已提交的写操作不能被误报为没有保存成功", msg.contains("没有保存成功"))
+    }
+
+    @Test
+    fun `写库失败时不执行后续刷新`() {
+        val vm = ProbeViewModel()
+        var afterRan = false
+        vm.runWithAfter(
+            block = { error("disk full") },
+            afterWrite = { afterRan = true },
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse("写库失败后不应重排提醒或刷新派生状态", afterRan)
+        val msg = runBlocking {
+            withTimeout(3_000) {
+                GlobalMessages.events.first { it.contains("没有保存成功") || it.contains("not saved") }
+            }
+        }
+        assertTrue(msg.isNotBlank())
     }
 
     // ==================== 源码守卫 ====================
@@ -139,6 +187,26 @@ class WriteGuardTest {
         val en = File(root, "app/src/main/res/values-en/strings.xml").readText()
         assertTrue("中文主干缺少 vm_write_failed", zh.contains("name=\"vm_write_failed\""))
         assertTrue("英文翻译缺少 vm_write_failed", en.contains("name=\"vm_write_failed\""))
+        for (key in listOf(
+            "vm_write_saved_refresh_failed",
+            "vm_restore_done_refresh_failed",
+            "vm_profile_import_refresh_failed",
+        )) {
+            assertTrue("中文主干缺少 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文翻译缺少 $key", en.contains("name=\"$key\""))
+        }
+    }
+
+    @Test
+    fun `已提交后的复诊与今日刷新走独立的 afterWrite 路径`() {
+        val root = repoRoot()
+        val today = File(root, "app/src/main/java/com/ashkb/app/ui/today/TodayViewModel.kt").readText()
+        val checkup = File(root, "app/src/main/java/com/ashkb/app/ui/checkup/CheckupViewModel.kt").readText()
+        val backup = File(root, "app/src/main/java/com/ashkb/app/ui/backup/BackupViewModel.kt").readText()
+        assertEquals("打卡/跳过/顺延三处都应有 afterWrite", 3, Regex("afterWrite = \\{").findAll(today).count())
+        assertEquals("复诊保存/删除两处都应有 afterWrite", 2, Regex("afterWrite = \\{").findAll(checkup).count())
+        assertTrue(backup.contains("vm_restore_done_refresh_failed"))
+        assertTrue(backup.contains("vm_profile_import_refresh_failed"))
     }
 
     private fun repoRoot(): File {

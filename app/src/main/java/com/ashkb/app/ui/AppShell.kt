@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,6 +68,7 @@ import com.ashkb.app.ui.checkup.CheckupViewModel
 import com.ashkb.app.ui.components.NavRow
 import com.ashkb.app.ui.components.SectionCard
 import com.ashkb.app.ui.components.StatTile
+import com.ashkb.app.ui.components.stackStatGrid
 import com.ashkb.app.ui.emergency.EmergencyScreen
 import com.ashkb.app.ui.emergency.EmergencyViewModel
 import com.ashkb.app.ui.exercise.ExercisePlansScreen
@@ -366,13 +369,16 @@ fun AppShell() {
                                         // 并且在页签组里上下滑动可以逐项跳。视觉零变化。
                                         .selectable(
                                             selected = selected,
-                                            enabled = !selected,
                                             role = Role.Tab,
                                         ) {
-                                            nav.navigate(t.route) {
-                                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
+                                            // v1.3.16（P2-18）：当前页签不能是 enabled=false——TalkBack 会把
+                                            // 它读成「不可用」并禁用激活；改为始终可用、仅在已选中时不重复导航。
+                                            if (!selected) {
+                                                nav.navigate(t.route) {
+                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
                                             }
                                         }
                                         .padding(vertical = Spacing.xs)
@@ -589,6 +595,18 @@ private fun HealthHub(
             }
         }
 
+        // v1.3.16（P1-11）：急性发作时从健康 Tab 进急救卡要多滚过体征/营养/复诊三块；
+        // 把唯一的安全出口提到 Hub 第一项（仍在首屏顶部标题之后，不改变底部导航结构）。
+        item {
+            NavRow(
+                icon = Icons.Rounded.Emergency,
+                title = stringResource(R.string.emergency_card_title),
+                subtitle = emergencySub,
+                tone = StatusTone.Danger,
+                onClick = onOpenEmergency,
+            )
+        }
+
         // 今日体征面板：不点进二级页也能看到核心数值（设计稿 §06 ③「Hub 首屏新增今日体征面板」）
         item {
             VitalsPanel(
@@ -618,17 +636,6 @@ private fun HealthHub(
             )
         }
 
-        // M7 紧急卡：danger-soft 瓦片提示其特殊地位（设计稿 §06 ③）
-        item {
-            NavRow(
-                icon = Icons.Rounded.Emergency,
-                title = stringResource(R.string.emergency_card_title),
-                subtitle = emergencySub,
-                tone = StatusTone.Danger,
-                onClick = onOpenEmergency,
-            )
-        }
-
         item { Spacer(Modifier.height(Spacing.xxl)) }
     }
 }
@@ -651,6 +658,30 @@ private fun HealthHub(
 @Composable
 private fun VitalsPanel(vitals: Vitals?, weight: WeightLog?, onOpen: () -> Unit) {
     val notRecorded = stringResource(R.string.common_not_recorded)
+    val tiles = listOf(
+        VitalsTileSpec(
+            label = stringResource(R.string.vitals_bp),
+            value = bloodPressureText(vitals) ?: notRecorded,
+            tone = bloodPressureTone(vitals?.bpSys, vitals?.bpDia),
+        ),
+        VitalsTileSpec(
+            label = stringResource(R.string.vitals_heart_rate),
+            value = vitals?.heartRate?.toString() ?: notRecorded,
+            unit = vitals?.heartRate?.let { stringResource(R.string.vitals_bpm_unit) },
+            tone = heartRateTone(vitals?.heartRate),
+        ),
+        VitalsTileSpec(
+            label = stringResource(R.string.vitals_temperature_short),
+            value = vitals?.temperature?.let { String.format(Locale.US, "%.1f", it) } ?: notRecorded,
+            unit = vitals?.temperature?.let { "℃" },
+            tone = temperatureTone(vitals?.temperature),
+        ),
+        VitalsTileSpec(
+            label = stringResource(R.string.vitals_today_weight),
+            value = weight?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: notRecorded,
+            unit = weight?.let { "kg" },
+        ),
+    )
 
     SectionCard(
         title = stringResource(R.string.vitals_today_title),
@@ -660,45 +691,44 @@ private fun VitalsPanel(vitals: Vitals?, weight: WeightLog?, onOpen: () -> Unit)
             }
         },
     ) {
-        // 两列 × 两行（设计稿 §06 ③ 的 `grid-template-columns:1fr 1fr`），
-        // 格子顺序也照设计稿：血压 / 心率 → 体温 / 体重。
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.weight(1f)) {
-                StatTile(
-                    label = stringResource(R.string.vitals_bp),
-                    value = bloodPressureText(vitals) ?: notRecorded,
-                    tone = bloodPressureTone(vitals?.bpSys, vitals?.bpDia),
-                )
+        VitalsGrid(tiles)
+    }
+}
+
+/** 两列 × 两行（设计稿 §06 ③）；320dp / 2.0× 下改单列堆叠（v1.3.16 P2-21）。 */
+@Composable
+private fun VitalsGrid(tiles: List<VitalsTileSpec>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = stackStatGrid(maxWidth, LocalDensity.current.fontScale, columns = 2)
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                tiles.forEach { tile ->
+                    Box(Modifier.fillMaxWidth()) {
+                        StatTile(label = tile.label, value = tile.value, unit = tile.unit, tone = tile.tone)
+                    }
+                }
             }
-            Box(Modifier.weight(1f)) {
-                StatTile(
-                    label = stringResource(R.string.vitals_heart_rate),
-                    value = vitals?.heartRate?.toString() ?: notRecorded,
-                    unit = vitals?.heartRate?.let { stringResource(R.string.vitals_bpm_unit) },
-                    tone = heartRateTone(vitals?.heartRate),
-                )
-            }
-        }
-        Spacer(Modifier.height(Spacing.md))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.weight(1f)) {
-                StatTile(
-                    label = stringResource(R.string.vitals_temperature_short),
-                    value = vitals?.temperature?.let { String.format(Locale.US, "%.1f", it) } ?: notRecorded,
-                    unit = vitals?.temperature?.let { "℃" },
-                    tone = temperatureTone(vitals?.temperature),
-                )
-            }
-            Box(Modifier.weight(1f)) {
-                StatTile(
-                    label = stringResource(R.string.vitals_today_weight),
-                    value = weight?.weightKg?.let { String.format(Locale.US, "%.1f", it) } ?: notRecorded,
-                    unit = weight?.let { "kg" },
-                )
+        } else {
+            tiles.chunked(2).forEachIndexed { index, rowTiles ->
+                if (index > 0) Spacer(Modifier.height(Spacing.md))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    rowTiles.forEach { tile ->
+                        Box(Modifier.weight(1f)) {
+                            StatTile(label = tile.label, value = tile.value, unit = tile.unit, tone = tile.tone)
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private data class VitalsTileSpec(
+    val label: String,
+    val value: String,
+    val unit: String? = null,
+    val tone: StatusTone = StatusTone.Neutral,
+)
 
 /** 血压格显示值：两值都有才显示 `收缩/舒张`，缺一即为 null（调用方回退「未记录」）。 */
 private fun bloodPressureText(vitals: Vitals?): String? =

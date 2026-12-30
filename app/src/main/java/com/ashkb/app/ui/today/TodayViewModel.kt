@@ -224,39 +224,46 @@ class TodayViewModel(
      * 保证与仓库侧的默认值同源。
      */
     fun checkIn(item: TodayItem, injSite: String? = null, reaction: String = Reaction.NONE.name) {
-        launchWrite("TodayViewModel.checkIn") {
+        launchWrite(
+            "TodayViewModel.checkIn",
+            afterWrite = {
+                // v1.0.73：应用内打卡后撤掉该槽位已显示的通知——此前只有「通知动作」与「全屏页」
+                // 会撤，从今日页打卡会让通知一直挂到下一次升级触发才被清掉。
+                NotificationHelper.cancel(app, item.med.id, item.slotKey)
+                // v1.0.73（P1-17）：重排**紧随写入之后在同一协程内**完成——原先是 UI 侧另起一个协程
+                // 调 reschedule，`doneSlotRefs` 可能在打卡落库前读到，于是给刚打卡的槽位重排 +30/+60。
+                rescheduleInternal()
+                refreshYesterdayPending()
+            },
+        ) {
             // v1.2.10（审查 L6 同口径）：把今日页的归属日显式传下去——跨零点时 `LocalDate.now()`
             // 已是次日，会把日志记到次日，原槽位永远空缺。按需药「每天只记一次」的判定也依赖
             // 这个日期：页面显示的是哪一天，就应当记在哪一天（`findPrn(med, date)` 按同一天找）。
             repo.checkIn(item.med, item.slotKey, item.slotTime, reaction, injSite, date = todayDate.value)
-            // v1.0.73：应用内打卡后撤掉该槽位已显示的通知——此前只有「通知动作」与「全屏页」
-            // 会撤，从今日页打卡会让通知一直挂到下一次升级触发才被清掉。
-            NotificationHelper.cancel(app, item.med.id, item.slotKey)
-            // v1.0.73（P1-17）：重排**紧随写入之后在同一协程内**完成——原先是 UI 侧另起一个协程
-            // 调 reschedule，`doneSlotRefs` 可能在打卡落库前读到，于是给刚打卡的槽位重排 +30/+60。
-            rescheduleInternal()
-            refreshYesterdayPending()
         }
     }
 
     fun skip(item: TodayItem, reason: String, note: String?) {
-        launchWrite("TodayViewModel.skip") {
+        launchWrite(
+            "TodayViewModel.skip",
+            afterWrite = {
+                // 主动跳过＝已结算：撤通知并重排（配合 ReminderReceiver 的 skipped 判定，
+                // 不再对用户明确跳过的剂量继续加急）
+                NotificationHelper.cancel(app, item.med.id, item.slotKey)
+                rescheduleInternal()
+                refreshYesterdayPending()
+            },
+        ) {
             // v1.2.10（审查 L6）：把今日页的归属日显式传下去（与 checkIn 一样）。
             // 默认值仍是 LocalDate.now()，但跨零点时 value 里的 date 才是槽位那天。
             repo.skip(item.med, item.slotKey, item.slotTime, reason, note, date = todayDate.value)
-            // 主动跳过＝已结算：撤通知并重排（配合 ReminderReceiver 的 skipped 判定，
-            // 不再对用户明确跳过的剂量继续加急）
-            NotificationHelper.cancel(app, item.med.id, item.slotKey)
-            rescheduleInternal()
-            refreshYesterdayPending()
         }
     }
 
     /** 注射顺延：锚点移至新日期，随后重排（提醒不再指向旧日期） */
     fun postpone(item: TodayItem, date: LocalDate) {
-        launchWrite("TodayViewModel.postpone") {
+        launchWrite("TodayViewModel.postpone", afterWrite = { rescheduleInternal() }) {
             repo.postponeInjection(item.med, date)
-            rescheduleInternal()
         }
     }
 

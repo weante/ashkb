@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -323,9 +327,16 @@ private fun StopMedDialog(
                 StopReason.pickable().forEach { r ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = Size.touchMin)
+                            .selectable(
+                                selected = reason == r,
+                                role = Role.RadioButton,
+                                onClick = { reason = r },
+                            ),
                     ) {
-                        RadioButton(selected = reason == r, onClick = { reason = r })
+                        RadioButton(selected = reason == r, onClick = null)
                         Text(stringResource(r.labelRes), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -379,11 +390,13 @@ private fun ArchivedSection(
     onOpenHistory: (Medication) -> Unit,
     onDelete: (String) -> Unit,
 ) {
+    val expandedState = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
     SectionCard(title = stringResource(R.string.meds_archived_section, items.size)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Size.touchMin)
+                .semantics { stateDescription = expandedState }
                 .clickable(onClick = onToggle),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -723,10 +736,7 @@ private fun MedicationLogEditDialog(
                 if (needsReason) {
                     Text(stringResource(R.string.med_skip_reason_note), style = MaterialTheme.typography.bodySmall)
                     SkipReason.entries.forEach { r ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = reason == r, onClick = { reason = r })
-                            Text(stringResource(r.labelRes))
-                        }
+                        SkipReasonRow(r, selected = reason == r, onSelect = { reason = r })
                     }
                 }
                 // 部位只在「已服」的注射记录上有意义——跳过的针次没有部位
@@ -774,6 +784,21 @@ private fun MedicationLogEditDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
+}
+
+/** v1.3.16（P1-12）：整行可选的跳过原因；把读屏语义从 20dp 的 RadioButton 扩到 48dp 行。 */
+@Composable
+private fun SkipReasonRow(reason: SkipReason, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.touchMin)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(stringResource(reason.labelRes))
+    }
 }
 
 /** 记录状态文案（写入侧只产生三态，未知值按「已服」兜底） */

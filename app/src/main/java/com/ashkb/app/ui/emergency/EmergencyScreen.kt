@@ -154,7 +154,7 @@ private fun EmergencyCallBar() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
-            .height(Size.emergencyCallHeight),
+            .heightIn(min = Size.emergencyCallHeight),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
@@ -238,7 +238,25 @@ private fun EmergencyLockscreenCard() {
         subtitle = stringResource(R.string.emergency_lockscreen_body),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Size.touchMin)
+                .toggleable(
+                    value = enabled,
+                    role = Role.Switch,
+                    onValueChange = { v ->
+                        enabled = v
+                        scope.launch {
+                            if (v) {
+                                EmergencyLockscreenStore.setEnabled(context, true)
+                                EmergencyLockscreenPublisher.refresh(context)
+                            } else {
+                                EmergencyLockscreenPublisher.disable(context)
+                            }
+                        }
+                    },
+                )
+                .padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
@@ -249,17 +267,7 @@ private fun EmergencyLockscreenCard() {
             )
             Switch(
                 checked = enabled,
-                onCheckedChange = { v ->
-                    enabled = v
-                    scope.launch {
-                        if (v) {
-                            EmergencyLockscreenStore.setEnabled(context, true)
-                            EmergencyLockscreenPublisher.refresh(context)
-                        } else {
-                            EmergencyLockscreenPublisher.disable(context)
-                        }
-                    }
-                },
+                onCheckedChange = null,
             )
         }
         Text(
@@ -739,18 +747,20 @@ private fun RowScope.ContactRow(
                 onConfirm = onDelete,
             )
         }
-    }
-    FilledTonalButton(
-        onClick = onDial,
-        modifier = Modifier.heightIn(min = Size.touchComfort),
-    ) {
-        Icon(
-            Icons.Rounded.Call,
-            contentDescription = null,
-            modifier = Modifier.size(Size.iconSm),
-        )
-        Spacer(Modifier.width(Spacing.xs))
-        Text(contact.phone)
+        // 双行布局：11 位号码的拨号按钮在 320dp/2.0x 下曾把联系人名挤成零宽。
+        Spacer(Modifier.height(Spacing.xs))
+        FilledTonalButton(
+            onClick = onDial,
+            modifier = Modifier.heightIn(min = Size.touchComfort),
+        ) {
+            Icon(
+                Icons.Rounded.Call,
+                contentDescription = null,
+                modifier = Modifier.size(Size.iconSm),
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            Text(contact.phone)
+        }
     }
 }
 
