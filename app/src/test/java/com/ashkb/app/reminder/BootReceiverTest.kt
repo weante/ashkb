@@ -15,11 +15,13 @@ import com.ashkb.app.data.repo.EmergencyLockscreenStore
 import com.ashkb.app.domain.DerivedAlerts
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +69,32 @@ class BootReceiverTest {
         val field = AppDatabase::class.java.getDeclaredField("instance")
         field.isAccessible = true
         field.set(null, null)
+    }
+
+    /**
+     * v1.3.17：同一个 Gradle worker JVM 里，前一条测试的 AshkbApplication.appScope 可能还有
+     * 启动收尾写入（Robolectric 换 Application 但不一定等后台协程），会和新测试的夹具抢同名库。
+     * 测试结束取消本实例 scope 减少向后续测试泄漏；这是测试清理，不改生产行为。
+     */
+    @After
+    fun cancelAppScope() {
+        app().appScope.cancel()
+    }
+
+    /**
+     * 夹具写入后、`boot()` 之前清掉可能由前一条测试的后台启动收尾写进来的派生警报 / 闹钟 / 通知。
+     * 不清的话「boot 前应为 0」的前置断言会在 CI 慢调度下偶发失败（v1.3.17 两次 release CI 均复现）。
+     * 只清本测试将要重新验证的派生产物，不动夹具本身。
+     */
+    private fun clearBackgroundStartupSideEffects() {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        Shadows.shadowOf(am).scheduledAlarms.clear()
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancelAll()
+        io {
+            db.alertDao().deleteUnackedByType(DerivedAlerts.FLARE_DAY7)
+            db.alertDao().deleteUnackedByType(DerivedAlerts.REVIEW_DUE)
+        }
     }
 
     // ------------------------------------------------------------------ 纯函数口径
@@ -184,6 +212,7 @@ class BootReceiverTest {
         grantPostNotifications()
         seedFixture()
         EmergencyLockscreenStore.setEnabled(ctx, true)
+        clearBackgroundStartupSideEffects()
         // 前置：启动协程跑完时这三个「旧 receivers 漏掉」的产物都还不存在（否则断言不成立）
         assertEquals(0, io { db.alertDao().countByRef(DerivedAlerts.FLARE_DAY7, today.toString()) })
         assertEquals(0, io { db.alertDao().countByRef(DerivedAlerts.REVIEW_DUE, "kb-boot-review") })
@@ -215,6 +244,7 @@ class BootReceiverTest {
         // 让靠前的一条链（复诊提醒：checkupRecordDao().listAll()）在查库时抛 SQLiteException。
         // 旧实现没有逐链兜底，这里会直接打断整批编排；新实现必须由 runCatching 吞下并继续。
         io { db.openHelper.writableDatabase.execSQL("DROP TABLE checkup_records") }
+        clearBackgroundStartupSideEffects()
 
         boot()
 

@@ -7,6 +7,7 @@
 - **P2-25 体征空表单 / 无区间校验**：`BodyLimits` 新增 `bpSysMinHg = 50..300`、`bpDiaMinHg = 30..200`、`heartRateBpm = 20..250` 与统一 `vitalsOk`（至少一项、体温 30–45 ℃、收缩压 > 舒张压）；`HealthRepository.saveVitals` 先 `require` 再写库，空表单不再覆盖当天已有读数，离谱值不再进趋势/报告；`WellnessScreen` 的 `VitalsSheet` 复用同一判定，删掉手抄区间。新增 `BodyRangeGuardTest` 两条（拒绝并消息含「体征」；边界值可保存）。
 - **P2-26 迁移与测试护栏（部分）**：`MigrationPathProofTest` 新增 v7 带 3 条 `profile` 数据（active/flare/unknown）经 v7→v8 后正确回填 controlled/flare/unknown 的测试，避免「空库跑通」假覆盖；新增 `RobolectricAnnotationGuardTest` 扫描 `src/test/java`（>150 个 .kt），任何 `import android.` 却无 `RobolectricTestRunner` 的 JVM 测试直接失败。androidTest CI 接线仍未做。
 - **P3-19 重复逻辑（部分）**：`ReportPdfWriter.freq` 删掉手抄 10 分支 when，改由 `MedFrequency.fromKeyOrNull(k)?.plainRes` 取唯一映射；其它重复逻辑与正则 Guard 拆行为测试仍留残余。
+- **BootReceiverTest 基线稳定（仅测试）**：release CI 两次在同一前置断言（boot 前派生警报应为 0）偶发失败；`BootReceiverTest` 现在 `@After` 取消本示例 `appScope`，并在夹具后、`boot()` 前清理可能由同 worker 前一条 Robolectric 测试后台启动收尾留下的派生警报 / 闹钟 / 通知。生产逻辑不变，1650 条测试全过。
 - **未修（见 KNOWN-GAPS）**：P3-18 配色/2.0x 重叠（需设计确认）、P3-9 WakeLock 60s vs 广播 10s（待平台确认）、P1-13 / P2-24 / P2-25 重构 / P2-26 CI 接入 / P3-20。本版仅过 JVM 门禁，未做真机验收。
 - 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**214 个测试类 / 1650 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.16 为 213 / 1645；+5：BodyRangeGuard 2、MigrationPathProof 1、RobolectricAnnotationGuard 2）。
 
