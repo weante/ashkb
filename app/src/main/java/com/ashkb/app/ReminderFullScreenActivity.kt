@@ -124,6 +124,8 @@ private class StrongReminderActionRunner(
     private val scope: CoroutineScope,
     private val medId: String?,
     private val slotKey: String?,
+    private val slotTime: String?,
+    private val slotDate: java.time.LocalDate?,
     private val onDone: () -> Unit,
 ) {
     var busy by mutableStateOf(false)
@@ -131,7 +133,17 @@ private class StrongReminderActionRunner(
     var error by mutableStateOf<String?>(null)
         private set
 
-    fun submit(action: suspend () -> Unit) {
+    /**
+     * @param cancelFuture 「已服用」成功时是否撤掉该槽位后续升级重查与 snooze。
+     *   v1.3.17（P3-11）：旧实现只撤通知栏，RSide 的 +30 / +60 闹钟仍会空跑一次；
+     *   「稍后」则必须保留后续重查，所以由调用点显式区分。
+     */
+    fun submit(action: suspend () -> Unit) = dispatch(action, cancelFuture = false)
+
+    /** 「已服用」成功后额外撤该槽位后续升级重查；「稍后」必须保留后续重查，走 [submit]。 */
+    fun submitTaken(action: suspend () -> Unit) = dispatch(action, cancelFuture = true)
+
+    private fun dispatch(action: suspend () -> Unit, cancelFuture: Boolean) {
         if (busy) return
         busy = true
         error = null
@@ -142,6 +154,16 @@ private class StrongReminderActionRunner(
                 if (result.isFailure) {
                     error = context.getString(R.string.strong_reminder_action_failed)
                 } else {
+                    if (cancelFuture) {
+                        medId?.let { id ->
+                            runCatching {
+                                com.ashkb.app.reminder.ReminderScheduler.cancelSlotFuture(
+                                    context, id, slotKey, slotTime,
+                                    slotDate ?: java.time.LocalDate.now(),
+                                )
+                            }
+                        }
+                    }
                     medId?.let {
                         runCatching { com.ashkb.app.reminder.NotificationHelper.cancel(context, it, slotKey) }
                     }
@@ -201,7 +223,9 @@ private fun StrongReminderScreen(
     val showMedication = remember {
         com.ashkb.app.data.repo.ReminderConfigRepository(context).strongReminderShowMedication()
     }
-    val runner = remember(scope) { StrongReminderActionRunner(context, scope, medId, slotKey, onDone) }
+    val runner = remember(scope) {
+        StrongReminderActionRunner(context, scope, medId, slotKey, slotTime, slotDate, onDone)
+    }
 
     LaunchedEffect(medId) {
         if (medId == null) return@LaunchedEffect
@@ -226,7 +250,7 @@ private fun StrongReminderScreen(
             Spacer(Modifier.height(Spacing.xl))
             StrongReminderButtons(
                 enabled = !runner.busy,
-                onTaken = { runner.submit { performTaken(context, medId, slotKey, slotTime, slotDate) } },
+                onTaken = { runner.submitTaken { performTaken(context, medId, slotKey, slotTime, slotDate) } },
                 onLater = { runner.submit { performLater(context, medId, slotKey, slotTime, slotDate) } },
             )
         }

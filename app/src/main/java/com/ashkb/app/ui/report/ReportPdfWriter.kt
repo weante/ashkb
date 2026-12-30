@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfDocument
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.R
 import com.ashkb.app.data.repo.ReportRepository
+import com.ashkb.app.data.entity.MedFrequency
 import com.ashkb.app.domain.EmergencyQr
 import com.ashkb.app.domain.Labels
 import com.ashkb.app.domain.LabBoundaryTolerance
@@ -875,20 +876,12 @@ object ReportPdfWriter {
         "flare" -> context.getString(R.string.pdf_stage_flare)
         else -> context.getString(R.string.pdf_stage_unknown)
     }
-    private fun freq(context: Context, k: String) = when (k) {
-        "DAILY" -> context.getString(R.string.pdf_freq_daily)
-        "BID" -> context.getString(R.string.pdf_freq_bid)
-        "Q8H" -> context.getString(R.string.pdf_freq_q8h)
-        "WEEKLY" -> context.getString(R.string.pdf_freq_weekly)
-        "BIW" -> context.getString(R.string.pdf_freq_biw)
-        "Q2W" -> context.getString(R.string.pdf_freq_q2w)
-        // v1.2.4：这两个此前没有分支，落进 `else -> k` 会在 PDF 上印出英文枚举名
-        // （「MONTHLY」/「CUSTOM」）——给医生看的报告里出现内部 key 是明显的漏译。
-        "MONTHLY" -> context.getString(R.string.pdf_freq_monthly)
-        "CUSTOM" -> context.getString(R.string.pdf_freq_custom)
-        "PRN" -> context.getString(R.string.pdf_freq_prn)
-        else -> k
-    }
+    /**
+     * v1.3.17（P3-19）：频次文案直接取 [MedFrequency] 的唯一映射，不再在 PDF 写手抄 when——
+     * 新增频次时漏一个分支就会把内部枚举 key 印给医生。
+     */
+    private fun freq(context: Context, k: String): String =
+        MedFrequency.fromKeyOrNull(k)?.let { context.getString(it.plainRes) } ?: k
 }
 
 /**

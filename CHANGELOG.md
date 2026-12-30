@@ -1,3 +1,15 @@
+## [v1.3.17] — 2026-12-31 · Zcode 审计收尾：提醒撤销、诊断并发与体征/迁移护栏
+
+续修 Zcode 审计剩余项中能安全落地的部分。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.16 / 149 → **1.3.17 / 150**，README、README.en、HANDOFF-STATUS 同步。
+
+- **P3-11 已处理槽位仍残留预排闹钟**：`TodayViewModel.skip` 在撤通知之外新增 `ReminderScheduler.cancelSlotFuture`（该槽位的升级重查 / snooze 一起撤，不再空跑）；`ReminderFullScreenActivity` 的「已服用」走新增 `StrongReminderActionRunner.submitTaken`，成功后取消该槽位未来闹钟；「稍后」仍走 `submit` + `scheduleSnooze`。检查 `CheckInActionReceiver` 的通知动作此前已有同等取消。
+- **P3-12 诊断计数线程安全**：`AlarmRegister.RunTally.record/abort/toReport` 加 `@Synchronized`，外层线程并发回填与读取时不再丢 attempted/failed 计数。
+- **P2-25 体征空表单 / 无区间校验**：`BodyLimits` 新增 `bpSysMinHg = 50..300`、`bpDiaMinHg = 30..200`、`heartRateBpm = 20..250` 与统一 `vitalsOk`（至少一项、体温 30–45 ℃、收缩压 > 舒张压）；`HealthRepository.saveVitals` 先 `require` 再写库，空表单不再覆盖当天已有读数，离谱值不再进趋势/报告；`WellnessScreen` 的 `VitalsSheet` 复用同一判定，删掉手抄区间。新增 `BodyRangeGuardTest` 两条（拒绝并消息含「体征」；边界值可保存）。
+- **P2-26 迁移与测试护栏（部分）**：`MigrationPathProofTest` 新增 v7 带 3 条 `profile` 数据（active/flare/unknown）经 v7→v8 后正确回填 controlled/flare/unknown 的测试，避免「空库跑通」假覆盖；新增 `RobolectricAnnotationGuardTest` 扫描 `src/test/java`（>150 个 .kt），任何 `import android.` 却无 `RobolectricTestRunner` 的 JVM 测试直接失败。androidTest CI 接线仍未做。
+- **P3-19 重复逻辑（部分）**：`ReportPdfWriter.freq` 删掉手抄 10 分支 when，改由 `MedFrequency.fromKeyOrNull(k)?.plainRes` 取唯一映射；其它重复逻辑与正则 Guard 拆行为测试仍留残余。
+- **未修（见 KNOWN-GAPS）**：P3-18 配色/2.0x 重叠（需设计确认）、P3-9 WakeLock 60s vs 广播 10s（待平台确认）、P1-13 / P2-24 / P2-25 重构 / P2-26 CI 接入 / P3-20。本版仅过 JVM 门禁，未做真机验收。
+- 门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**214 个测试类 / 1650 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.16 为 213 / 1645；+5：BodyRangeGuard 2、MigrationPathProof 1、RobolectricAnnotationGuard 2）。
+
 ## [v1.3.16] — 2026-12-30 · Zcode 审计续修：无障碍、IME 与崩溃边界（P1-9 部分 / P1-10 / P1-11 / P1-12 / P2-10~P2-23 部分 / P3-18 未修）
 
 续修 Zcode 审计的「无障碍、交互与崩溃边界」一组。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.15 / 148 → **1.3.16 / 149**，README、README.en、HANDOFF-STATUS 同步。本批只完成审计单上的部分条目，残余见下与 KNOWN-GAPS。

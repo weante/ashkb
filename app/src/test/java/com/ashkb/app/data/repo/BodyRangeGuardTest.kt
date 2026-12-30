@@ -4,6 +4,7 @@ import android.content.Context
 import com.ashkb.app.data.db.AppDatabase
 import com.ashkb.app.data.entity.BodyMeasure
 import com.ashkb.app.data.entity.SymptomDaily
+import com.ashkb.app.data.entity.Vitals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -150,5 +151,44 @@ class BodyRangeGuardTest {
             }
         }
         assertTrue("被拒的 BASDAI 写入不能留下任何行", io { repo.observeBasdai().first() }.isEmpty())
+    }
+
+    // v1.3.17（P2-25）：体征区间此前只存在于 VitalsSheet；仓储兜底必须也挡住空表单与离谱数值。
+    @Test
+    fun `saveVitals rejects empty and implausible readings`() {
+        val date = "2099-04-01"
+        val at = "2099-04-01T08:00:00"
+        val badInputs = listOf(
+            Vitals(id = "", date = date, recordedAt = at),
+            Vitals(id = "", date = date, recordedAt = at, temperature = 45.1),
+            Vitals(id = "", date = date, recordedAt = at, temperature = 29.9),
+            Vitals(id = "", date = date, recordedAt = at, bpSys = 49),
+            Vitals(id = "", date = date, recordedAt = at, bpDia = 201),
+            Vitals(id = "", date = date, recordedAt = at, heartRate = 19),
+            Vitals(id = "", date = date, recordedAt = at, bpSys = 80, bpDia = 90),
+        )
+        for (bad in badInputs) {
+            val err = expectIllegalArgument { repo.saveVitals(bad) }
+            assertTrue("错误信息需可读：${err.message}", err.message.orEmpty().contains("体征"))
+        }
+        assertNull("被拒的体征写入不能留下任何行", io { repo.observeVitals(date).first() })
+    }
+
+    @Test
+    fun `saveVitals accepts boundary values and stores them`() {
+        val date = "2099-04-02"
+        io {
+            repo.saveVitals(
+                Vitals(
+                    id = "", date = date, recordedAt = "2099-04-02T08:00:00",
+                    temperature = 30.0, bpSys = 50, bpDia = 30, heartRate = 20,
+                )
+            )
+        }
+        val row = io { repo.observeVitals(date).first() }
+        assertEquals(30.0, row?.temperature ?: Double.NaN, 0.0)
+        assertEquals(50, row?.bpSys)
+        assertEquals(30, row?.bpDia)
+        assertEquals(20, row?.heartRate)
     }
 }

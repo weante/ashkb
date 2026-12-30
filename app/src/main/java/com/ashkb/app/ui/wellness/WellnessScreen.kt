@@ -1048,11 +1048,8 @@ private fun VitalsSheet(vm: WellnessViewModel, onDismiss: () -> Unit) {
     val diaVal = dia.trim().toIntOrNull()
     val hrVal = hr.trim().toIntOrNull()
     val anyValue = tempVal != null || sysVal != null || diaVal != null || hrVal != null
-    val rangesOk = (tempVal == null || tempVal in 30.0..45.0) &&
-        (sysVal == null || sysVal in 50..300) &&
-        (diaVal == null || diaVal in 30..200) &&
-        (hrVal == null || hrVal in 20..250) &&
-        (sysVal == null || diaVal == null || sysVal > diaVal)
+    // v1.3.17（P2-25）：与仓储 `saveVitals` 共用 BodyLimits 判定，不再两处手抄同一组区间。
+    val rangesOk = com.ashkb.app.domain.BodyLimits.vitalsOk(tempVal, sysVal, diaVal, hrVal)
     val canSave = anyValue && rangesOk
 
     // v1.1.6（B'）：弹层玻璃表层——与底部导航栏同一套语言（半透明底 + 顶部 1dp 高光）。

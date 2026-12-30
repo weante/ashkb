@@ -937,6 +937,14 @@ class HealthRepository(private val context: Context) {
     suspend fun latestTemperature(date: String): Double? = vitalsDao.latestByDate(date)?.temperature
 
     suspend fun saveVitals(input: Vitals) = db.withTransaction {
+        // v1.3.17（P2-25）：仓储层兜底——空表单会覆盖当天已有读数；越界值会污染趋势与报告。
+        // 与 VitalsSheet 共用 BodyLimits 同一组数，界面禁用只是第一道。
+        require(input.temperature != null || input.bpSys != null || input.bpDia != null || input.heartRate != null) {
+            "体征记录至少需要一项数值（体温 / 血压 / 心率）"
+        }
+        require(BodyLimits.vitalsOk(input.temperature, input.bpSys, input.bpDia, input.heartRate)) {
+            "体征数值超出可信范围（体温 30–45 ℃、收缩压 50–300、舒张压 30–200、心率 20–250；收缩压需高于舒张压）"
+        }
         val existing = vitalsDao.latestByDate(input.date)
         // 同日只保留最新一条（upsert 按 id 覆盖，先查再用同一 id）
         val log = if (existing != null) input.copy(id = existing.id)

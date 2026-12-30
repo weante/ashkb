@@ -250,6 +250,11 @@ class TodayViewModel(
                 // 主动跳过＝已结算：撤通知并重排（配合 ReminderReceiver 的 skipped 判定，
                 // 不再对用户明确跳过的剂量继续加急）
                 NotificationHelper.cancel(app, item.med.id, item.slotKey)
+                // v1.3.17（P3-11）：不只撤当前通知——该槽位已预排的升级重查 / snooze 也当场撤，
+                // 不等它们空跑一次再靠触发后验真丢弃。
+                runCatching {
+                    ReminderScheduler.cancelSlotFuture(app, item.med.id, item.slotKey, item.slotTime, todayDate.value)
+                }
                 rescheduleInternal()
                 refreshYesterdayPending()
             },

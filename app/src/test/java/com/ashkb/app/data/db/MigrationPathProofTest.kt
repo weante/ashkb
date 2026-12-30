@@ -66,6 +66,40 @@ class MigrationPathProofTest {
     @Test fun `upgrade from v20`() = upgradeFrom(20)
 
     /**
+     * v1.3.17（P2-26）：`MIGRATION_7_8` 的临床分期回填不是「空库跑通」就算——
+     * v7 时代已有 active / flare / unknown 三种行，升级后 active 必须变 controlled，
+     * 其余两种原样保留。删掉或写错 UPDATE 时本测试必红。
+     */
+    @Test
+    fun `upgrade from v7 remaps disease stage rows with data`() {
+        val name = dbPath("stage-proof-7.db")
+        helper.createDatabase(name, 7).use { db ->
+            for ((id, stage) in listOf(1 to "active", 2 to "flare", 3 to "unknown")) {
+                db.execSQL(
+                    "INSERT INTO `profile` (`id`,`display_name`,`diagnosis`,`hla_b27`,`disease_stage`," +
+                        "`ui_mode`,`created_at`,`updated_at`) VALUES ($id,'n$id','d$id','','$stage'," +
+                        "'normal','2024-01-01T00:00:00','2024-01-01T00:00:00')",
+                )
+            }
+        }
+        helper.runMigrationsAndValidate(
+            name,
+            ASHKB_DB_VERSION,
+            true,
+            *AppDatabase.ALL_MIGRATIONS,
+        ).use { db ->
+            db.query("SELECT `id`,`disease_stage` FROM `profile` ORDER BY `id`").use { c ->
+                val stages = mutableListOf<String>()
+                while (c.moveToNext()) stages += c.getString(1)
+                assertEquals("三行 v7 数据都应保留", 3, stages.size)
+                assertEquals("active 应升级为 controlled", "controlled", stages[0])
+                assertEquals("flare 应原样保留", "flare", stages[1])
+                assertEquals("unknown 应原样保留", "unknown", stages[2])
+            }
+        }
+    }
+
+    /**
      * 行为面：v8 时代就存在的行，升级后必须被回填成与 KbSearch.searchText 完全相同的字符串。
      * 若 MIGRATION_8_9 只 ADD COLUMN 而不 UPDATE，这里会读到 null 而失败。
      */

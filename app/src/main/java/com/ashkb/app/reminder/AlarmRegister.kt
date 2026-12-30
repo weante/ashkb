@@ -36,7 +36,11 @@ import kotlinx.coroutines.CancellationException
  */
 internal object AlarmRegister {
 
-    /** 一轮重排内的注册计数（B09）。可变、非线程安全——只在 [reschedule] 的 block 内、单线程上使用。 */
+    /**
+     * 一轮重排内的注册计数（B09）。可变状态由方法级 `@Synchronized` 保护：
+     * v1.3.17（P3-12）此前只有 ThreadLocal 做协程隔离，外层线程若对同一 tally 回填
+     * 诊断计数会丢更新；现在 record / abort / toReport 互斥，跨线程也看得到一致快照。
+     */
     internal class RunTally {
         var attempted: Int = 0
             private set
@@ -51,6 +55,7 @@ internal object AlarmRegister {
         private var aborted: Boolean = false
 
         /** 记一次注册结果；失败时保留**首个**错误（后续失败通常同因，首个最有诊断价值）。 */
+        @Synchronized
         fun record(ok: Boolean, error: String?, degraded: Boolean = false) {
             attempted++
             if (degraded) fallback++
@@ -60,11 +65,13 @@ internal object AlarmRegister {
         }
 
         /** 整轮被异常中断（还没试到任何槽位就失败）：这是最严重的情形，单独标记。 */
+        @Synchronized
         fun abort(error: String?) {
             aborted = true
             if (firstError == null) firstError = error
         }
 
+        @Synchronized
         fun toReport(): ReminderHealth.RunReport = ReminderHealth.RunReport(
             attempted = attempted,
             failed = failed,
