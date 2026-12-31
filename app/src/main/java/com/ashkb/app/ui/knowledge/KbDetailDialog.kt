@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -332,12 +333,14 @@ private fun PayloadBody(payload: JSONObject) {
 private fun ActionList(title: String, arr: JSONArray?) {
     if (arr == null || arr.length() == 0) return
     SectionLabel(title)
+    // v1.3.18（P3-18）：2.0× 字号下两位数字会顶出 22dp 固定圆点——随 fontScale 放大（封顶 1.6×）。
+    val badgeSize = 22.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         for (i in 0 until arr.length()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Box(
                     Modifier
-                        .size(22.dp)
+                        .size(badgeSize)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,

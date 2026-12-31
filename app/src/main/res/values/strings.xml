@@ -198,7 +198,7 @@
     <string name="emergency_events_empty">暂无紧急事件记录</string>
     <string name="emergency_events_title">紧急事件记录</string>
     <string name="emergency_export_print">导出打印版</string>
-    <string name="emergency_fever_threshold_note">体温 ≥ 38.5℃ 将触发应急警报</string>
+    <string name="emergency_fever_threshold_note">体温 ≥ %1$s℃ 将触发应急警报</string>
     <string name="emergency_for_paramedics">供急救人员参考</string>
     <string name="emergency_generate_pdf">生成紧急卡 PDF</string>
     <string name="emergency_neuro_flag">神经红旗</string>

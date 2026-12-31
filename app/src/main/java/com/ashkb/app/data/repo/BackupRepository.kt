@@ -224,7 +224,7 @@ class BackupRepository(
                 id = Ids.new("led"), ledgerType = type.name,
                 status = if (ok) LedgerStatus.SUCCESS.name else LedgerStatus.FAILED.name,
                 target = target, fileName = fileName, rowTotal = rows,
-                verifyOk = verifyOk, detail = detail?.take(500), createdAt = backupNowIso(),
+                verifyOk = verifyOk, detail = detail?.take(500), createdAt = nowIso(),
             )
         )
     }
@@ -299,10 +299,10 @@ class BackupRepository(
 
     /** 全量加密备份到本机（协议 §3 全量导出：ashkb-YYYYMMDD.ashkb）。 */
     suspend fun backupLocal(password: CharArray): BackupOutcome = withContext(Dispatchers.IO) {
-        val exported = BackupEngine.export(supportDb(), backupNowIso())
+        val exported = BackupEngine.export(supportDb(), nowIso())
         // v3：用稳定 vault key 加密（附件与备份同密钥域，换机后附件才解得开）
         val bytes = VaultCipher.encryptV3(vaultKeyOrThrow(), password, recoverySlot(), exported.payload,
-            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+            BackupEngine.schemaVersion(supportDb()), nowIso())
         val dir = File(context.filesDir, "backups").apply { mkdirs() }
         // 同日多次备份保留时分秒后缀
         val name = "ashkb-${LocalDate.now()}" +
@@ -329,10 +329,10 @@ class BackupRepository(
         requireHttps(url) // R3：旧版本存的 http:// 配置给出明确报错，而非网络层异常
         val client = WebDavClient(url, user, pass, context)
         onStage(context.getString(R.string.backup_stage_export_db))
-        val exported = BackupEngine.export(supportDb(), backupNowIso())
+        val exported = BackupEngine.export(supportDb(), nowIso())
         onStage(context.getString(R.string.backup_stage_encrypt))
         val bytes = VaultCipher.encryptV3(vaultKeyOrThrow(), password, recoverySlot(), exported.payload,
-            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+            BackupEngine.schemaVersion(supportDb()), nowIso())
         // X2：文件名带时间戳——同一天多次备份不再互相覆盖（旧按日命名 PUT 同名即覆盖）
         val name = "ashkb-backup-" +
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")) +
@@ -529,7 +529,7 @@ class BackupRepository(
                 // 立刻出作用域；旧写法把 snapshot 留在整个 try 里，后面的恢复（再解析一棵树）
                 // 会与这份快照明文同时压在堆上。
                 val snapBytes = run {
-                    val snapshot = BackupEngine.export(supportDb(), backupNowIso())
+                    val snapshot = BackupEngine.export(supportDb(), nowIso())
                     // 快照同样带恢复码槽——用户用恢复码完成恢复时，快照仍可用同一恢复码解开。
                     //
                     // v1.3.15（P1-7）：恢复 v1/v2 备份的换机用户本机**没有** vault key（也刻意不
@@ -540,11 +540,11 @@ class BackupRepository(
                     if (snapKey != null) {
                         VaultCipher.encryptV3(
                             snapKey, snapshotPassword, recoverySlot(), snapshot.payload,
-                            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+                            BackupEngine.schemaVersion(supportDb()), nowIso())
                     } else {
                         VaultCipher.encrypt(
                             snapshotPassword, recoverySlot(), snapshot.payload,
-                            BackupEngine.schemaVersion(supportDb()), backupNowIso())
+                            BackupEngine.schemaVersion(supportDb()), nowIso())
                     }
                 }
                 val dir = File(context.filesDir, "backups").apply { mkdirs() }
@@ -618,7 +618,7 @@ class BackupRepository(
      * 演练口令随机即弃，不落盘；副本用后即删；台账照旧登记 DRILL。
      */
     suspend fun drill(): DrillReport = withContext(Dispatchers.IO) {
-        val now = backupNowIso()
+        val now = nowIso()
         // WAL checkpoint 让主库文件自包含（-wal 日志并回主文件），副本才是完整快照；
         // checkpoint 属 SQLite 例行整理，不改库的逻辑内容
         runCatching { supportDb().query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() } }
@@ -706,7 +706,7 @@ class BackupRepository(
         // 有了版本号，导入侧才能区分「旧文件 → 缺键保原值」与「新文件 → 缺键就是空」。
         // 读到不带 `format_version` 的文件一律按 v1 处理（历史文件全部属于这一代）。
         o.put("format_version", PROFILE_JSON_VERSION)
-        o.put("exported_at", backupNowIso())
+        o.put("exported_at", nowIso())
         db.profileDao().get()?.let { p ->
             o.put("profile", JSONObject().apply {
                 put("display_name", p.displayName)
@@ -816,7 +816,7 @@ class BackupRepository(
         }
         val profile = (existing ?: com.ashkb.app.data.entity.Profile(
             id = 1, displayName = displayName, diagnosis = diagnosis,
-            createdAt = backupNowIso(), updatedAt = backupNowIso(),
+            createdAt = nowIso(), updatedAt = nowIso(),
         )).copy(
             displayName = displayName,
             diagnosis = diagnosis,
@@ -847,7 +847,7 @@ class BackupRepository(
         db.withTransaction {
             db.profileDao().upsert(profile)
             root.optJSONArray("medications")?.let { arr ->
-                val now = backupNowIso()
+                val now = nowIso()
                 for (i in 0 until arr.length()) {
                     upsertImportedMedication(arr.getJSONObject(i), now, isV2, i + 1)
                     medCount++
@@ -1263,7 +1263,6 @@ private fun optionalText(o: JSONObject, key: String): String? =
     if (!o.has(key) || o.isNull(key)) null else o.optString(key)
 
 /** v1.3.13：从类里挪到文件级，BackupRepository 成员函数数回到 detekt 阈值以内。 */
-private fun backupNowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
 /**
  * v1.3.15（P3-6）：备份 / pre-restore 快照先写同目录临时文件并 fsync，再原子改名。

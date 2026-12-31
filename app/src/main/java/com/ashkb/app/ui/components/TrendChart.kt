@@ -277,7 +277,11 @@ fun TrendChart(
             val left = axisWidthPx
             val right = size.width - padH
             val top = padH
-            val bottom = size.height - Spacing.xxl.toPx()
+            // v1.3.18（P1-9）：底部轴槽不再写死 24dp——按实测 X 刻度文字高度 + 上下留白预留，
+            // 1.5×/2.0× 字号下日期刻度不再被画布底边裁掉。
+            val tickPadPx = Spacing.xs.toPx()
+            val xTickHeight = xTickItems.maxOfOrNull { it.second.size.height }?.toFloat() ?: 0f
+            val bottom = size.height - xTickHeight - tickPadPx * 2f
             val gridPx = Size.divider.toPx()
 
             fun xAt(i: Int): Float = when {

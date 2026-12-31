@@ -91,6 +91,9 @@ import com.ashkb.app.ui.components.stackThreeStats
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
 import com.ashkb.app.ui.theme.StatusTone
+import com.ashkb.app.ui.theme.bloodPressureTone
+import com.ashkb.app.ui.theme.heartRateTone
+import com.ashkb.app.ui.theme.temperatureTone
 import com.ashkb.app.ui.components.GlassSheet
 import org.json.JSONArray
 import com.ashkb.app.data.entity.MedFrequency
@@ -260,7 +263,8 @@ private fun WellnessSections(
 internal fun WellnessGroupHeader(text: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
+        // v1.3.18（P3-18）：页面底色不是 surface；吸附头若用 surface 会与页面形成明暗断带。
+        color = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxWidth()) {
             Text(
@@ -308,23 +312,10 @@ private fun VitalsHero(vitals: Vitals?, onEdit: () -> Unit) {
     val dia = vitals?.bpDia
     val hr = vitals?.heartRate
 
-    val tempTone = when {
-        temp == null -> StatusTone.Neutral
-        temp >= ClinicalThresholds.FEVER_ALERT -> StatusTone.Danger
-        temp >= ClinicalThresholds.FEVER_LOW -> StatusTone.Warning
-        else -> StatusTone.Success
-    }
-    val bpTone = when {
-        sys == null || dia == null -> StatusTone.Neutral
-        sys >= ClinicalThresholds.BP_HIGH_SYS || dia >= ClinicalThresholds.BP_HIGH_DIA -> StatusTone.Danger
-        sys <= ClinicalThresholds.BP_LOW_SYS -> StatusTone.Warning
-        else -> StatusTone.Success
-    }
-    val hrTone = when {
-        hr == null -> StatusTone.Neutral
-        hr > ClinicalThresholds.HR_HIGH || hr < ClinicalThresholds.HR_LOW -> StatusTone.Warning
-        else -> StatusTone.Success
-    }
+    // v1.3.18（P3-19）：判色与 AppShell 首屏四格共用同一条纯函数，不允许各写一份 when。
+    val tempTone = temperatureTone(temp)
+    val bpTone = bloodPressureTone(sys, dia)
+    val hrTone = heartRateTone(hr)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),

@@ -60,7 +60,6 @@ import com.ashkb.app.R
 import com.ashkb.app.data.entity.Vitals
 import com.ashkb.app.data.entity.WeightLog
 import com.ashkb.app.data.repo.DisclaimerStore
-import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.ui.backup.BackupScreen
 import com.ashkb.app.ui.backup.BackupViewModel
 import com.ashkb.app.ui.checkup.CheckupScreen
@@ -111,6 +110,9 @@ import com.ashkb.app.ui.theme.Motion
 import com.ashkb.app.ui.theme.Size
 import com.ashkb.app.ui.theme.Spacing
 import com.ashkb.app.ui.theme.StatusTone
+import com.ashkb.app.ui.theme.bloodPressureTone
+import com.ashkb.app.ui.theme.heartRateTone
+import com.ashkb.app.ui.theme.temperatureTone
 import com.ashkb.app.ui.today.TodayScreen
 import com.ashkb.app.ui.today.TodayViewModel
 import com.ashkb.app.ui.wellness.RecipesScreen
@@ -733,26 +735,3 @@ private data class VitalsTileSpec(
 /** 血压格显示值：两值都有才显示 `收缩/舒张`，缺一即为 null（调用方回退「未记录」）。 */
 private fun bloodPressureText(vitals: Vitals?): String? =
     if (vitals?.bpSys != null && vitals.bpDia != null) "${vitals.bpSys}/${vitals.bpDia}" else null
-
-/** 体温判色（与 `WellnessScreen.VitalsHero` 同一口径）。 */
-private fun temperatureTone(temp: Double?): StatusTone = when {
-    temp == null -> StatusTone.Neutral
-    temp >= ClinicalThresholds.FEVER_ALERT -> StatusTone.Danger
-    temp >= ClinicalThresholds.FEVER_LOW -> StatusTone.Warning
-    else -> StatusTone.Success
-}
-
-/** 血压判色（与 `WellnessScreen.VitalsHero` 同一口径）。 */
-private fun bloodPressureTone(sys: Int?, dia: Int?): StatusTone = when {
-    sys == null || dia == null -> StatusTone.Neutral
-    sys >= ClinicalThresholds.BP_HIGH_SYS || dia >= ClinicalThresholds.BP_HIGH_DIA -> StatusTone.Danger
-    sys <= ClinicalThresholds.BP_LOW_SYS -> StatusTone.Warning
-    else -> StatusTone.Success
-}
-
-/** 心率判色（与 `WellnessScreen.VitalsHero` 同一口径）。 */
-private fun heartRateTone(hr: Int?): StatusTone = when {
-    hr == null -> StatusTone.Neutral
-    hr > ClinicalThresholds.HR_HIGH || hr < ClinicalThresholds.HR_LOW -> StatusTone.Warning
-    else -> StatusTone.Success
-}

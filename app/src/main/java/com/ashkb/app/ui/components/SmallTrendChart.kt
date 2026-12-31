@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +84,8 @@ fun SmallTrendChart(
     // 「提醒注意」，两者不是同一件事（设计稿 §5.10 + 安全红线 2「danger 专色专用」）。
     val danger = Clinical.colors.danger
     val density = LocalDensity.current
+    // v1.3.18（P1-9）：92dp 固定小图高度在 2.0× 字号下会与轴标签重叠——随 fontScale 同步放大（封顶 1.6×）。
+    val miniChartHeight = Size.chartMiniHeight * density.fontScale.coerceIn(1f, 1.6f)
     val titleStyle = MaterialTheme.typography.labelMedium.copy(color = cs.onSurfaceVariant)
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = cs.onSurfaceVariant)
     val valueStyle = MaterialTheme.typography.labelLarge.copy(color = accent)
@@ -125,7 +127,8 @@ fun SmallTrendChart(
             Text(
                 text = title,
                 style = titleStyle,
-                maxLines = 1,
+                // v1.3.18（P2-23）：标题允两行再省略，2.0× 下不再一开始就被裁成一个词。
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -136,7 +139,7 @@ fun SmallTrendChart(
 
         if (pts.isEmpty()) {
             Box(
-                Modifier.fillMaxWidth().height(Size.chartMiniHeight),
+                Modifier.fillMaxWidth().height(miniChartHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(emptyText, style = axisStyle)
@@ -168,17 +171,18 @@ fun SmallTrendChart(
             // 左侧刻度槽：只标「上界 / 下界」，让量程可见（小多图不标全刻度）
             Column(
                 Modifier
-                    .width(MINI_AXIS_WIDTH)
-                    .height(Size.chartMiniHeight)
+                    // v1.3.18（P1-9）：轴槽只设下限 40dp，刻度文字变宽（大字号/4 位数值）时自动撑开。
+                    .widthIn(min = MINI_AXIS_WIDTH)
+                    .height(miniChartHeight)
                     .padding(end = Spacing.xs),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End,
             ) {
-                Text(fmtMini(vMax), style = axisStyle, maxLines = 1)
-                Text(fmtMini(vMin), style = axisStyle, maxLines = 1)
+                Text(fmtMini(vMax), style = axisStyle, maxLines = 1, softWrap = false)
+                Text(fmtMini(vMin), style = axisStyle, maxLines = 1, softWrap = false)
             }
 
-            Canvas(Modifier.weight(1f).height(Size.chartMiniHeight)) {
+            Canvas(Modifier.weight(1f).height(miniChartHeight)) {
                 val w = size.width
                 val h = size.height
                 val padY = Spacing.xs.toPx()

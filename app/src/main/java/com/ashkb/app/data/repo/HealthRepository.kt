@@ -102,7 +102,8 @@ class HealthRepository(private val context: Context) {
     private val medDao = db.medicationDao()
 
     companion object {
-        const val FEVER_THRESHOLD = 38.5
+        /** 引用 [ClinicalThresholds.FEVER_ALERT]：发热警报线全库只有一个字面量（v1.3.18 P3-19）。 */
+        const val FEVER_THRESHOLD = ClinicalThresholds.FEVER_ALERT
         // v1.0.77（批次 4）：原 `BASDAI_THRESHOLD = 4.0` 已删除——与 `ClinicalThresholds.BASDAI_HIGH` 是同一个值，
     // 两个常量并存会让「改了一处忘了另一处」成为必然（第三份审查报告 §六）。一律走 `ClinicalThresholds.basdaiHigh()`。
         //

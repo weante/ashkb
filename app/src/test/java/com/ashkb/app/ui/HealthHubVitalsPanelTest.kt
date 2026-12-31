@@ -98,9 +98,17 @@ class HealthHubVitalsPanelTest {
 
     @Test
     fun `判色口径与体征二级页一致`() {
-        // 判色阈值必须引用 ClinicalThresholds 的具名常量，不许在 UI 层写魔数——
-        // 否则二级页改了阈值、Hub 首屏不跟着改，同一个体温会显示两种颜色。
+        // v1.3.18（P3-19）：判色阈值只活在 VitalTone.kt 的三个纯函数里；Hub 首屏面板必须调用它们，
+        // 不许再在 AppShell/WellnessScreen 各写一份 when。行为边界由 VitalToneTest 直接钉住。
         val panel = appShellSource.substring(appShellSource.indexOf("private fun VitalsPanel("))
+        for (fn in listOf(
+            "temperatureTone(",
+            "bloodPressureTone(",
+            "heartRateTone(",
+        )) {
+            assertTrue("判色必须走共享纯函数 $fn（与 WellnessScreen.VitalsHero 同一口径）", panel.contains(fn))
+        }
+        val shared = readSource("app/src/main/java/com/ashkb/app/ui/theme/VitalTone.kt")
         for (const in listOf(
             "ClinicalThresholds.FEVER_ALERT",
             "ClinicalThresholds.FEVER_LOW",
@@ -110,11 +118,16 @@ class HealthHubVitalsPanelTest {
             "ClinicalThresholds.HR_HIGH",
             "ClinicalThresholds.HR_LOW",
         )) {
-            assertTrue("判色必须引用 $const（与 WellnessScreen.VitalsHero 同一口径）", panel.contains(const))
+            assertTrue("共享判色必须引用 $const", shared.contains(const))
+        }
+        assertTrue("未记录必须给 Neutral，不能染警示色", shared.contains("StatusTone.Neutral"))
+        val wellness = readSource("app/src/main/java/com/ashkb/app/ui/wellness/WellnessScreen.kt")
+        for (fn in listOf("temperatureTone(temp)", "bloodPressureTone(sys, dia)", "heartRateTone(hr)")) {
+            assertTrue("WellnessScreen.VitalsHero 必须走共享纯函数 $fn", wellness.contains(fn))
         }
         assertTrue(
-            "未记录必须给 Neutral，不能染警示色——未记录不是坏消息",
-            panel.contains("StatusTone.Neutral"),
+            "WellnessScreen 不许再保留自己的判色 when 分支",
+            !wellness.contains("temp >= ClinicalThresholds.FEVER_ALERT -> StatusTone.Danger"),
         )
     }
 

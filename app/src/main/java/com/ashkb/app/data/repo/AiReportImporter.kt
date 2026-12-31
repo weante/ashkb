@@ -14,8 +14,6 @@ import com.ashkb.app.domain.ImportResult
 import com.ashkb.app.domain.ImagingImport
 import com.ashkb.app.domain.LabImport
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /**
  * v1.2.11（缺陷工单 B01 + 结构整理）：AI 报告导入——**同一份报告只写一次**。
@@ -36,8 +34,6 @@ internal class AiReportImporter(
     private val context: Context,
 ) {
     private val db = AppDatabase.get(context)
-
-    private fun nowIso(): String = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     /** 报告里写了日期就必须是真实存在的日期；不能静默当成今天。空日期才按今天导入。 */
     private fun resolveImportDate(raw: String?): String {

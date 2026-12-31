@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.ashkb.app.domain.ClinicalThresholds
+import com.ashkb.app.domain.AdherenceTier
 import com.ashkb.app.R
 import com.ashkb.app.data.repo.ReportRepository
 import com.ashkb.app.data.entity.MedFrequency
@@ -864,10 +865,10 @@ object ReportPdfWriter {
      * 改用与既有 Paint 同色号的常量（成功=既有蓝 60,80,160 之外另起一个绿；警示=
      * warnPaint 同色号 180,40,40）。
      */
-    private fun ringColorFor(rate: Int): Int = when {
-        rate >= ClinicalThresholds.ADHERENCE_GOOD -> colorRingGood
-        rate >= ClinicalThresholds.ADHERENCE_FAIR -> colorRingFair
-        else -> colorWarnRed
+    private fun ringColorFor(rate: Int): Int = when (ClinicalThresholds.completionTier(rate)) {
+        AdherenceTier.Good -> colorRingGood
+        AdherenceTier.Fair -> colorRingFair
+        AdherenceTier.Low -> colorWarnRed
     }
 
     private fun stage(context: Context, k: String) = when (k) {

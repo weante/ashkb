@@ -203,7 +203,7 @@
     <string name="emergency_events_empty">No emergency events recorded</string>
     <string name="emergency_events_title">Emergency events</string>
     <string name="emergency_export_print">Export printout</string>
-    <string name="emergency_fever_threshold_note">A temperature of 38.5 °C or above triggers an emergency alert</string>
+    <string name="emergency_fever_threshold_note">A temperature of %1$s °C or above triggers an emergency alert</string>
     <string name="emergency_for_paramedics">For paramedics</string>
     <string name="emergency_generate_pdf">Generate emergency card PDF</string>
     <string name="emergency_neuro_flag">Neurological red flag</string>

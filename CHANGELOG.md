@@ -1,3 +1,14 @@
+## [v1.3.18] — 2026-12-31 · Zcode 审计续修：体征判色单源、大字号图表/圆环与标题语义
+
+续修审计残余中可安全落地的部分。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.17 / 150 → **1.3.18 / 151**，README、README.en、HANDOFF-STATUS 同步。本版为部分完成，未修项见下与 KNOWN-GAPS。
+
+- **P3-19 重复逻辑（续）**：新增 `ui/theme/VitalTone.kt` 的 `temperatureTone` / `bloodPressureTone` / `heartRateTone` 作为唯一判色口径，`AppShell.kt` 与 `WellnessScreen.kt` 的两份逐字重复 when 删除并改调共享函数。`ClinicalThresholds` 新增 `AdherenceTier` 与 `completionTier(rate)`，`DoseCompletionBlock.completionTone` 与 `ReportPdfWriter.ringColorFor` 不再各写一份 90/70 分档；`adherenceLabel` 复用同一 tier。`HealthRepository.FEVER_THRESHOLD` 改为引用 `ClinicalThresholds.FEVER_ALERT`，`emergency_fever_threshold_note` 改 `%1$s` 占位由 `SymptomForm` 传值（不再中英文各写死 38.5）。删掉 `AiReportImporter` 与 `BackupRepository` 的私有时间戳函数，统一使用同包的 `nowIso()`。
+- **P3-18 大字号固定圆与粘性头（部分）**：`DoseRatioRing` 的 90dp 画布与 10dp 环宽随 `fontScale`（封顶 1.6×）放大；`KbDetailDialog.ActionList` 的 22dp 序号圆同样缩放，2.0× 下两位数字不再顶出圆点。`WellnessGroupHeader` 粘性头底色由 `surface` 改为不透明 `background`，深色下不再出现异色色带。`outline/outlineVariant` 的对比度配对需设计确认，未改。
+- **P1-9 图表轴槽（部分）**：`TrendChart` 的 X 轴底部预留改为按实际刻度文字高度 + `Spacing.xs` 计算，不再写死 24dp；`SmallTrendChart` 的 92dp 小图高度随 `fontScale`（封顶 1.6×）放大，Y 轴槽由固定 40dp 改为 `widthIn(min = 40.dp)`（大字号 / 4 位数值时自动撑开），轴标签禁止折行。其它非权重行未逐一改。
+- **P2-23 标题语义与截断（部分）**：`ScreenTopBar` 的页面标题补 `heading()` 语义；`SmallTrendChart` 标题允许 2 行再省略；`CheckupLabImaging` 的影像结论补显式 `TextOverflow.Ellipsis` 并补 import。
+- **测试**：新增 `VitalToneTest`（3 条：体温/血压/心率阈值边界与空值）；`HealthHubVitalsPanelTest` 的判色口径断言改为检查共享 `VitalTone` 函数调用与 `ClinicalThresholds` 常量。门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**215 个测试类 / 1653 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.17 为 214 / 1650；+3 为 VitalToneTest）。
+- **未修（仍在单上）**：P1-13 关键业务链路行为测试；P2-24 detekt 基线（300 条）；P2-25 God class 大重构；P2-26 androidTest CI 接入；P3-9 BootReceiver WakeLock 10s 广播超时（需平台确认）；P3-10 DST；P3-18 的 outline/outlineVariant 对比度；P3-20 正则 Guard 拆真行为测试；P1-9 / P2-23 的其余项。v1.3.18 仅过 JVM 门禁，未做真机 TalkBack / 2.0× 字号 / 深色粘性头验收。
+
 ## [v1.3.17] — 2026-12-31 · Zcode 审计收尾：提醒撤销、诊断并发与体征/迁移护栏
 
 续修 Zcode 审计剩余项中能安全落地的部分。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.16 / 149 → **1.3.17 / 150**，README、README.en、HANDOFF-STATUS 同步。

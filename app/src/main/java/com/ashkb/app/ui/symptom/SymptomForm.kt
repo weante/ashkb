@@ -101,7 +101,11 @@ internal fun SymptomFormCard(
         ScoreRow(stringResource(R.string.symptom_night_pain_label), nightPain) { nightPain = it }
         ScoreRow(stringResource(R.string.symptom_pain_overall_label), painScore) { painScore = it }
 
-        SwitchRow(stringResource(R.string.symptom_fever), feverish, stringResource(R.string.emergency_fever_threshold_note)) { feverish = it }
+        SwitchRow(
+            stringResource(R.string.symptom_fever),
+            feverish,
+            stringResource(R.string.emergency_fever_threshold_note, ClinicalThresholds.FEVER_ALERT.toString()),
+        ) { feverish = it }
         val tempOk = feverTempIsValid(feverish, feverTemp)
         FeverField(feverish, feverTemp) { feverTemp = it.filter { c -> c.isDigit() || c == '.' }.take(5) }
         SwitchRow(stringResource(R.string.symptom_eye_symptoms), eye, stringResource(R.string.symptom_uveitis_warning)) { eye = it }

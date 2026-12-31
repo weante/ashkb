@@ -16,9 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.ashkb.app.R
 import com.ashkb.app.domain.AdherenceCalc
+import com.ashkb.app.domain.AdherenceTier
 import com.ashkb.app.domain.ClinicalThresholds
 import com.ashkb.app.ui.theme.DataLarge
 import com.ashkb.app.ui.theme.DataSmall
@@ -134,14 +136,13 @@ private fun RecordCompletionLine(record: AdherenceCalc.Completion, days: Int) {
 }
 
 /**
- * 完成度档位配色（90 / 70，来自 [ClinicalThresholds] 的既有阈值）。
- *
- * 与报表、药单弹层原来的内联 `when` 是同一套判定——收到这里之后，两处的百分比与判定不可能再分叉。
+ * 完成度档位配色：档位判定只走 [ClinicalThresholds.completionTier]，这里只把档位映射成色调
+ * （v1.3.18 P3-19；PDF 的 ringColorFor 同样消费该档位）。
  */
-private fun completionTone(rate: Int): StatusTone = when {
-    rate >= ClinicalThresholds.ADHERENCE_GOOD -> StatusTone.Success
-    rate >= ClinicalThresholds.ADHERENCE_FAIR -> StatusTone.Warning
-    else -> StatusTone.Danger
+private fun completionTone(rate: Int): StatusTone = when (ClinicalThresholds.completionTier(rate)) {
+    AdherenceTier.Good -> StatusTone.Success
+    AdherenceTier.Fair -> StatusTone.Warning
+    AdherenceTier.Low -> StatusTone.Danger
 }
 
 /**
@@ -203,13 +204,15 @@ private fun DoseRateSummaryRow(
  */
 @Composable
 private fun DoseRatioRing(rate: Int, tone: StatusTone) {
-    Box(modifier = Modifier.size(Size.ringDiameter)) {
+    // v1.3.18（P3-18）：字号放大时百分比文字会溢出 90dp 固定环——画布与环宽随 fontScale 同步放大（封顶 1.6×）。
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    Box(modifier = Modifier.size(Size.ringDiameter * scale)) {
         CircularProgressIndicator(
             progress = { rate / 100f },
             modifier = Modifier.fillMaxSize(),
             color = tone.accent(),
             trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            strokeWidth = Size.ringStroke,
+            strokeWidth = Size.ringStroke * scale,
         )
         Text(
             "$rate%",

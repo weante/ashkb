@@ -12,6 +12,9 @@ import com.ashkb.app.R
  * i18n：三档标签返回 `@StringRes Int`，由调用方 `stringResource` / `context.getString` 落地。
  * 阈值常量本身与语言无关，一律不动。
  */
+/** 完成度三档（v1.3.18 P3-19）：UI 配色（completionTone）与 PDF 环色（ringColorFor）共用。 */
+enum class AdherenceTier { Good, Fair, Low }
+
 object ClinicalThresholds {
 
     /** BASDAI：≥ 4.0 高活动度；2.0–3.9 中度活动；< 2.0 低活动度。 */
@@ -53,11 +56,11 @@ object ClinicalThresholds {
     /** 复诊：逾期 > 7 天为危险，0–7 天为提醒。 */
     const val FOLLOWUP_OVERDUE_DAYS = 7L
 
-    /** 体温（℃）：≥38.5 触发警报（同 HealthRepository.FEVER_THRESHOLD）；≥37.3 低热。 */
+    /** 体温（℃）：≥38.5 触发警报（HealthRepository.FEVER_THRESHOLD 引用本值）；≥37.3 低热。 */
     const val FEVER_ALERT = 38.5
     const val FEVER_LOW = 37.3
 
-    /** 血压：≥140/90 偏高；收缩压 <90 偏低。 */
+    /** 血压：≥140/90 偏高；收缩压 ≤90 偏低（实现见 VitalTone.bloodPressureTone）。 */
     const val BP_HIGH_SYS = 140
     const val BP_HIGH_DIA = 90
     const val BP_LOW_SYS = 90
@@ -161,11 +164,18 @@ object ClinicalThresholds {
         else -> R.string.dom_thr_pain_mild
     }
 
+    /** 完成度三档（90 / 70）唯一判定；UI 与 PDF 只做「档位 → 颜色」的映射。 */
+    fun completionTier(rate: Int): AdherenceTier = when {
+        rate >= ADHERENCE_GOOD -> AdherenceTier.Good
+        rate >= ADHERENCE_FAIR -> AdherenceTier.Fair
+        else -> AdherenceTier.Low
+    }
+
     /** 依从率三档标签（补剂仍用这条：它有记录才显示，无记录由界面走「暂无」分支）。 */
-    fun adherenceLabel(rate: Int): Int = when {
-        rate >= ADHERENCE_GOOD -> R.string.dom_thr_adherence_good
-        rate >= ADHERENCE_FAIR -> R.string.dom_thr_adherence_fair
-        else -> R.string.dom_thr_adherence_poor
+    fun adherenceLabel(rate: Int): Int = when (completionTier(rate)) {
+        AdherenceTier.Good -> R.string.dom_thr_adherence_good
+        AdherenceTier.Fair -> R.string.dom_thr_adherence_fair
+        AdherenceTier.Low -> R.string.dom_thr_adherence_poor
     }
 
     /**
