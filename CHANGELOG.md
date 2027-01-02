@@ -1,3 +1,18 @@
+## [v1.3.19] — 2027-01-02 · P1-10 Token 层边缘配对收尾 + P1-13 关键链路行为测试（首批）
+
+收尾 v1.3.16 的 P1-10 遗留，并为提醒 / 通知 / 紧急卡写路径补上首批行为测试。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.18 / 151 → **1.3.19 / 152**，README、README.en、HANDOFF-STATUS 同步。本版为部分完成，未修项见下与 KNOWN-GAPS。
+
+- **P1-10 医疗文本对比度（Token 层边缘配对，完成）**：`ui/theme/Tone.kt` 的 `StatusTone.accent()` 改为按实际配色收敛——原色压在 M3 的 10 个 surface 角色 + StatusTone 的 6 个容器（去重后 15 块底色）上若不能**全部**达到 WCAG AA 4.5:1，则浅底向黑 / 深底向白按 1% 步进混色，凑到 4.55:1（含 8 位量化余量）即停；已全部达标的原色原样返回。审计点名的浅色 Info 4.24 / Brand 4.46 / Success 4.45（accent 压同色容器）、深色 `onSurfaceVariant` 压 `primaryContainer` 3.85、深色 Danger 压 `primaryContainer` 均由收敛消除。`colors()` 的容器前景对拆成纯函数 `toneColors()` 供单测直喂两套配色，取值未变；`accentBackgrounds` / `relativeLuminance` / `contrastRatio` / `ensureContrast` 为 `internal`，不对外暴露。`verify-palette-contrast.ps1` 仍只校验 M3 的 18 对 `on*/container`，本项改由 JVM 单测钉住。
+- **P1-13 关键业务链路行为测试（首批）**：新增 5 个行为测试类（共 29 条）与 1 个对比度测试类，全部走真实 Room / Robolectric 或纯函数，不做源码正则：
+  - `ReminderReceiverTest`（9 条）：到点未结算 → 发 CHANNEL_MED 并排下一级升级重查；settled（已服/部分/跳过）逐状态撤通知且不再排闹钟；已归档药、不在今日计划内的陈旧槽位、末级升级（只通知不再升级）、snooze 到末级不按强提醒、静音时段普通提醒走静音通道而末级强提醒仍走用药通道、跨零点按槽位所属日结算。
+  - `CheckInActionReceiverTest`（3 条）：通知「已服用」免开应用写日志 → 撤该槽位后续升级/snooze 闹钟 → 撤通知；触发日已跨日时仍记到槽位所属日期；未知药品写库失败时保留通知待重试。
+  - `SupplementReminderSchedulerBehaviorTest`（6 条）：补剂 8 天 × 每日时刻全量排程（16 个闹钟）/ 已结算槽位只丢该槽位 / 改时刻后旧时段闹钟被撤 / `cancelAllFuture` 清空 / 已归档不排 / 今日已过时刻不补排。
+  - `NotificationHelperTest`（7 条）：无 POST_NOTIFICATIONS 时一条通知都不发；普通提醒文案与「已服用」动作；升级提醒换「仍未确认」文案；静音时段走静音通道；隐私开关关闭时末级强提醒标题与锁屏 `publicVersion` 均不含药名/剂量（开启时含药名剂量且不套公开版）；两条提醒生成走 CHANNEL_MED 的组摘要，撤到一条时摘要收起。
+  - `EmergencyViewModelTest`（4 条）：紧急联系人新增（补 `ctc` 主键并回流 `contacts` StateFlow）/ 同 id 编辑不重复且保留 `createdAt` / 删除 / 紧急事件新增（`eev` 主键）与删除（回流 `events` StateFlow）。
+- **补记**：P1-10 的 Token 层边缘配对在 v1.3.16 的 CHANGELOG 与审查记录里写的是「未改」，但 v1.3.17 / v1.3.18 的「仍余 / 未修」清单都漏掉了这一项；本版已在 KNOWN-GAPS 与 `ashkb-review-merged.md`（§15）补回并标记完成。
+- **测试**：新增 `ToneContrastTest`（5 条：WCAG 基准值与审计原文四个原始数字对齐、两套主题每个 accent 压全部 15 块底色 ≥ AA、6 个 tone 的前景压自己容器 ≥ AA、审计点名配对原值确实不达标而收敛结果达标、已达标原样返回且深底向白/浅底向黑方向正确）。门禁：`gradle testDebugUnitTest detekt lint verifySpecSync` → BUILD SUCCESSFUL；**221 个测试类 / 1687 条 / 0 失败 / 0 错误 / 1 跳过**（v1.3.18 为 215 / 1653；+6 类 / +34 条）。
+- **未修（仍在单上）**：P1-13 的其余关键链路（备份 / 恢复 ViewModel、AI 导入、档案导入等）；P2-24 detekt 基线；P2-25 God class 大重构；P2-26 androidTest CI 接入；P3-9 BootReceiver WakeLock 10s 广播超时（需平台确认）；P3-10 DST；P3-18 的 `outline` / `outlineVariant` 对比度；P3-20 正则 Guard 拆真行为测试；P1-9 / P2-23 的其余项。v1.3.19 仅过 JVM 门禁，未做真机验收。
+
 ## [v1.3.18] — 2026-12-31 · Zcode 审计续修：体征判色单源、大字号图表/圆环与标题语义
 
 续修审计残余中可安全落地的部分。库结构不变（`ASHKB_DB_VERSION` 仍 22）；`KB_SEED_VERSION` 不变；版本 1.3.17 / 150 → **1.3.18 / 151**，README、README.en、HANDOFF-STATUS 同步。本版为部分完成，未修项见下与 KNOWN-GAPS。
